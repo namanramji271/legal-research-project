@@ -62,6 +62,13 @@ $stratum_rows
 
 - Weighted pooled accuracy (95% stratified bootstrap, $resamples resamples): **$weighted**
 
+## Labels
+
+- Labelled sheet SHA-256: `$labels_sha256`
+- Judged (yes/no): $judged; `na`: $na_count
+- Marked `no`: $no_ids
+- Notes: $notes
+
 ## Verdict
 
 **$verdict**

@@ -65,6 +65,9 @@ split_validation_sheet.csv. validation/ is never written.
 Usage:
     python backend/corpus/split_validation.py population   # N_s after exclusions (counts only)
     python backend/corpus/split_validation.py sheet        # draws and writes the sheet once
+    python backend/corpus/split_validation.py score --labels <labelled.csv> --out <report.md>
+        # applies the rule above; reads the key and sheet, writes only --out
+        # (outside the repository, never overwritten)
 """
 
 from __future__ import annotations
@@ -74,6 +77,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import random
 import re
 import sys
@@ -88,7 +92,9 @@ if str(BACKEND_DIR) not in sys.path:
 
 from corpus import sc_source  # noqa: E402
 from corpus.pdf_pipeline import DIGITAL_HEADING, excluded_ids, load_dev_ids, load_records  # noqa: E402
-from corpus.validation import DEFAULT_SEED, _body_start  # noqa: E402
+from corpus.validation import DEFAULT_SEED, _body_start, stratified_bootstrap, wilson  # noqa: E402
+
+REPO_ROOT = BACKEND_DIR.parent
 
 SPLIT_METHOD = "jurisdiction+digital_heading"
 SEED = DEFAULT_SEED + 4  # 20261131
@@ -199,6 +205,128 @@ def make_split_sheet(work_dir: Path, dev_path: Path | None = None,
     return key
 
 
+# --- score ---------------------------------------------------------------------
+
+NOT_RECORDED = "NOT RECORDED"
+SPLIT_VALUES = ("yes", "no", "na")
+NOT_ACCEPTED = ("NOT ACCEPTED: these documents become development documents and any further change is "
+                "validated on a fresh draw")
+
+
+def _inside(path: Path, root: Path) -> bool:
+    p, r = os.path.normcase(str(path.resolve())), os.path.normcase(str(root.resolve()))
+    return p == r or p.startswith(r.rstrip(os.sep) + os.sep)
+
+
+def read_split_labels(path: Path, data: bytes) -> dict[str, dict[str, str]]:
+    """{doc_id: {"split_correct", "notes"}} from the labelled sheet's bytes (utf-8-sig).
+
+    doc_id is stripped of surrounding spaces only (case kept); split_correct is
+    stripped and lowercased and must be yes, no or na. Duplicates are refused.
+    """
+    reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""))
+    missing_cols = [c for c in ("doc_id", "split_correct") if c not in (reader.fieldnames or [])]
+    if missing_cols:
+        raise ValueError(f"{path}: missing columns {missing_cols}")
+    labels: dict[str, dict[str, str]] = {}
+    for n, row in enumerate(reader, start=1):
+        doc_id = (row.get("doc_id") or "").strip()
+        if not doc_id:
+            raise ValueError(f"{path} row {n}: empty doc_id")
+        if doc_id in labels:
+            raise ValueError(f"{path} row {n}: duplicate doc_id {doc_id}")
+        raw = row.get("split_correct") or ""
+        value = raw.strip().lower()
+        if value not in SPLIT_VALUES:
+            raise ValueError(f"{path} row {n} ({doc_id}): split_correct must be yes, no or na, got {raw!r}")
+        labels[doc_id] = {"split_correct": value, "notes": " ".join((row.get("notes") or "").split())}
+    return labels
+
+
+def _weighted(groups: dict[str, list[bool]], population: dict[str, int]) -> dict[str, float | None]:
+    """Pre-registered pooled accuracy: sum(N_s * acc_s) / sum(N_s)."""
+    if any(not groups[s] for s in STRATA):
+        return {"weighted": None}
+    return {"weighted": sum(population[s] * sum(groups[s]) / len(groups[s]) for s in STRATA)
+            / sum(population[s] for s in STRATA)}
+
+
+def score_split(work_dir: Path, labels_path: Path, out_path: Path,
+                out: Callable[[str], None] = print) -> dict[str, Any]:
+    """Score the labelled split sheet against the key; write the report to ``out_path`` once.
+
+    Reads (never writes) the key, the blank sheet and the labels. Refuses an
+    ``out_path`` inside the repository or one that already exists.
+    """
+    out_path = out_path.expanduser()
+    if _inside(out_path, REPO_ROOT):
+        raise ValueError(f"--out {out_path} is inside the repository {REPO_ROOT}; write the report outside it")
+    if out_path.exists():
+        raise ValueError(f"refusing to overwrite {out_path}")
+    target = work_dir / OUT_DIR
+    key = json.loads((target / KEY_NAME).read_text(encoding="utf-8"))
+    sheet_sha = hashlib.sha256((target / SHEET_NAME).read_bytes()).hexdigest()
+    if sheet_sha != key["sheet_sha256"]:
+        raise ValueError(f"{target / SHEET_NAME}: SHA-256 {sheet_sha} does not match the key's {key['sheet_sha256']}")
+    data = labels_path.read_bytes()
+    labels_sha = hashlib.sha256(data).hexdigest()
+    labels = read_split_labels(labels_path, data)
+    strata = {i["doc_id"]: i["stratum"] for i in key["sample"]}
+    missing = sorted(set(strata) - set(labels))
+    unexpected = sorted(set(labels) - set(strata))
+    if missing or unexpected:
+        raise ValueError(f"{labels_path}: doc_ids do not match the key ({len(strata)}): "
+                         f"missing {missing}, unexpected {unexpected}")
+
+    population = {s: int(key["population"][s]) for s in STRATA}
+    groups = {s: [labels[d]["split_correct"] == "yes" for d in sorted(strata)
+                  if strata[d] == s and labels[d]["split_correct"] != "na"] for s in STRATA}
+    empty = [s for s in STRATA if not groups[s]]
+    if empty:
+        raise ValueError(f"no judged (yes/no) documents in strata {empty}; the weighted accuracy is undefined")
+    na = sum(v["split_correct"] == "na" for v in labels.values())
+    per_stratum = {s: {"N": population[s], "judged": len(groups[s]), "correct": sum(groups[s]),
+                       "accuracy": round(sum(groups[s]) / len(groups[s]), 4),
+                       "ci": wilson(sum(groups[s]), len(groups[s]))} for s in STRATA}
+    point = _weighted(groups, population)["weighted"]
+    boot = stratified_bootstrap(groups, lambda g: _weighted(g, population), SEED, BOOTSTRAP_RESAMPLES)["weighted"]
+    accepted = point >= ACCEPTANCE["weighted_split_accuracy"]  # point estimate, as pre-registered
+    verdict = "ACCEPTED" if accepted else NOT_ACCEPTED
+    no_ids = sorted(d for d, v in labels.items() if v["split_correct"] == "no")
+    notes = [f"{d}: {labels[d]['notes']}" for d in sorted(labels) if labels[d]["notes"]]
+    scored_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    result = {"verdict": verdict, "accepted": accepted, "weighted": round(point, 4), "weighted_ci": boot["ci"],
+              "per_stratum": per_stratum, "na": na, "no_ids": no_ids, "labels_sha256": labels_sha,
+              "sheet_sha256": sheet_sha, "scored_at": scored_at}
+
+    from string import Template
+
+    rows = "\n".join(f"| {s} | {m['N']} | {m['judged']} | {m['correct']} | {m['accuracy']} {m['ci']} |"
+                     for s, m in per_stratum.items())
+    report = Template(TEMPLATE_PATH.read_text(encoding="utf-8")).substitute(
+        seed=SEED, scored_at=scored_at, population=json.dumps(population),
+        excluded=json.dumps(key.get("excluded", NOT_RECORDED)), quotas=json.dumps(key.get("quotas", QUOTAS)),
+        short_strata=json.dumps(key.get("short_strata", NOT_RECORDED)), resamples=BOOTSTRAP_RESAMPLES,
+        label_dates=NOT_RECORDED, changed_by_year=NOT_RECORDED, split_counts=NOT_RECORDED,
+        diff_check=NOT_RECORDED, inclusion_check=NOT_RECORDED, residual=NOT_RECORDED,
+        stratum_rows=rows, weighted=f"{result['weighted']} {boot['ci']}", verdict=verdict,
+        labels_sha256=labels_sha, judged=sum(m["judged"] for m in per_stratum.values()), na_count=na,
+        no_ids=", ".join(no_ids) if no_ids else "none",
+        notes=("\n" + "\n".join(f"  - {n}" for n in notes)) if notes else "none")
+    with out_path.open("x", encoding="utf-8", newline="\n") as f:  # "x": never overwrite
+        f.write(report)
+
+    out(verdict)
+    out(f"Weighted split accuracy: {result['weighted']} (95% stratified bootstrap {boot['ci']}, "
+        f"{BOOTSTRAP_RESAMPLES} resamples, seed {SEED}); threshold {ACCEPTANCE['weighted_split_accuracy']}")
+    for s, m in per_stratum.items():
+        out(f"  {s}: {m['correct']}/{m['judged']} = {m['accuracy']} (95% Wilson {m['ci']}), N_s {m['N']}")
+    out(f"Judged (yes/no): {sum(m['judged'] for m in per_stratum.values())}; na: {na}")
+    out(f"Labels SHA-256: {labels_sha}")
+    out(f"Wrote {out_path}")
+    return result
+
+
 def main(argv: list[str] | None = None, out: Callable[[str], None] = print) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--work-dir", type=Path, default=sc_source.DEFAULT_WORK_DIR)
@@ -207,12 +335,17 @@ def main(argv: list[str] | None = None, out: Callable[[str], None] = print) -> i
                        ("sheet", "draw the pre-registered sample and write the sheet once")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--dev-docs", type=Path, default=None, help="default corpus/dev_docs.json")
+    p = sub.add_parser("score", help="score the labelled sheet against the key and write the report once")
+    p.add_argument("--labels", type=Path, required=True, help="the labelled split_validation_sheet CSV")
+    p.add_argument("--out", type=Path, required=True, help="report path: outside the repository, must not exist")
     args = parser.parse_args(argv)
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8")
     work_dir = args.work_dir.expanduser()
     if args.command == "population":
         out(json.dumps(split_population(work_dir, args.dev_docs)))
+    elif args.command == "score":
+        score_split(work_dir, args.labels.expanduser(), args.out, out)
     else:
         make_split_sheet(work_dir, args.dev_docs, out)
     return 0
