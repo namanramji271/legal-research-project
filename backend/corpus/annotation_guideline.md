@@ -130,7 +130,9 @@ the framing of the s. 302 charge, it is Example 1 instead
 as the judgment body. Mark `split_correct = yes` if it starts at the beginning
 of the judgment (normally the authoring judge's name, or "J U D G M E N T" /
 "O R D E R" in recent reports), `no` if it starts inside the headnote, inside
-the counsel list or later inside the judgment.
+the counsel list or later inside the judgment. For an order of the whole
+court with no named author, the split is correct when the body starts at the
+order text after "The following Order/Judgment of the Court was delivered".
 
 ## Adjudication
 
