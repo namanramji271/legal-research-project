@@ -9,3 +9,4 @@ chroma_db/
 chroma_db_bge/
 data/judgments.jsonl
 data/users.db
+data/corpora/
