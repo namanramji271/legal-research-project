@@ -1,0 +1,31 @@
+doc_id,in_scope,section_as_charge,sections_at_issue,split_correct,notes
+2017_4_298_323,yes,no,302,yes,
+2011_3_581_588,yes,no,302,yes,
+2012_5_850_871,yes,no,302,yes,
+2017_1_945_1005,no,yes,,yes,Art. 32 writ petition for CBI transfer & prisoner transfer; s. 302 is underlying charge only
+2016_2_284_291,yes,no,302,yes,
+2011_9_571_573,yes,no,302,yes,
+2019_18_1196_1235,yes,no,302,yes,
+2018_14_355_379,yes,no,302,yes,
+1991_1_88_97,yes,no,302,no,"body_starts_with omits opening judge line (AHMADI, J.)"
+1954_1_145_157,yes,no,302,yes,
+2017_1_566_571,yes,no,302,yes,
+2007_2_795_803,yes,no,302,yes,
+2004_1_1085_1094,yes,no,302,yes,
+S_2004_4_464_469,yes,no,302,no,
+2009_8_979_982,yes,no,302;304,yes,
+2014_8_589_603,yes,no,96;97;99;100;300;302;304,yes,
+1980_2_873_888,no,yes,,yes,Art. 136 locus standi of private party against acquittal; s. 302 is underlying charge only
+1974_2_588_593,yes,no,302,yes,
+2014_4_70_76,yes,no,300;302;304,yes,
+2010_13_901_956,yes,no,302,yes,
+2018_11_677_686,yes,no,302,yes,
+S_1999_3_359_372,yes,no,302,yes,
+2025_3_1407_1430,no,yes,,no,Bail cancellation order; s. 302 is charge only; body_starts_with starts in jurisdiction header
+S_2002_2_621_635,yes,no,302,yes,
+2007_7_385_395,yes,no,300;302;304,yes,
+2020_3_1144_1160,yes,no,302,yes,
+2024_11_1440_1447,yes,no,300;302;304,no,body_starts_with starts in jurisdiction header before JUDGMENT
+S_1988_2_391_405,yes,no,302,yes,
+2008_9_1_45,yes,no,96;97;99;100;302,yes,
+S_1994_1_63_69,yes,no,302,yes,
