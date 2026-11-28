@@ -156,3 +156,185 @@ def test_report_template_states_the_non_legal_annotator_and_design() -> None:
     names = {m.group("named") or m.group("braced") for m in Template.pattern.finditer(text)
              if m.group("named") or m.group("braced")}
     assert {"seed", "population", "quotas", "excluded", "verdict", "weighted", "diff_check"} <= names
+
+
+# --- score (synthetic keys and sheets in tmp_path only) ----------------------
+
+POP = {"judge_line": 129, "no_judge_line": 19}
+JUDGE_IDS = [f"S_2025_1_{i}_{i}" for i in range(30)]  # mixed case: doc_id case must be kept
+NO_JUDGE_IDS = [f"2024_2_{i}_{i}" for i in range(10)]
+ALL_IDS = JUDGE_IDS + NO_JUDGE_IDS
+
+
+def blank_sheet() -> bytes:
+    rows = ["item,doc_id,title,pdf_url,body_starts_with,split_correct,notes"]
+    rows += [f"{n},{d},T {d},https://x.test/{d}.pdf,Body,," for n, d in enumerate(ALL_IDS, 1)]
+    return ("\r\n".join(rows) + "\r\n").encode("utf-8")
+
+
+def split_setup(tmp_path: Path, labels: dict[str, str] | None = None, notes: dict[str, str] | None = None,
+                rows: list[tuple[str, str, str]] | None = None, encoding: str = "utf-8") -> tuple[Path, Path]:
+    """(work_dir, labelled csv). ``labels`` overrides the all-yes default; ``rows`` replaces the rows entirely."""
+    work = tmp_path / "work"
+    target = work / sv.OUT_DIR
+    target.mkdir(parents=True)
+    sheet = blank_sheet()
+    (target / sv.SHEET_NAME).write_bytes(sheet)
+    key = {"seed": sv.SEED, "quotas": sv.QUOTAS, "population": POP, "short_strata": [],
+           "excluded": {"dev_documents": 4, "validation_sample": 2, "calibration": 0, "failed_or_unextracted": 1},
+           "acceptance": sv.ACCEPTANCE, "bootstrap_resamples": sv.BOOTSTRAP_RESAMPLES,
+           "sample": [{"doc_id": d, "stratum": "judge_line"} for d in JUDGE_IDS]
+                     + [{"doc_id": d, "stratum": "no_judge_line"} for d in NO_JUDGE_IDS],
+           "sheet_sha256": hashlib.sha256(sheet).hexdigest()}
+    (target / sv.KEY_NAME).write_text(json.dumps(key, indent=1) + "\n", encoding="utf-8")
+    if rows is None:
+        values = {d: "yes" for d in ALL_IDS} | (labels or {})
+        rows = [(d, v, (notes or {}).get(d, "")) for d, v in values.items()]
+    labelled = tmp_path / "labelled.csv"
+    with labelled.open("w", newline="", encoding=encoding) as f:
+        w = csv.writer(f)
+        w.writerow(list(sv.SHEET_COLUMNS))
+        for n, (d, v, note) in enumerate(rows, 1):
+            w.writerow([n, d, f"T {d}", "u", "Body", v, note])
+    return work, labelled
+
+
+def run_score(work: Path, labelled: Path, out: Path) -> tuple[dict, list[str]]:
+    printed: list[str] = []
+    return sv.score_split(work, labelled, out, out=printed.append), printed
+
+
+def test_score_all_yes_is_one_and_accepted(tmp_path: Path) -> None:
+    work, labelled = split_setup(tmp_path)
+    out = tmp_path / "report.md"
+    result, printed = run_score(work, labelled, out)
+    assert result["weighted"] == 1.0 and result["accepted"] and result["verdict"] == "ACCEPTED"
+    assert result["weighted_ci"] == [1.0, 1.0] and result["na"] == 0 and result["no_ids"] == []
+    assert result["per_stratum"]["judge_line"] == {"N": 129, "judged": 30, "correct": 30, "accuracy": 1.0,
+                                                   "ci": validation.wilson(30, 30)}
+    assert result["labels_sha256"] == hashlib.sha256(labelled.read_bytes()).hexdigest()
+    text = "\n".join(printed)
+    assert printed[0] == "ACCEPTED" and result["labels_sha256"] in text and "[1.0, 1.0]" in text
+    report = out.read_text(encoding="utf-8")
+    assert "**ACCEPTED**" in report and "Marked `no`: none" in report and "Notes: none" in report
+    assert "$" not in report  # every placeholder filled
+
+
+def test_score_just_below_threshold_is_not_accepted(tmp_path: Path) -> None:
+    # judge_line 26/30, no_judge_line 10/10: unweighted 36/40 = 0.90 would pass; weighted 0.8838 does not.
+    misses = {d: "no" for d in JUDGE_IDS[:4]}
+    work, labelled = split_setup(tmp_path, labels=misses, notes={JUDGE_IDS[0]: "starts in counsel list"})
+    out = tmp_path / "report.md"
+    result, printed = run_score(work, labelled, out)
+    assert result["weighted"] == round((129 * 26 / 30 + 19 * 1.0) / 148, 4) == 0.8838
+    assert not result["accepted"] and result["verdict"].startswith("NOT ACCEPTED")
+    assert result["no_ids"] == sorted(JUDGE_IDS[:4])
+    assert result["per_stratum"]["judge_line"]["ci"] == validation.wilson(26, 30)
+    lo, hi = result["weighted_ci"]
+    assert lo <= result["weighted"] <= hi
+    report = out.read_text(encoding="utf-8")
+    assert "NOT ACCEPTED" in report and all(d in report for d in JUDGE_IDS[:4])
+    assert f"{JUDGE_IDS[0]}: starts in counsel list" in report
+    assert printed[0].startswith("NOT ACCEPTED")
+
+
+def test_score_na_excluded_from_judged_and_reported(tmp_path: Path) -> None:
+    work, labelled = split_setup(tmp_path, labels={JUDGE_IDS[5]: " NA "})
+    out = tmp_path / "report.md"
+    result, printed = run_score(work, labelled, out)
+    assert result["na"] == 1 and result["per_stratum"]["judge_line"]["judged"] == 29
+    assert result["weighted"] == 1.0
+    assert any("na: 1" in line for line in printed) and "`na`: 1" in out.read_text(encoding="utf-8")
+
+
+def test_score_same_seed_same_bootstrap_interval(tmp_path: Path) -> None:
+    work, labelled = split_setup(tmp_path, labels={JUDGE_IDS[0]: "no", NO_JUDGE_IDS[0]: "no"})
+    first, _ = run_score(work, labelled, tmp_path / "a.md")
+    second, _ = run_score(work, labelled, tmp_path / "b.md")
+    assert first["weighted_ci"] == second["weighted_ci"] and first["weighted_ci"][0] < first["weighted_ci"][1]
+
+
+def test_score_sheet_hash_mismatch(tmp_path: Path) -> None:
+    work, labelled = split_setup(tmp_path)
+    sheet = work / sv.OUT_DIR / sv.SHEET_NAME
+    sheet.write_bytes(sheet.read_bytes() + b"\r\n")
+    with pytest.raises(ValueError, match="SHA-256"):
+        run_score(work, labelled, tmp_path / "report.md")
+    assert not (tmp_path / "report.md").exists()
+
+
+@pytest.mark.parametrize("change, match", [
+    (lambda rows: rows[:-1], "missing"),                              # 39 ids
+    (lambda rows: rows + [("2099_1_1_1", "yes", "")], "unexpected"),  # 41 ids
+    (lambda rows: [(d.lower(), v, n) for d, v, n in rows], "missing"),  # case is kept, not folded
+])
+def test_score_id_mismatch(tmp_path: Path, change, match: str) -> None:
+    work, labelled = split_setup(tmp_path, rows=change([(d, "yes", "") for d in ALL_IDS]))
+    with pytest.raises(ValueError, match=match):
+        run_score(work, labelled, tmp_path / "report.md")
+    assert not (tmp_path / "report.md").exists()
+
+
+def test_score_duplicate_id(tmp_path: Path) -> None:
+    rows = [(d, "yes", "") for d in ALL_IDS]
+    work, labelled = split_setup(tmp_path, rows=rows[:-1] + [(" " + JUDGE_IDS[0] + " ", "yes", "")])
+    with pytest.raises(ValueError, match=f"duplicate.*{JUDGE_IDS[0]}"):
+        run_score(work, labelled, tmp_path / "report.md")
+
+
+@pytest.mark.parametrize("value", ["maybe", "", "y"])
+def test_score_bad_value(tmp_path: Path, value: str) -> None:
+    work, labelled = split_setup(tmp_path, labels={NO_JUDGE_IDS[3]: value})
+    with pytest.raises(ValueError, match="row 34.*split_correct must be yes, no or na"):
+        run_score(work, labelled, tmp_path / "report.md")
+
+
+def test_score_bom_and_spaces_on_doc_id(tmp_path: Path) -> None:
+    work, labelled = split_setup(tmp_path, rows=[(f"  {d} ", " Yes ", "") for d in ALL_IDS], encoding="utf-8-sig")
+    assert labelled.read_bytes().startswith(b"\xef\xbb\xbf")
+    result, _ = run_score(work, labelled, tmp_path / "report.md")
+    assert result["weighted"] == 1.0 and result["per_stratum"]["no_judge_line"]["judged"] == 10
+
+
+def test_score_refuses_out_inside_repo(tmp_path: Path) -> None:
+    work, labelled = split_setup(tmp_path)
+    inside = sv.REPO_ROOT / "backend" / "split_report_must_not_exist.md"
+    assert not inside.exists()
+    with pytest.raises(ValueError, match="inside the repository"):
+        run_score(work, labelled, inside)
+    assert not inside.exists()
+
+
+def test_score_refuses_existing_report(tmp_path: Path) -> None:
+    work, labelled = split_setup(tmp_path)
+    out = tmp_path / "report.md"
+    out.write_text("earlier report\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="refusing to overwrite"):
+        run_score(work, labelled, out)
+    assert out.read_text(encoding="utf-8") == "earlier report\n"
+
+
+def test_score_does_not_modify_inputs_and_writes_scored_at(tmp_path: Path) -> None:
+    import re
+
+    work, labelled = split_setup(tmp_path, labels={JUDGE_IDS[1]: "no"})
+    paths = [labelled, work / sv.OUT_DIR / sv.SHEET_NAME, work / sv.OUT_DIR / sv.KEY_NAME]
+    before = [p.read_bytes() for p in paths]
+    out = tmp_path / "report.md"
+    result, _ = run_score(work, labelled, out)
+    assert [p.read_bytes() for p in paths] == before
+    assert sorted(p.name for p in (work / sv.OUT_DIR).iterdir()) == sorted([sv.KEY_NAME, sv.SHEET_NAME])
+    report = out.read_text(encoding="utf-8")
+    assert re.search(r"Scored at \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00 \(UTC\)", report)
+    assert f"Scored at {result['scored_at']} (UTC)" in report
+    assert f"Labelled sheet SHA-256: `{result['labels_sha256']}`" in report
+    assert report.count("NOT RECORDED") == 6
+
+
+def test_score_cli(tmp_path: Path) -> None:
+    work, labelled = split_setup(tmp_path)
+    out = tmp_path / "report.md"
+    printed: list[str] = []
+    assert sv.main(["--work-dir", str(work), "score", "--labels", str(labelled), "--out", str(out)],
+                   out=printed.append) == 0
+    assert out.is_file() and printed[0] == "ACCEPTED"
