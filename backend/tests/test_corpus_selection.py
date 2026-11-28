@@ -129,7 +129,7 @@ def test_all_rare_taken_stage_order_and_targets() -> None:
     assert st["stage3_304"]["added"] == 3 and st["stage3_304"]["groups_after"]["304"] == 3
     assert st["stage4_302"]["added"] == 20 - 11
     stage4 = [r for r in result.rows if r["tier"] == "stage4_302"]
-    assert all("302" in r["groups"] for r in stage4)
+    assert len(stage4) == 9 and all("302" in r["groups"] for r in stage4)
     assert len([r for r in result.rows if r["type"] == "in_scope"]) == 20
     assert st["stage2_299-301"]["population"] == 10 and st["stage2_299-301"]["fraction"] == 0.3
 
@@ -337,7 +337,6 @@ def test_run_select_writes_once_and_is_deterministic(tmp_path: Path) -> None:
     ids = {r["doc_id"] for r in rows}
     assert not ids & {"2005_dev", "2005_weak_j", "2005_weak_d", "2005_weak_n", "2005_failed", "2005_error",
                       "2005_ab_only", "2005_nc_flag", "2005_nc_weak", "2005_nc_dev"}
-    assert all(r["groups"].split(";").count("304") == 0 for r in rows if "304AB" in r["groups"])
     s = json.loads((out1 / sel.OUT_SUMMARY).read_text(encoding="utf-8"))
     assert s["git"] == GIT and s["seed"] == 20261132
     assert {"population", "added", "fraction"} <= set(s["stages"]["stage2_299-301"])
@@ -370,6 +369,13 @@ def test_stop_writes_nothing(tmp_path: Path) -> None:
         sel.run_select(work, tmp_path / "out", [sample], dev, sel.Params(**(SMALL | {"in_scope": 2})),
                        git=lambda: GIT, out=lambda _: None)
     assert not (tmp_path / "out" / sel.OUT_CSV).exists() and not (tmp_path / "out" / sel.OUT_SUMMARY).exists()
+
+
+def test_groups_column_writes_304ab_not_304(tmp_path: Path) -> None:
+    record = {"doc_id": "x", "split_method": CLEAN, "headnote": "", "body": body("304b", "302")}
+    row = sel.features(record, 2005) | {"tier": "stage4_302", "type": "in_scope"}
+    lines = sel.csv_bytes([row]).decode("utf-8").splitlines()
+    assert lines[1] == "x,stage4_302,302;304AB,2005,2,in_scope"  # about 630 body words -> 2
 
 
 def test_export_ids_columns_and_no_overwrite(tmp_path: Path) -> None:
