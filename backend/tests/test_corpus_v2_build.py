@@ -347,6 +347,21 @@ def test_bge_import_rejects_bad_files(env: dict[str, Path], case: str, message: 
     assert "bge_exclude" not in build_v2.read_manifest()["indexes"]
 
 
+@pytest.mark.parametrize("script", ["build_embeddings", "build_embeddings_bge"])
+def test_v1_build_scripts_refuse_v2(script: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib
+
+    module = importlib.import_module(script)
+    monkeypatch.setattr(module, "rebuild_collection", lambda *a, **k: pytest.fail("must not rebuild"))
+    monkeypatch.setattr(module, "build_chunk_records", lambda *a, **k: pytest.fail("must not read"))
+    with pytest.raises(SystemExit, match="build_v2.py"):
+        module.main(["--corpus", "v2"])
+    monkeypatch.setattr(config, "SETTINGS", config.load_settings({"CORPUS_VERSION": "v2"}))
+    with pytest.raises(SystemExit, match="build_v2.py"):
+        module.main([])
+    module.refuse_v2(module.parse_args(["--corpus", "v1"]))  # an explicit v1 build is still allowed
+
+
 def test_bge_spot_check_catches_a_different_model(env: dict[str, Path]) -> None:
     build_v2.build_chunks(env["work"], env["ids"], out=quiet)
     files = colab_outputs(env)

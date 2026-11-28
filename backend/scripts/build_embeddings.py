@@ -219,8 +219,19 @@ def resolve_targets(args: argparse.Namespace) -> tuple[Path, Path, str]:
     )
 
 
-def main() -> None:
-    args = parse_args()
+V2_REFUSAL = ("corpus v2 is built by backend/corpus/build_v2.py (chunk files, refuse-overwrite, v1 hash checks); "
+              "this script rebuilds v1 only")
+
+
+def refuse_v2(args: argparse.Namespace) -> None:
+    """Stop before anything is read or written when the target corpus is v2."""
+    if (args.corpus or config.SETTINGS.corpus_version) == "v2":
+        raise SystemExit(V2_REFUSAL)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    refuse_v2(args)
     input_path, chroma_path, collection_name = resolve_targets(args)
     if not input_path.exists():
         raise SystemExit(f"Judgment corpus not found: {input_path}")
