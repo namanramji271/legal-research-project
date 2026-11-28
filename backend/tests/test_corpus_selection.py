@@ -350,6 +350,24 @@ def test_run_select_writes_once_and_is_deterministic(tmp_path: Path) -> None:
     assert (out1 / sel.OUT_SUMMARY).read_bytes() == before and (out1 / sel.OUT_CSV).read_bytes() == data
 
 
+def test_outputs_are_platform_independent(tmp_path: Path) -> None:
+    work, dev, sample = make_work(tmp_path)
+    outs = [tmp_path / "a", tmp_path / "b"]
+    for o in outs:
+        sel.run_select(work, o, [sample], dev, sel.Params(**SMALL), git=lambda: GIT, out=lambda _: None)
+    for name in (sel.OUT_CSV, sel.OUT_SUMMARY):
+        data = (outs[0] / name).read_bytes()
+        assert data == (outs[1] / name).read_bytes()  # no timestamps
+        assert b"\r" not in data and data.endswith(b"\n")
+        text = data.decode("ascii")
+        for leak in (str(tmp_path), tmp_path.as_posix(), str(Path.home()), Path.home().as_posix(),
+                     Path.home().name):
+            assert leak not in text
+    raw = (outs[0] / sel.OUT_SUMMARY).read_bytes()
+    assert raw == sel.summary_bytes(json.loads(raw))  # sorted keys, indent 1
+    assert "created_at" not in json.loads(raw)
+
+
 def test_run_select_refuses_repo_dir_and_uncommitted_code(tmp_path: Path) -> None:
     work, dev, sample = make_work(tmp_path)
     with pytest.raises(ValueError, match="outside the repository"):

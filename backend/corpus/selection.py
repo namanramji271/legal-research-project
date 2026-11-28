@@ -31,7 +31,6 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -405,6 +404,13 @@ def csv_bytes(rows: list[dict[str, Any]]) -> bytes:
     return buf.getvalue().encode("utf-8")
 
 
+def summary_bytes(summary: dict[str, Any]) -> bytes:
+    """Sorted keys, indent 1, LF only, ASCII escapes: byte-identical on every platform.
+
+    The summary holds no timestamps and no absolute paths (sample files by name only)."""
+    return (json.dumps(summary, indent=1, sort_keys=True, ensure_ascii=True) + "\n").encode("utf-8")
+
+
 def sha256(path: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 
@@ -421,7 +427,9 @@ def git_state() -> dict[str, Any]:
         "spec_commit": _git("log", "-1", "--format=%H", "--", spec) or None,
         "selection_py_commit": _git("log", "-1", "--format=%H", "--", module) or None,
         "spec_and_module_uncommitted": bool(_git("status", "--porcelain", "--", spec, module)),
-        "working_tree_clean": not _git("status", "--porcelain"),
+        "working_tree_clean": not _git("status", "--porcelain"),  # untracked files count as not clean
+        "tracked_changes": len(_git("status", "--porcelain", "--untracked-files=no").splitlines()),
+        "untracked_files": sum(x.startswith("??") for x in _git("status", "--porcelain").splitlines()),
     }
 
 
@@ -477,7 +485,7 @@ def run_select(work_dir: Path, out_dir: Path, sample_paths: list[Path], dev_path
     in_scope = [r for r in result.rows if r["type"] == "in_scope"]
     summary = {
         "spec": "backend/corpus/selection_spec.md", "seed": p.seed,
-        "params": vars(p), "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "params": vars(p),
         "git": state,
         "inputs_sha256": {"candidates.jsonl": sha256(work_dir / "candidates.jsonl"),
                           "pdf_manifest.jsonl": sha256(work_dir / "pdf_manifest.jsonl"),
@@ -503,7 +511,7 @@ def run_select(work_dir: Path, out_dir: Path, sample_paths: list[Path], dev_path
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     csv_path.write_bytes(data)
     summary["selected_500_csv_sha256"] = hashlib.sha256(data).hexdigest()
-    summary_path.write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
+    summary_path.write_bytes(summary_bytes(summary))
     out(f"Selected {len(result.rows)}: {summary['types']}")
     out(f"Wrote {csv_path} and {summary_path}")
     return summary
