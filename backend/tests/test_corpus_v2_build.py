@@ -183,3 +183,174 @@ def test_corpus_setting_defaults_to_v1() -> None:
     v1 = config.corpus_paths("v1")
     assert v1.chunks is None and v1.judgments.name == "judgments.jsonl" and v1.minilm_collection == "judgment_chunks"
     assert config.corpus_paths("v2", "include").chunks.name == "chunks_headnote.jsonl"
+
+
+# --- dense indexes (stub embedding functions; no model downloads) -----------------------------
+
+import hashlib  # noqa: E402
+
+import numpy as np  # noqa: E402
+from chromadb import EmbeddingFunction  # noqa: E402
+from chromadb.utils.embedding_functions import register_embedding_function  # noqa: E402
+
+sys.path.insert(0, str(BACKEND_DIR / "scripts"))
+import colab_embed_bge_v2 as colab  # noqa: E402
+
+DIM = 16
+
+
+def stub_vector(text: str, salt: str = "") -> np.ndarray:
+    raw = hashlib.sha256((salt + text).encode("utf-8")).digest()[:DIM]
+    return (np.frombuffer(raw, dtype=np.uint8).astype(np.float32) + 1.0) / 256.0
+
+
+@register_embedding_function
+class StubEF(EmbeddingFunction):
+    def __init__(self, salt: str = "") -> None:
+        self.salt = salt
+        self.model_name = "stub-model"
+
+    def __call__(self, input):  # noqa: A002 - the name Chroma's protocol uses
+        return [stub_vector(t, self.salt) for t in input]
+
+    @classmethod
+    def name(cls) -> str:
+        return "test-stub-ef"
+
+    def get_config(self) -> dict:
+        return {"salt": self.salt}
+
+    @classmethod
+    def build_from_config(cls, config: dict) -> "StubEF":
+        return cls(config.get("salt", ""))
+
+
+class StubModel:
+    def encode(self, texts, batch_size, show_progress_bar, convert_to_numpy):
+        assert (batch_size, show_progress_bar, convert_to_numpy) == (32, False, True)
+        return np.stack([stub_vector(t) for t in texts])
+
+
+def test_minilm_build_reopen_checks_and_vector_hash(env: dict[str, Path]) -> None:
+    build_v2.build_chunks(env["work"], env["ids"], out=quiet)
+    before = build_v2.v1_hashes()
+    result = build_v2.build_minilm("exclude", ef=StubEF(), out=quiet)
+    assert all(v["ok"] for v in result["checks"].values())
+    assert result["checks"]["embedding_function"]["configuration"] == "test-stub-ef"
+    assert result["checks"]["embedding_function"]["sqlite"] == "test-stub-ef"
+    expected = np.stack([stub_vector(r["text"]) for r in chunks()]).astype(np.float32)
+    assert result["vector_sha256"] == hashlib.sha256(expected.tobytes()).hexdigest()  # exact vectors, JSONL order
+    assert build_v2.v1_hashes() == before
+    assert build_v2.read_manifest()["indexes"]["minilm_exclude"]["count"] == len(chunks())
+    build_v2.verify(env["work"], env["ids"], out=quiet)  # also checks the index via read-only sqlite
+
+
+def test_minilm_refuses_overwrite_and_changed_chunks(env: dict[str, Path]) -> None:
+    build_v2.build_chunks(env["work"], env["ids"], out=quiet)
+    build_v2.build_minilm("exclude", ef=StubEF(), out=quiet)
+    with pytest.raises(build_v2.BuildError, match="refusing to overwrite"):
+        build_v2.build_minilm("exclude", ef=StubEF(), out=quiet)
+    path = config.corpus_paths("v2", "include").chunks
+    path.write_bytes(path.read_bytes() + b"\n")
+    with pytest.raises(build_v2.BuildError, match="differs from MANIFEST"):
+        build_v2.build_minilm("include", ef=StubEF(), out=quiet)
+    assert not config.corpus_paths("v2", "include").minilm_db.exists()
+
+
+def colab_outputs(env: dict[str, Path], variant: str = "exclude") -> dict[str, Path]:
+    chunk_file = config.corpus_paths("v2", variant).chunks
+    out = env["tmp"] / "colab"
+    meta = colab.run(chunk_file, build_v2.sha256_file(chunk_file), variant, out, model=StubModel(), log=quiet)
+    assert meta["timing"]["chunks"] == min(100, meta["rows"]) and meta["dimension"] == DIM
+    return {"vectors": out / f"bge_vectors_{variant}.npy", "ids": out / f"bge_chunk_ids_{variant}.json",
+            "meta": out / f"bge_meta_{variant}.json"}
+
+
+def test_colab_script_outputs_and_refusals(env: dict[str, Path]) -> None:
+    build_v2.build_chunks(env["work"], env["ids"], out=quiet)
+    files = colab_outputs(env)
+    meta = json.loads(files["meta"].read_text(encoding="utf-8"))
+    assert meta["vectors_sha256"] == build_v2.sha256_file(files["vectors"])
+    assert meta["ids_sha256"] == build_v2.sha256_file(files["ids"])
+    assert json.loads(files["ids"].read_text(encoding="utf-8")) == [r["chunk_id"] for r in chunks()]
+    assert meta["model"] == "BAAI/bge-m3" and meta["model_revision"] is None and meta["dtype"] == "float32"
+    chunk_file = config.corpus_paths("v2", "exclude").chunks
+    with pytest.raises(SystemExit, match="refusing to overwrite"):
+        colab.run(chunk_file, meta["input_sha256"], "exclude", files["meta"].parent, model=StubModel(), log=quiet)
+    with pytest.raises(SystemExit, match="SHA-256"):
+        colab.run(chunk_file, "0" * 64, "exclude", env["tmp"] / "other", model=StubModel(), log=quiet)
+
+
+def test_bge_import_round_trip(env: dict[str, Path]) -> None:
+    build_v2.build_chunks(env["work"], env["ids"], out=quiet)
+    files = colab_outputs(env)
+    section = build_v2.import_bge("exclude", files["vectors"], files["ids"], files["meta"], ef=StubEF(),
+                                  dimension=DIM, out=quiet)
+    assert all(section["reopen_checks"].values())
+    assert section["embedding_function"] == "test-stub-ef" and section["count"] == len(chunks())
+    assert all(s["cosine"] == 1.0 for s in section["spot_check"])
+    assert section["vector_sha256"] == hashlib.sha256(np.load(files["vectors"]).tobytes()).hexdigest()
+
+
+def _rewrite(files: dict[str, Path], vectors: np.ndarray | None = None, ids: list | None = None,
+             **meta_changes) -> None:
+    """Tamper with the Colab output and keep the meta file's SHA-256 values consistent."""
+    if vectors is not None:
+        files["vectors"].unlink()
+        np.save(files["vectors"], vectors, allow_pickle=False)
+    if ids is not None:
+        files["ids"].write_bytes((json.dumps(ids) + "\n").encode("utf-8"))
+    meta = json.loads(files["meta"].read_text(encoding="utf-8"))
+    meta.update(vectors_sha256=build_v2.sha256_file(files["vectors"]), ids_sha256=build_v2.sha256_file(files["ids"]))
+    meta.update(meta_changes)
+    files["meta"].write_text(json.dumps(meta), encoding="utf-8")
+
+
+@pytest.mark.parametrize("case, message", [
+    ("count", "vector count"), ("dimension", "dimension"), ("order", "chunk_id list differs"),
+    ("short_ids", "length"), ("nan", "NaN"), ("zero", "all-zero"), ("model", "model"),
+    ("input_sha", "input_sha256"), ("vectors_sha", "vectors file SHA-256"), ("dtype", "float32"),
+])
+def test_bge_import_rejects_bad_files(env: dict[str, Path], case: str, message: str) -> None:
+    build_v2.build_chunks(env["work"], env["ids"], out=quiet)
+    files = colab_outputs(env)
+    vectors = np.load(files["vectors"])
+    ids = json.loads(files["ids"].read_text(encoding="utf-8"))
+    if case == "count":
+        _rewrite(files, vectors=vectors[:-1])
+    elif case == "dimension":
+        _rewrite(files, vectors=np.hstack([vectors, vectors[:, :1]]), dimension=DIM + 1)
+    elif case == "order":
+        _rewrite(files, ids=[ids[1], ids[0], *ids[2:]])
+    elif case == "short_ids":
+        _rewrite(files, ids=ids[:-1])
+    elif case == "nan":
+        bad = vectors.copy()
+        bad[1, 2] = np.nan
+        _rewrite(files, vectors=bad)
+    elif case == "zero":
+        bad = vectors.copy()
+        bad[0] = 0.0
+        _rewrite(files, vectors=bad)
+    elif case == "model":
+        _rewrite(files, model="BAAI/bge-small")
+    elif case == "input_sha":
+        _rewrite(files, input_sha256="0" * 64)
+    elif case == "vectors_sha":
+        np.save(files["vectors"], vectors * 2, allow_pickle=False)  # meta not updated
+    elif case == "dtype":
+        _rewrite(files, vectors=vectors.astype(np.float64))
+    with pytest.raises(build_v2.BuildError, match=message):
+        build_v2.import_bge("exclude", files["vectors"], files["ids"], files["meta"], ef=StubEF(),
+                            dimension=DIM, out=quiet)
+    assert not config.corpus_paths("v2", "exclude").bge_db.exists()
+    assert "bge_exclude" not in build_v2.read_manifest()["indexes"]
+
+
+def test_bge_spot_check_catches_a_different_model(env: dict[str, Path]) -> None:
+    build_v2.build_chunks(env["work"], env["ids"], out=quiet)
+    files = colab_outputs(env)
+    with pytest.raises(build_v2.BuildError, match="spot check failed"):
+        build_v2.import_bge("exclude", files["vectors"], files["ids"], files["meta"], ef=StubEF(salt="other"),
+                            dimension=DIM, out=quiet)
+    assert not config.corpus_paths("v2", "exclude").bge_db.exists()
