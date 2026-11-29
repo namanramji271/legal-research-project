@@ -215,3 +215,4 @@ which removed its earlier span "for culpable homicide under section 299".
 
 ## Deviations
 - 2026-11-29: Source note (no rule change): Exceptions 1, 2, 4 to s.300 -> Exceptions to BNS 101; Explanation 2 to s.299 -> Explanation 2 to BNS 100; clauses Firstly-Fourthly -> BNS 101(a)-(d), per the BNS text (India Code).
+- 2026-11-29: The pool has 1,000 rows (240 dev, 760 test), above the 650 limit. Only the 24 test needs are judged now, with the pre-registered top-5 pool unchanged. Dev needs are not judged because no tuning is done; no dev result is reported unless they are judged later. Decided from row counts only, before any judging.
