@@ -214,4 +214,4 @@ and H05 plain ("there was no intention to kill"). H07 now cites Explanation 2 to
 which removed its earlier span "for culpable homicide under section 299".
 
 ## Deviations
-(none)
+- 2026-11-29: Source note (no rule change): Exceptions 1, 2, 4 to s.300 -> Exceptions to BNS 101; Explanation 2 to s.299 -> Explanation 2 to BNS 100; clauses Firstly-Fourthly -> BNS 101(a)-(d), per the BNS text (India Code).
