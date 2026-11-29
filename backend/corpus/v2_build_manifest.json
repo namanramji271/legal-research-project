@@ -1,0 +1,205 @@
+{
+ "case_name_disambiguated": 0,
+ "chunker": {
+  "chunk_size_tokens": 500,
+  "function": "scripts.build_embeddings.chunk_text",
+  "overlap_tokens": 50,
+  "tokens": "whitespace-delimited"
+ },
+ "cleaner": "clean_v1",
+ "cleaner_source_sha256": "20cad5c2350e840da00e36b6b7d44aab09beed146ccf1882f2ef815774209ea5",
+ "corpus": "v2",
+ "documents": 481,
+ "fallbacks": {
+  "citation:metadata": 481,
+  "title:metadata": 481
+ },
+ "git_head": "b12ff0795dbaf30e50a4e2a0aac5df3837074887",
+ "indexes": {
+  "bge_exclude": {
+   "chunks_sha256": "d21eda4e2796441ab7e2516f2b15b4db764a1f8f290e78750f103d146b8aafb5",
+   "colab": {
+    "device": "Tesla T4",
+    "dtype": "float32",
+    "ids_sha256": "fc5bdc26660998b1590148bbe3658f6b9b95ea51b89956b0359ddd3bece44ae1",
+    "model_revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "sentence_transformers": "6.3.0",
+    "timing": {
+     "chunks": 100,
+     "chunks_per_second": 6.71,
+     "seconds": 14.899
+    },
+    "torch": "2.14.1+cu130",
+    "total_seconds": 838.1,
+    "vectors_sha256": "4d7df33e770622a935cf97ee24aea0398c7f1279e0244d257a33d12ba2157c4a"
+   },
+   "collection": "judgments_bge_m3_v2",
+   "count": 5156,
+   "dimension": 1024,
+   "embedding_function": "judgment-bge-m3",
+   "model": "BAAI/bge-m3",
+   "path": "corpora/v2/chroma_bge",
+   "reopen_checks": {
+    "count": true,
+    "embedding_function": true,
+    "id_order": true,
+    "self_query": true,
+    "stored_vectors": true
+   },
+   "spot_check": [
+    {
+     "chunk_id": "1952_1_567_572_c000",
+     "cosine": 1.0
+    },
+    {
+     "chunk_id": "2009_15_58_102_c005",
+     "cosine": 1.0
+    },
+    {
+     "chunk_id": "2025_10_342_353_c008",
+     "cosine": 1.0
+    }
+   ],
+   "vector_sha256": "3977373045604a086b9a4f4164b0a68f3020dc6bde04e4658dbef688557145a1"
+  },
+  "bge_include": {
+   "chunks_sha256": "5054e09f94cf779ef54d3a00418165a72fc820fddfb052c2a1dbbc586f0951e1",
+   "colab": {
+    "device": "Tesla T4",
+    "dtype": "float32",
+    "ids_sha256": "e4355d9ec62689458e350b9da9b24e072780386f16b6a20d6c41c63d93acc843",
+    "model_revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "sentence_transformers": "6.3.0",
+    "timing": {
+     "chunks": 100,
+     "chunks_per_second": 6.03,
+     "seconds": 16.59
+    },
+    "torch": "2.14.1+cu130",
+    "total_seconds": 1089.8,
+    "vectors_sha256": "79bb29ecbafc46ab4b8c14169fa386811597e4b6041564b36ab1d2d465ac7aac"
+   },
+   "collection": "judgments_bge_m3_v2_headnote",
+   "count": 6544,
+   "dimension": 1024,
+   "embedding_function": "judgment-bge-m3",
+   "model": "BAAI/bge-m3",
+   "path": "corpora/v2/chroma_bge_headnote",
+   "reopen_checks": {
+    "count": true,
+    "embedding_function": true,
+    "id_order": true,
+    "self_query": true,
+    "stored_vectors": true
+   },
+   "spot_check": [
+    {
+     "chunk_id": "1952_1_567_572_c000",
+     "cosine": 1.0
+    },
+    {
+     "chunk_id": "2009_13_774_791_c008",
+     "cosine": 1.0
+    },
+    {
+     "chunk_id": "2025_10_342_353_c009",
+     "cosine": 1.0
+    }
+   ],
+   "vector_sha256": "dbfec3734148c4f91b66a9bf85e4d3a79ed192c99d1a6b777379d533bbfd2dbf"
+  },
+  "minilm_exclude": {
+   "chunks_sha256": "d21eda4e2796441ab7e2516f2b15b4db764a1f8f290e78750f103d146b8aafb5",
+   "collection": "judgment_chunks_v2",
+   "count": 5156,
+   "dimension": 384,
+   "embedding_function": "judgment-minilm",
+   "model": "all-MiniLM-L6-v2",
+   "path": "corpora/v2/chroma_minilm",
+   "reopen_checks": {
+    "count": true,
+    "embedding_function": true,
+    "id_order": true,
+    "self_query": true,
+    "stored_vectors": true
+   },
+   "vector_sha256": "33d86a279ea0522a1decd3a2f213c7a13ed7ff39428cb4f3660ea210d8c31e84"
+  },
+  "minilm_include": {
+   "chunks_sha256": "5054e09f94cf779ef54d3a00418165a72fc820fddfb052c2a1dbbc586f0951e1",
+   "collection": "judgment_chunks_v2_headnote",
+   "count": 6544,
+   "dimension": 384,
+   "embedding_function": "judgment-minilm",
+   "model": "all-MiniLM-L6-v2",
+   "path": "corpora/v2/chroma_minilm_headnote",
+   "reopen_checks": {
+    "count": true,
+    "embedding_function": true,
+    "id_order": true,
+    "self_query": true,
+    "stored_vectors": true
+   },
+   "vector_sha256": "bf2962ba693384af103e4d383d4bb1182e999fd6f3bf3e9b770b634deec3111e"
+  }
+ },
+ "judgments": {
+  "file": "judgments.jsonl",
+  "rows": 481,
+  "sha256": "84881174f95ebd246c03d13e8ddcb387d580bb42776e79a398947b80879ecfa5"
+ },
+ "selection_ids": {
+  "file": "backend/corpus/selection/selected_500_ids.csv",
+  "rows": 481,
+  "sha256": "127d9f75bb29b7d4057d4bc5aa10f9297780fb5c6649942524719c23ae1e8a07",
+  "types": {
+   "bns_era": 1,
+   "distractor": 50,
+   "in_scope": 430
+  }
+ },
+ "source_text_sha256": "c2459fb11c9fa49ee3697e3813a3d18751a8722cda748ab714a5810d27fd43e3",
+ "text_policy": "The selection (corpus/selection.py) used the raw extracted text. The index uses text cleaned by corpus/text_clean.py (clean_v1). Split words are not rejoined. ipc_sections, groups and bns_sections are detector output on the raw text, as in the selection, not gold labels.",
+ "v1_sha256_after": {
+  "chroma_db": "58f0c9b908eadd793cc6a13d8d0ec237306375aa0b8ac30fbab947ed3476ede8",
+  "chroma_db_bge": "1b80379b5bb0573c68f2ce35c2dd6723e5d87574288211b6f37987a1b0aec288",
+  "judgments.jsonl": "87cf2647a5dddd5870c84a8039a5a774edca33dc8fc470199a1b356608d67c32"
+ },
+ "v1_sha256_before": {
+  "chroma_db": "58f0c9b908eadd793cc6a13d8d0ec237306375aa0b8ac30fbab947ed3476ede8",
+  "chroma_db_bge": "1b80379b5bb0573c68f2ce35c2dd6723e5d87574288211b6f37987a1b0aec288",
+  "judgments.jsonl": "87cf2647a5dddd5870c84a8039a5a774edca33dc8fc470199a1b356608d67c32"
+ },
+ "variants": {
+  "exclude": {
+   "bm25": {
+    "chunks": 5156,
+    "mean_tokens": 471.89,
+    "persisted": false,
+    "tokenizer": "bm25_search._tokenize ([a-z0-9]+ on lowercase text)",
+    "vocabulary": 40420
+   },
+   "chunk_ids_sha256": "4874b457930ca07b8b6d34bcf14f29def2776ea31183227c734e498f5973095f",
+   "documents": 481,
+   "file": "chunks.jsonl",
+   "max_chunks_per_document": 97,
+   "rows": 5156,
+   "sha256": "d21eda4e2796441ab7e2516f2b15b4db764a1f8f290e78750f103d146b8aafb5"
+  },
+  "include": {
+   "bm25": {
+    "chunks": 6544,
+    "mean_tokens": 476.4,
+    "persisted": false,
+    "tokenizer": "bm25_search._tokenize ([a-z0-9]+ on lowercase text)",
+    "vocabulary": 44485
+   },
+   "chunk_ids_sha256": "4f20ebc2b11a26728d0bf46d8ffb7aa1a337011ab28c101de0b2f0d24583924d",
+   "documents": 481,
+   "file": "chunks_headnote.jsonl",
+   "max_chunks_per_document": 107,
+   "rows": 6544,
+   "sha256": "5054e09f94cf779ef54d3a00418165a72fc820fddfb052c2a1dbbc586f0951e1"
+  }
+ }
+}
