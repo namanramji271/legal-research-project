@@ -16,12 +16,16 @@ ipc_sections, groups and bns_sections are detector output on the raw text, as
 in the selection, not gold labels.
 
 Every command refuses to overwrite an existing output, refuses any target
-outside backend/data/corpora/v2/ or inside a v1 location, and checks the v1
-files' SHA-256 before and after.
+outside backend/data/corpora/v2/ or inside a v1 location, and checks v1 before
+and after: judgments.jsonl by raw SHA-256, each v1 Chroma index by a content
+fingerprint read with sqlite mode=ro (Chroma rewrites its files on a query-only
+open, so raw hashes of chroma_db/ and chroma_db_bge/ are recorded for
+information only).
 
 Usage (from the repository root):
     python backend/corpus/build_v2.py chunks        # both chunk files, judgments.jsonl, MANIFEST.json
     python backend/corpus/build_v2.py verify        # read-only: rebuilds in memory, compares with disk and manifest
+    python backend/corpus/build_v2.py v1-fingerprint  # read-only: v1 content fingerprint and raw hashes (JSON)
     python backend/corpus/build_v2.py minilm --variant exclude|include
     #  Colab: backend/scripts/colab_embed_bge_v2.py (see its docstring for the cells)
     python backend/corpus/build_v2.py import-bge --variant exclude|include \\
@@ -109,17 +113,103 @@ def _tree_sha256(path: Path) -> str | None:
     return None
 
 
-def v1_hashes() -> dict[str, str | None]:
+def _v1_key(path: Path) -> str:
     base = config.DATA_DIR
-    return {p.relative_to(base).as_posix() if p.is_relative_to(base) else p.as_posix(): _tree_sha256(p)
-            for p in v1_locations()}
+    return path.relative_to(base).as_posix() if path.is_relative_to(base) else path.as_posix()
 
 
-def check_v1_unchanged(before: dict[str, str | None]) -> dict[str, str | None]:
-    after = v1_hashes()
+def v1_files_sha256() -> dict[str, str | None]:
+    """Raw SHA-256 of each v1 location (directories as a tree hash). For information only: Chroma rewrites
+    chroma.sqlite3 and the HNSW files on a query-only open, so these change without any content change."""
+    return {_v1_key(p): _tree_sha256(p) for p in v1_locations()}
+
+
+QUEUE_ENCODING = "FLOAT32"
+QUEUE_DELETE = 3  # chromadb Operation.DELETE
+V1_BASELINE_PATH = BACKEND_DIR / "corpus" / "v1_content_baseline.json"
+
+
+def _cannot(db: Path, why: str) -> BuildError:
+    return BuildError(f"cannot fingerprint v1 content: {db.name}: {why}")
+
+
+def collection_fingerprint(db: Path, collection: str) -> dict[str, Any]:
+    """Content fingerprint of one Chroma collection, read with sqlite mode=ro (never a Chroma client).
+
+    The vectors are read from embeddings_queue, taking the latest seq_id per id that carries a vector.
+    Raises "cannot fingerprint v1 content" when that is not possible: no sqlite file or collection, no
+    queue table, fewer queue vectors than embeddings rows, a vector encoding other than FLOAT32, or a
+    vector whose length does not match the dimension."""
+    sqlite_path = db / "chroma.sqlite3"
+    if not sqlite_path.is_file():
+        raise _cannot(db, "no chroma.sqlite3")
+    con = sqlite3.connect(f"file:{sqlite_path.as_posix()}?mode=ro", uri=True)
+    try:
+        row = con.execute("select id, dimension, config_json_str, schema_str from collections where name = ?",
+                          (collection,)).fetchone()
+        if row is None:
+            raise _cannot(db, f"no collection {collection!r}")
+        cid, dim, cfg, schema = row
+        rows = con.execute("select e.id, e.embedding_id from embeddings e join segments s on e.segment_id = s.id "
+                           "where s.collection = ?", (cid,)).fetchall()
+        meta = con.execute("select e.embedding_id, m.key, m.string_value, m.int_value, m.float_value, m.bool_value "
+                           "from embedding_metadata m join embeddings e on m.id = e.id "
+                           "join segments s on e.segment_id = s.id where s.collection = ?", (cid,)).fetchall()
+        queue = con.execute("select seq_id, operation, encoding, id, vector, topic from embeddings_queue "
+                            "order by seq_id").fetchall()
+    except sqlite3.Error as exc:
+        raise _cannot(db, str(exc)) from exc
+    finally:
+        con.close()
+    queue = [q for q in queue if q[5].rsplit("/", 1)[-1] == cid]
+    ops: Counter = Counter()
+    vectors: dict[str, bytes] = {}
+    for _seq, op, encoding, emb_id, vector, _topic in queue:
+        ops[(op, encoding)] += 1
+        if op == QUEUE_DELETE:
+            vectors.pop(emb_id, None)
+        elif vector is not None:
+            if encoding != QUEUE_ENCODING:
+                raise _cannot(db, f"queue vector encoding {encoding!r} is not {QUEUE_ENCODING}")
+            vectors[emb_id] = vector
+    ids = sorted(emb_id for _rowid, emb_id in rows)
+    covered = [i for i in ids if i in vectors]
+    if len(covered) < len(ids):
+        raise _cannot(db, f"{len(covered)} queue vectors for {len(ids)} embeddings rows")
+    if any(len(vectors[i]) != 4 * dim for i in ids):
+        raise _cannot(db, f"a queue vector is not {dim} float32 values")
+    meta_lines = [json.dumps(list(m), ensure_ascii=False) for m in sorted(meta, key=lambda m: (m[0], m[1]))]
+    names = _known_embedding_functions(json.loads(cfg or "{}")) | _known_embedding_functions(json.loads(schema or "{}"))
+    return {
+        "collection": collection, "dimension": dim, "embedding_function": ";".join(sorted(names)) or None,
+        "embeddings_rows": len(ids), "queue_rows": len(queue),
+        "queue_ops": [[op, enc, n] for (op, enc), n in sorted(ops.items(), key=lambda kv: (kv[0][0], str(kv[0][1])))],
+        "ids_sha256": sha256_bytes("\n".join(ids).encode("utf-8")),
+        "id_vector_sha256": sha256_bytes(b"".join(i.encode("utf-8") + b"\0" + vectors[i] for i in ids)),
+        "documents_metadata_sha256": sha256_bytes("\n".join(meta_lines).encode("utf-8")),
+    }
+
+
+def v1_fingerprint() -> dict[str, Any]:
+    """judgments.jsonl as a raw file SHA-256; each v1 Chroma index as a content fingerprint. None if missing."""
+    p = config.corpus_paths("v1")
+    found: dict[str, Any] = {_v1_key(p.judgments): {"sha256": sha256_file(p.judgments)}
+                             if p.judgments.is_file() else None}
+    for db, name in ((p.minilm_db, p.minilm_collection), (p.bge_db, p.bge_collection)):
+        found[_v1_key(db)] = collection_fingerprint(db, name) if db.exists() else None
+    return found
+
+
+def v1_baseline() -> dict[str, Any]:
+    """Read-only: the v1 content fingerprint with the raw hashes it was taken against."""
+    return {"v1_files_sha256": v1_files_sha256(), "v1_content": v1_fingerprint()}
+
+
+def check_v1_unchanged(before: dict[str, Any]) -> dict[str, Any]:
+    after = v1_fingerprint()
     if after != before:
-        changed = sorted(k for k in before if before.get(k) != after.get(k))
-        raise BuildError(f"v1 files changed during the build: {changed}")
+        changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+        raise BuildError(f"v1 content changed during the build: {changed}")
     return after
 
 
@@ -370,13 +460,14 @@ def build_chunks(work_dir: Path, ids_path: Path = IDS_PATH, out: Callable[[str],
     existing = [str(p) for p in targets if p.exists()]
     if existing:
         raise BuildError(f"refusing to overwrite existing files: {existing}")
-    before = v1_hashes()
+    before = v1_fingerprint()
     files, manifest = compute(work_dir, ids_path)
     root.mkdir(parents=True, exist_ok=True)
     for name, data in files.items():
         _write_atomic(guard_target(root / name), data)
-    manifest["v1_sha256_before"] = before
-    manifest["v1_sha256_after"] = check_v1_unchanged(before)
+    manifest["v1_content_before"] = before
+    manifest["v1_content_after"] = check_v1_unchanged(before)
+    manifest["v1_files_sha256"] = v1_files_sha256()  # information only
     manifest["git_head"] = _git("rev-parse", "HEAD")
     write_manifest(manifest)
     for v in VARIANTS:
@@ -556,7 +647,7 @@ def build_minilm(variant: str, ef: Any | None = None, out: Callable[[str], None]
 
         ef = get_embedding_function()
     model_name = getattr(ef, "model_name", "unknown")
-    before = v1_hashes()
+    before = v1_fingerprint()
     ids, docs = [r["chunk_id"] for r in records], [r["text"] for r in records]
     vectors = embed_in_batches(ef, docs)  # added explicitly, so their SHA-256 is exact; ef stays for queries
     _create_and_fill(db, name, model_name, ef, ids, docs, [chroma_metadata(r) for r in records], vectors)
@@ -642,7 +733,7 @@ def import_bge(variant: str, vectors_path: Path, ids_path: Path, meta_path: Path
         spot.append({"chunk_id": records[i]["chunk_id"], "cosine": round(cos, 6)})
     if any(s["cosine"] < SPOT_CHECK_MIN_COSINE for s in spot):
         raise BuildError(f"spot check failed (local vs Colab cosine < {SPOT_CHECK_MIN_COSINE}): {spot}")
-    before = v1_hashes()
+    before = v1_fingerprint()
     ids = [r["chunk_id"] for r in records]
     _create_and_fill(db, name, meta["model"], ef, ids, texts, [chroma_metadata(r) for r in records], vectors)
     result = reopen_checks(db, name, ids, texts, ef.name(), vectors, query_by_vector=True)
@@ -680,9 +771,17 @@ def verify(work_dir: Path, ids_path: Path = IDS_PATH, out: Callable[[str], None]
             problems.append(f"manifest variant {v} differs from a fresh build")
     if manifest["judgments"] != fresh["judgments"]:
         problems.append("manifest judgments entry differs from a fresh build")
-    now = v1_hashes()
-    if not (manifest.get("v1_sha256_before") == manifest.get("v1_sha256_after") == now):
-        problems.append("v1 SHA-256 now differs from the manifest")
+    try:
+        now = v1_fingerprint()
+    except BuildError as exc:
+        problems.append(str(exc))
+        now = None
+    files_now = v1_files_sha256()
+    v1_mode = "content fingerprint" if "v1_content_before" in manifest else "legacy manifest"
+    if now is not None:
+        problem, v1_mode = _v1_problem(manifest, now, files_now)
+        if problem:
+            problems.append(problem)
     for key, info in manifest.get("indexes", {}).items():
         try:
             got = _sqlite_index_check(Path(config.DATA_DIR / info["path"]), info["collection"])
@@ -694,10 +793,39 @@ def verify(work_dir: Path, ids_path: Path = IDS_PATH, out: Callable[[str], None]
                 problems.append(f"index {key}: {field} {got[field]!r} != manifest {info[field]!r}")
     if problems:
         raise BuildError("verify failed:\n  " + "\n  ".join(problems))
-    report = {"files": {n: sha256_bytes(d) for n, d in files.items()}, "v1_sha256": now,
-              "indexes": sorted(manifest.get("indexes", {}))}
-    out("verify: OK (files match a fresh build and the manifest; v1 unchanged)")
+    report = {"files": {n: sha256_bytes(d) for n, d in files.items()}, "v1_content": now,
+              "v1_files_sha256": files_now, "v1_check": v1_mode, "indexes": sorted(manifest.get("indexes", {}))}
+    out(f"verify: OK (files match a fresh build and the manifest; v1 unchanged by {v1_mode})")
     return report
+
+
+def read_v1_baseline(path: Path | None = None) -> dict[str, Any] | None:
+    path = path or V1_BASELINE_PATH
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def _v1_problem(manifest: dict[str, Any], now: dict[str, Any],
+                files_now: dict[str, str | None]) -> tuple[str | None, str]:
+    """(problem or None, how v1 was checked) for the current v1 state against the manifest.
+
+    A manifest with v1_content_before/after is compared by content. A legacy manifest (raw v1_sha256_* only,
+    written before content fingerprints) passes if the raw hashes still match; otherwise the content is
+    compared with the pinned baseline, whose raw hashes must equal the manifest's."""
+    if "v1_content_before" in manifest:
+        ok = manifest["v1_content_before"] == manifest.get("v1_content_after") == now
+        return (None if ok else "v1 content now differs from the manifest"), "content fingerprint"
+    legacy = manifest.get("v1_sha256_before")
+    if legacy is None or legacy != manifest.get("v1_sha256_after"):
+        return "manifest records no consistent v1 state", "legacy manifest"
+    if files_now == legacy:
+        return None, "byte-identical files (legacy manifest)"
+    baseline = read_v1_baseline()
+    if baseline is None or baseline.get("v1_files_sha256") != legacy:
+        return ("v1 raw SHA-256 differs from the legacy manifest and no pinned content baseline "
+                f"({V1_BASELINE_PATH.name}) was taken against it"), "legacy manifest"
+    if baseline.get("v1_content") != now:
+        return "v1 content now differs from the pinned baseline", "pinned content baseline"
+    return None, "pinned content baseline"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -707,6 +835,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("chunks", help="write both chunk files, judgments.jsonl and MANIFEST.json once")
     sub.add_parser("verify", help="read-only check against a fresh in-memory build and the manifest")
+    sub.add_parser("v1-fingerprint", help="read-only: print the v1 content fingerprint and raw hashes as JSON")
     m = sub.add_parser("minilm", help="build the MiniLM collection for one variant")
     m.add_argument("--variant", choices=VARIANTS, required=True)
     b = sub.add_parser("import-bge", help="import Colab BGE-M3 vectors for one variant")
@@ -722,6 +851,8 @@ def main(argv: list[str] | None = None) -> int:
             build_chunks(work_dir, args.ids)
         elif args.command == "verify":
             verify(work_dir, args.ids)
+        elif args.command == "v1-fingerprint":
+            sys.stdout.write(manifest_bytes(v1_baseline()).decode("ascii"))
         elif args.command == "minilm":
             build_minilm(args.variant)
         else:
