@@ -13,9 +13,13 @@
   cells, so nothing passes through a CSV code page.
 - Refuses a pool above 650 rows, a pool built from a different questions file, and any existing output.
   Writes only to ~/.cache/legal-research/gold_v2/ (or --out-dir outside the repo).
+- --split test builds the test needs only (Deviations, 2026-11-29). The seeded need and case orders are
+  the same as in a full build (dev needs still draw from the generator; their rows are left out), and
+  the alternation runs over the included needs. A row count above 650 is built only when it equals
+  --approved-rows, the count logged under Deviations.
 
 Usage (from the repository root):
-    python backend/eval/build_judging_sheet_v2.py [--out-dir DIR]
+    python backend/eval/build_judging_sheet_v2.py [--out-dir DIR] [--split test --approved-rows N]
 """
 
 from __future__ import annotations
@@ -73,8 +77,18 @@ def clean_cell(text: str) -> tuple[str, int]:
     return cleaned, removed
 
 
-def sheet_order(doc: dict[str, Any], pool: dict[str, Any], seed: int = SHEET_SEED) -> list[tuple[str, str]]:
-    """(need_id, doc_id) in sheet order."""
+def included(doc: dict[str, Any], split: str | None) -> set[str]:
+    """Need ids in the build: all needs, or those of one split."""
+    if split not in (None, "dev", "test"):
+        raise SheetError(f"unknown split: {split}")
+    return {n["id"] for n in doc["needs"] if split is None or n["split"] == split}
+
+
+def sheet_order(doc: dict[str, Any], pool: dict[str, Any], seed: int = SHEET_SEED,
+                split: str | None = None) -> list[tuple[str, str]]:
+    """(need_id, doc_id) in sheet order. Left-out needs still draw from the generator, so the included
+    needs keep the order they have in a full build."""
+    keep = included(doc, split)
     rng = random.Random(seed)
     need_ids = sorted(n["id"] for n in doc["needs"])
     rng.shuffle(need_ids)
@@ -82,7 +96,8 @@ def sheet_order(doc: dict[str, Any], pool: dict[str, Any], seed: int = SHEET_SEE
     for need_id in need_ids:
         doc_ids = sorted(c["doc_id"] for c in pool["needs"][need_id]["cases"])
         rng.shuffle(doc_ids)
-        order += [(need_id, d) for d in doc_ids]
+        if need_id in keep:
+            order += [(need_id, d) for d in doc_ids]
     return order
 
 
@@ -93,10 +108,12 @@ def need_order(doc: dict[str, Any], seed: int = SHEET_SEED) -> list[str]:
     return need_ids
 
 
-def assign(doc: dict[str, Any], seed: int = SHEET_SEED) -> dict[str, Any]:
-    """Shared needs (the first 3 test needs in sheet order) and the alternating assignment of the rest."""
+def assign(doc: dict[str, Any], seed: int = SHEET_SEED, only: str | None = None) -> dict[str, Any]:
+    """Shared needs (the first 3 test needs in sheet order) and the alternating assignment of the rest
+    (over the included needs only)."""
     split = {n["id"]: n["split"] for n in doc["needs"]}
-    order = need_order(doc, seed)
+    keep = included(doc, only)
+    order = [n for n in need_order(doc, seed) if n in keep]
     shared = [n for n in order if split[n] == "test"][:SHARED_TEST_NEEDS]
     owners = {}
     for i, need_id in enumerate(n for n in order if n not in shared):
@@ -118,12 +135,12 @@ def headnote_text(doc_id: str, headnote: str) -> str:
 
 
 def build_rows(doc: dict[str, Any], pool: dict[str, Any], judgments: dict[str, dict[str, Any]],
-               chunks: dict[tuple[str, str], str]) -> tuple[list[dict[str, Any]], int]:
+               chunks: dict[tuple[str, str], str], split: str | None = None) -> tuple[list[dict[str, Any]], int]:
     """Sheet rows in sheet order, and the number of control characters removed."""
     needs = gq.needs_by_id(doc)
     best = {(nid, c["doc_id"]): c["best_chunk"] for nid, v in pool["needs"].items() for c in v["cases"]}
     rows, removed = [], 0
-    for i, (need_id, doc_id) in enumerate(sheet_order(doc, pool), start=1):
+    for i, (need_id, doc_id) in enumerate(sheet_order(doc, pool, split=split), start=1):
         j = judgments.get(doc_id)
         if j is None:
             raise SheetError(f"{doc_id} is not in the v2 judgments file")
@@ -185,27 +202,32 @@ def full_text(j: dict[str, Any]) -> str:
 
 def build_sheets(out_dir: Path, doc: dict[str, Any], pool: dict[str, Any], pool_sha256: str,
                  judgments: dict[str, dict[str, Any]], chunks: dict[tuple[str, str], str],
-                 questions_sha256: str) -> dict[str, Any]:
+                 questions_sha256: str, split: str | None = None,
+                 approved_rows: int | None = None) -> dict[str, Any]:
     out_dir = out_dir.expanduser().resolve()
     if out_dir.is_relative_to(REPO_DIR.resolve()):
         raise SheetError(f"refusing to write judging sheets inside the repository: {out_dir}")
     if pool.get("questions_sha256") != questions_sha256:
         raise SheetError("the pool was built from a different questions_v2.json")
-    total = pool["counts"]["total_rows"]
-    if total > ROW_LIMIT:
-        raise SheetError(f"the pool has {total} rows (> {ROW_LIMIT}); report it before building any sheet")
+    keep = included(doc, split)
+    total = (pool["counts"]["total_rows"] if split is None
+             else sum(len(pool["needs"][n]["cases"]) for n in keep))
+    if total > ROW_LIMIT and total != approved_rows:
+        raise SheetError(f"the pool has {total} rows (> {ROW_LIMIT}); report it before building any sheet"
+                         + (f" (approved: {approved_rows})" if approved_rows is not None else ""))
     targets = {a: out_dir / f"judging_sheet_{a}.xlsx" for a in ANNOTATORS}
     others = [out_dir / ROWS_NAME, out_dir / "fulltext"]
     existing = [str(p) for p in [*targets.values(), *others] if p.exists()]
     if existing:
         raise SheetError(f"refusing to overwrite: {existing}")
-    rows, removed = build_rows(doc, pool, judgments, chunks)
+    rows, removed = build_rows(doc, pool, judgments, chunks, split)
     if len(rows) != total:
         raise SheetError(f"{len(rows)} rows built for a pool of {total}")
-    plan = assign(doc)
+    plan = assign(doc, only=split)
     about = {"sheet_seed": SHEET_SEED, "pool_sha256": pool_sha256, "questions_sha256": questions_sha256,
              "spec": "backend/eval/gold_v2/gold_spec_v2.md section 6", "guide": "judging_guide.md",
-             "shared_needs": plan["shared"]}
+             "shared_needs": plan["shared"], "needs_built": split or "all",
+             "approved_rows": approved_rows if approved_rows is not None else "none"}
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "fulltext").mkdir()
     for doc_id in sorted({r["doc_id"] for r in rows}):
@@ -216,7 +238,8 @@ def build_sheets(out_dir: Path, doc: dict[str, Any], pool: dict[str, Any], pool_
         write_sheet(targets[annotator], mine, annotator, {**about, "rows": len(mine)})
         per_person[annotator] = {"needs": plan["needs"][annotator], "rows": len(mine),
                                  "shared_rows": sum(r["need_id"] in plan["shared"] for r in mine)}
-    row_map = {"pool_sha256": pool_sha256, "sheet_seed": SHEET_SEED, "shared": plan["shared"],
+    row_map = {"pool_sha256": pool_sha256, "sheet_seed": SHEET_SEED, "split": split or "all",
+               "approved_rows": approved_rows, "shared": plan["shared"],
                "owner": plan["owner"], "rows": [{"row_id": r["row_id"], "need_id": r["need_id"],
                                                  "doc_id": r["doc_id"]} for r in rows]}
     (out_dir / ROWS_NAME).write_bytes((json.dumps(row_map, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
@@ -243,12 +266,15 @@ def load_inputs(out_dir: Path) -> tuple[dict[str, Any], dict[str, Any], str, dic
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--split", choices=("dev", "test"), help="build one split's needs only")
+    parser.add_argument("--approved-rows", type=int, help="row count above 650 approved under Deviations")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     out_dir = args.out_dir.expanduser()
     try:
         doc, pool, pool_sha, judgments, chunks, q_sha = load_inputs(out_dir)
-        result = build_sheets(out_dir, doc, pool, pool_sha, judgments, chunks, q_sha)
+        result = build_sheets(out_dir, doc, pool, pool_sha, judgments, chunks, q_sha, args.split,
+                              args.approved_rows)
     except (SheetError, gq.QuestionsError, FileNotFoundError) as exc:
         print(f"STOP: {exc}", file=sys.stderr)
         return 1

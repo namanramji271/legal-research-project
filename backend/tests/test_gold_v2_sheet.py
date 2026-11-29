@@ -166,3 +166,30 @@ def test_sheet_reads_a_real_pool_shape(tmp_path: Path, doc: dict) -> None:
     chunks = {("exclude", "2001_1_1_2_c000"): "chunk"}
     result = bs.build_sheets(tmp_path / "out", doc, pool, "p", judgments, chunks, "q-sha")
     assert result["rows"] == 1
+
+
+def test_test_split_only_keeps_full_build_order_and_needs_approval(tmp_path: Path, doc: dict) -> None:
+    """--split test (Deviations, 2026-11-29): test needs only, same orders as a full build, 650 cap unless approved."""
+    pool, judgments, chunks = fixture_inputs(doc)
+    split = {n["id"]: n["split"] for n in doc["needs"]}
+    full = bs.sheet_order(doc, pool)
+    only = bs.sheet_order(doc, pool, split="test")
+    assert only == [(n, d) for n, d in full if split[n] == "test"] and len(only) == 3 * 24
+    plan = bs.assign(doc, only="test")
+    assert plan["need_order"] == [n for n in bs.need_order(doc) if split[n] == "test"]
+    assert plan["shared"] == bs.assign(doc)["shared"]
+    rest = [n for n in plan["need_order"] if n not in plan["shared"]]
+    assert [plan["owner"][n] for n in rest] == [bs.ANNOTATORS[i % 2] for i in range(len(rest))]
+    result = bs.build_sheets(tmp_path / "t", doc, pool, "p", judgments, chunks, "q-sha", "test")
+    rows = [r for p in result["files"].values() for r in read_rows(Path(p))[1]]
+    assert {r["need_id"] for r in rows} == {n for n in split if split[n] == "test"}
+    assert sorted({r["row_id"] for r in rows}) == [f"R{i:04d}" for i in range(1, 73)]
+    with pytest.raises(bs.SheetError, match="unknown split"):
+        bs.sheet_order(doc, pool, split="other")
+    big, judgments, chunks = fixture_inputs(doc, cases_per_need=28)  # 24 test needs x 28 = 672 rows
+    with pytest.raises(bs.SheetError, match="672 rows"):
+        bs.build_sheets(tmp_path / "u", doc, big, "p", judgments, chunks, "q-sha", "test")
+    with pytest.raises(bs.SheetError, match="approved: 671"):
+        bs.build_sheets(tmp_path / "u", doc, big, "p", judgments, chunks, "q-sha", "test", approved_rows=671)
+    assert bs.build_sheets(tmp_path / "u", doc, big, "p", judgments, chunks, "q-sha", "test",
+                           approved_rows=672)["rows"] == 672
