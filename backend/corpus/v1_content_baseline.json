@@ -1,0 +1,48 @@
+{
+ "description": "Content fingerprint of the v1 indexes, read with sqlite mode=ro on 2026-11-29 while their raw hashes (v1_files_sha256) still equalled v1_sha256_before/after in backend/corpus/v2_build_manifest.json. verify uses it for that legacy manifest once Chroma has rewritten the v1 files. Hashes and counts only, no text.",
+ "generated_by": "python backend/corpus/build_v2.py v1-fingerprint",
+ "v1_content": {
+  "chroma_db": {
+   "collection": "judgment_chunks",
+   "dimension": 384,
+   "documents_metadata_sha256": "0015c045dd11774716b370aa22bb55c29716deb8ce9f8ac3ce88cbba5c4c9a52",
+   "embedding_function": "judgment-minilm",
+   "embeddings_rows": 533,
+   "id_vector_sha256": "78ae6a73f922a599957e0a580932cdac1353dab782139800e6aab6410c03d3a4",
+   "ids_sha256": "18dc4bad2545afc65c4c6beaf0df86cc22d54256a34d6a784eb45c692db618c3",
+   "queue_ops": [
+    [
+     0,
+     "FLOAT32",
+     533
+    ]
+   ],
+   "queue_rows": 533
+  },
+  "chroma_db_bge": {
+   "collection": "judgments_bge_m3",
+   "dimension": 1024,
+   "documents_metadata_sha256": "0015c045dd11774716b370aa22bb55c29716deb8ce9f8ac3ce88cbba5c4c9a52",
+   "embedding_function": "judgment-bge-m3",
+   "embeddings_rows": 533,
+   "id_vector_sha256": "c188159cb2a91d4fffba3e6c083c9cf30d071c253ce85b8baff80186e2538cef",
+   "ids_sha256": "18dc4bad2545afc65c4c6beaf0df86cc22d54256a34d6a784eb45c692db618c3",
+   "queue_ops": [
+    [
+     0,
+     "FLOAT32",
+     533
+    ]
+   ],
+   "queue_rows": 533
+  },
+  "judgments.jsonl": {
+   "sha256": "87cf2647a5dddd5870c84a8039a5a774edca33dc8fc470199a1b356608d67c32"
+  }
+ },
+ "v1_files_sha256": {
+  "chroma_db": "58f0c9b908eadd793cc6a13d8d0ec237306375aa0b8ac30fbab947ed3476ede8",
+  "chroma_db_bge": "1b80379b5bb0573c68f2ce35c2dd6723e5d87574288211b6f37987a1b0aec288",
+  "judgments.jsonl": "87cf2647a5dddd5870c84a8039a5a774edca33dc8fc470199a1b356608d67c32"
+ }
+}
