@@ -130,12 +130,15 @@ def test_search_opens_the_active_corpus_collections(corpus: config.CorpusPaths, 
 def test_bm25_index_defaults_to_the_active_corpus(corpus: config.CorpusPaths, monkeypatch: pytest.MonkeyPatch) -> None:
     import bm25_search
 
-    built: list[Path] = []
-    monkeypatch.setattr(bm25_search, "_build_bm25_index", lambda path: built.append(path) or "index")
+    built: list[tuple[Path, bool]] = []
+    monkeypatch.setattr(bm25_search, "_build_bm25_index",
+                        lambda path, chunk_file=False: built.append((path, chunk_file)) or "index")
 
     assert bm25_search.get_bm25_index() == "index"
     bm25_search.get_bm25_index(Path("explicit.jsonl"))
-    assert built == [corpus.judgments, Path("explicit.jsonl")]
+    # v1 chunks judgments.jsonl as before; v2 reads its chunk file (same ids as the dense indexes).
+    expected = (corpus.judgments, False) if corpus.version == "v1" else (corpus.chunks, True)
+    assert built == [expected, (Path("explicit.jsonl"), False)]
 
 
 def test_documents_reads_the_active_corpus_judgments(corpus: config.CorpusPaths) -> None:

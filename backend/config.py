@@ -88,6 +88,8 @@ class CorpusPaths:
     minilm_collection: str
     bge_db: Path
     bge_collection: str
+    # v2 only: one record per chunk (corpus/build_v2.py); None for v1, which chunks judgments.jsonl.
+    chunks: Path | None = None
 
 
 def corpus_paths(version: str | None = None, headnote: str | None = None) -> CorpusPaths:
@@ -127,4 +129,5 @@ def corpus_paths(version: str | None = None, headnote: str | None = None) -> Cor
         minilm_collection=f"judgment_chunks_{version}{suffix}",
         bge_db=root / f"chroma_bge{suffix}",
         bge_collection=f"judgments_bge_m3_{version}{suffix}",
+        chunks=root / f"chunks{suffix}.jsonl",
     )

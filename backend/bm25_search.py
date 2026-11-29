@@ -34,14 +34,28 @@ def _tokenize(text: str) -> list[str]:
 
 
 def get_bm25_index(input_path: Path | None = None) -> BM25JudgmentIndex:
-    """Return the BM25 index for ``input_path`` (default: the active corpus)."""
-    return _build_bm25_index(input_path or config.corpus_paths().judgments)
+    """Return the BM25 index for ``input_path`` (default: the active corpus).
+
+    v1 chunks judgments.jsonl (build_chunk_records). v2 reads its chunk file, so
+    BM25 ranks the same chunk ids and texts as the v2 dense indexes.
+    """
+    if input_path is not None:
+        return _build_bm25_index(input_path)
+    paths = config.corpus_paths()
+    if paths.chunks is not None:
+        return _build_bm25_index(paths.chunks, chunk_file=True)
+    return _build_bm25_index(paths.judgments)
 
 
-@lru_cache(maxsize=2)
-def _build_bm25_index(input_path: Path) -> BM25JudgmentIndex:
+@lru_cache(maxsize=4)
+def _build_bm25_index(input_path: Path, chunk_file: bool = False) -> BM25JudgmentIndex:
     """Build the chunk-level BM25 index once per corpus path and process."""
-    _ids, documents, metadatas = build_chunk_records(input_path)
+    if chunk_file:
+        from corpus.v2_records import chunk_records
+
+        _ids, documents, metadatas = chunk_records(input_path)
+    else:
+        _ids, documents, metadatas = build_chunk_records(input_path)
     tokenized_documents = [_tokenize(document) for document in documents]
     return BM25JudgmentIndex(
         index=BM25Okapi(tokenized_documents),
