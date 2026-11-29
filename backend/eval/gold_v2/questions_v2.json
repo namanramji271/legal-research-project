@@ -1,0 +1,782 @@
+{
+  "name": "corpus v2 retrieval gold question set",
+  "status": "FROZEN",
+  "frozen_on": "2026-11-29",
+  "spec": "backend/eval/gold_v2/gold_spec_v2.md",
+  "split": {
+    "seed": 20261133,
+    "method": "one random.Random(seed); families in order PD, HOM, P304, SENT, GEN; ids sorted; rng.sample(ids, k) with k = 1, 1, 1, 1, 2",
+    "dev": [
+      "C01",
+      "G01",
+      "G10",
+      "H07",
+      "M03",
+      "PD03"
+    ],
+    "test": [
+      "C02",
+      "C03",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "H01",
+      "H02",
+      "H03",
+      "H04",
+      "H05",
+      "H06",
+      "M01",
+      "M02",
+      "PD01",
+      "PD02",
+      "PD04",
+      "PD05",
+      "PD06",
+      "S01"
+    ]
+  },
+  "families": {
+    "PD": "private defence (IPC 96-106)",
+    "HOM": "culpable homicide and murder (IPC 299-301 and the Exceptions to 300)",
+    "P304": "IPC 304 Part I and Part II",
+    "SENT": "sentencing for murder (IPC 302, 303)",
+    "GEN": "general murder-trial topics"
+  },
+  "phrasing_rules": "IPC and BNS phrasings are rendered from one template and differ only in the citations (S01 excepted: BNS 104 is not a mandatory death sentence, so template is null and both texts are given). Plain phrasings contain no section numbers. No case names.",
+  "needs": [
+    {
+      "id": "PD01",
+      "family": "PD",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides whether the accused exceeded the right of private defence, or whether Exception 2 applies.",
+        "1": "The plea of private defence is discussed or rejected on the facts without deciding whether the right was exceeded.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When does an accused who causes death while exercising the right of private defence exceed that right under {0}, and does the offence then fall under {1}?",
+      "citations": {
+        "ipc": [
+          "Section 99 IPC",
+          "Exception 2 to Section 300 IPC"
+        ],
+        "bns": [
+          "Section 37 BNS",
+          "Exception 2 to Section 101 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When does an accused who causes death while exercising the right of private defence exceed that right under Section 99 IPC, and does the offence then fall under Exception 2 to Section 300 IPC?",
+        "bns": "When does an accused who causes death while exercising the right of private defence exceed that right under Section 37 BNS, and does the offence then fall under Exception 2 to Section 101 BNS?",
+        "plain": "If someone kills an attacker while defending themselves but uses more force than was needed, when do they lose that defence, and is the killing still murder?"
+      }
+    },
+    {
+      "id": "PD02",
+      "family": "PD",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides the burden or standard of proof for a private defence plea, or whether a plea not raised at trial can be considered.",
+        "1": "A private defence plea is discussed without addressing how it must be proved.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "What standard of proof applies to an accused who pleads private defence under {0} and {1}, and may the court consider the plea when the accused did not raise it at trial?",
+      "citations": {
+        "ipc": [
+          "Sections 96 to 102 IPC",
+          "Section 105 of the Evidence Act"
+        ],
+        "bns": [
+          "Sections 34 to 40 BNS",
+          "Section 108 BSA"
+        ]
+      },
+      "phrasings": {
+        "ipc": "What standard of proof applies to an accused who pleads private defence under Sections 96 to 102 IPC and Section 105 of the Evidence Act, and may the court consider the plea when the accused did not raise it at trial?",
+        "bns": "What standard of proof applies to an accused who pleads private defence under Sections 34 to 40 BNS and Section 108 BSA, and may the court consider the plea when the accused did not raise it at trial?",
+        "plain": "What does an accused person have to show to claim self-defence in a killing case, and can the court consider self-defence if the accused never claimed it at the trial?"
+      }
+    },
+    {
+      "id": "PD03",
+      "family": "PD",
+      "split": "dev",
+      "relevance": {
+        "2": "The court decides whether the accused's apprehension of death or grievous hurt justified causing death.",
+        "1": "The provision is recited, or private defence is mentioned without that decision.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When does the right of private defence of the body extend to causing death under {0}, and what kind of apprehension of death or grievous hurt is required?",
+      "citations": {
+        "ipc": [
+          "Section 100 IPC"
+        ],
+        "bns": [
+          "Section 38 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When does the right of private defence of the body extend to causing death under Section 100 IPC, and what kind of apprehension of death or grievous hurt is required?",
+        "bns": "When does the right of private defence of the body extend to causing death under Section 38 BNS, and what kind of apprehension of death or grievous hurt is required?",
+        "plain": "When is it lawful to kill someone in self-defence because you feared you would be killed or seriously injured?"
+      }
+    },
+    {
+      "id": "PD04",
+      "family": "PD",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides whether the accused was the aggressor or part of a free fight, or when the right of private defence began or ended.",
+        "1": "Aggression, a free fight or the duration of the right is mentioned but not decided.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "Can an aggressor, or a party to a free fight, claim the right of private defence, and when does the right begin and end under {0}?",
+      "citations": {
+        "ipc": [
+          "Section 102 IPC"
+        ],
+        "bns": [
+          "Section 40 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "Can an aggressor, or a party to a free fight, claim the right of private defence, and when does the right begin and end under Section 102 IPC?",
+        "bns": "Can an aggressor, or a party to a free fight, claim the right of private defence, and when does the right begin and end under Section 40 BNS?",
+        "plain": "Can the person who started a fight, or someone who joined in a free fight, claim self-defence, and from when until when does the right of self-defence last?"
+      }
+    },
+    {
+      "id": "PD05",
+      "family": "PD",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides a claim that causing death or harm was justified in defence of property.",
+        "1": "Defence of property is mentioned, but the case turns on defence of the body or on other issues.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When may a person cause death in defence of property, for example against criminal trespass, house-breaking or forcible dispossession of land, under {0}?",
+      "citations": {
+        "ipc": [
+          "Sections 103 to 105 IPC"
+        ],
+        "bns": [
+          "Sections 41 to 43 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When may a person cause death in defence of property, for example against criminal trespass, house-breaking or forcible dispossession of land, under Sections 103 to 105 IPC?",
+        "bns": "When may a person cause death in defence of property, for example against criminal trespass, house-breaking or forcible dispossession of land, under Sections 41 to 43 BNS?",
+        "plain": "When is it lawful to kill someone to protect your home, land or belongings from a trespasser, a burglar or someone taking possession by force?"
+      }
+    },
+    {
+      "id": "PD06",
+      "family": "PD",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides what follows from the prosecution's failure to explain the accused's injuries.",
+        "1": "Injuries on the accused are noted without deciding their effect.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "What follows when the prosecution does not account for injuries found on an accused who pleads private defence under {0}?",
+      "citations": {
+        "ipc": [
+          "Section 97 IPC"
+        ],
+        "bns": [
+          "Section 35 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "What follows when the prosecution does not account for injuries found on an accused who pleads private defence under Section 97 IPC?",
+        "bns": "What follows when the prosecution does not account for injuries found on an accused who pleads private defence under Section 35 BNS?",
+        "plain": "If the accused was also hurt in the incident and the prosecution does not explain those injuries, how does that affect a claim of self-defence?"
+      }
+    },
+    {
+      "id": "H01",
+      "family": "HOM",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides whether the offence is murder or culpable homicide not amounting to murder by analysing the accused's intention or knowledge.",
+        "1": "The distinction is recited, or the offence is classified without analysis.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "How do courts distinguish culpable homicide under {0} from murder under {1} on the basis of the degree of intention or knowledge?",
+      "citations": {
+        "ipc": [
+          "Section 299 IPC",
+          "Section 300 IPC"
+        ],
+        "bns": [
+          "Section 100 BNS",
+          "Section 101 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "How do courts distinguish culpable homicide under Section 299 IPC from murder under Section 300 IPC on the basis of the degree of intention or knowledge?",
+        "bns": "How do courts distinguish culpable homicide under Section 100 BNS from murder under Section 101 BNS on the basis of the degree of intention or knowledge?",
+        "plain": "What is the difference between murder and the lesser offence of culpable homicide, and how does the accused's intention or knowledge decide which one it is?"
+      }
+    },
+    {
+      "id": "H02",
+      "family": "HOM",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides whether the intended injury was sufficient in the ordinary course of nature to cause death, or what intention must be proved.",
+        "1": "The clause is cited only.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When is an intended bodily injury sufficient in the ordinary course of nature to cause death under {0}, and must the prosecution prove that the accused intended the specific injury that was inflicted?",
+      "citations": {
+        "ipc": [
+          "clause Thirdly of Section 300 IPC"
+        ],
+        "bns": [
+          "clause (c) of Section 101 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When is an intended bodily injury sufficient in the ordinary course of nature to cause death under clause Thirdly of Section 300 IPC, and must the prosecution prove that the accused intended the specific injury that was inflicted?",
+        "bns": "When is an intended bodily injury sufficient in the ordinary course of nature to cause death under clause (c) of Section 101 BNS, and must the prosecution prove that the accused intended the specific injury that was inflicted?",
+        "plain": "If the accused meant to cause an injury that would normally be fatal, is that murder even without an intention to kill, and what exactly must the prosecution prove was intended?"
+      }
+    },
+    {
+      "id": "H03",
+      "family": "HOM",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides whether provocation reduces the offence.",
+        "1": "Provocation is mentioned but not decided.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When does grave and sudden provocation reduce murder to culpable homicide under {0}, and can provocation that builds up over time qualify?",
+      "citations": {
+        "ipc": [
+          "Exception 1 to Section 300 IPC"
+        ],
+        "bns": [
+          "Exception 1 to Section 101 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When does grave and sudden provocation reduce murder to culpable homicide under Exception 1 to Section 300 IPC, and can provocation that builds up over time qualify?",
+        "bns": "When does grave and sudden provocation reduce murder to culpable homicide under Exception 1 to Section 101 BNS, and can provocation that builds up over time qualify?",
+        "plain": "When does sudden and serious provocation by the victim turn a murder into a lesser homicide offence, and can provocation that built up over a long time count?"
+      }
+    },
+    {
+      "id": "H04",
+      "family": "HOM",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides whether Exception 4 applies, including whether the accused took undue advantage or acted cruelly.",
+        "1": "The Exception is mentioned only.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "What must be shown for {0} to apply to a death in a sudden fight without premeditation, and when has the accused taken undue advantage or acted in a cruel or unusual manner?",
+      "citations": {
+        "ipc": [
+          "Exception 4 to Section 300 IPC"
+        ],
+        "bns": [
+          "Exception 4 to Section 101 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "What must be shown for Exception 4 to Section 300 IPC to apply to a death in a sudden fight without premeditation, and when has the accused taken undue advantage or acted in a cruel or unusual manner?",
+        "bns": "What must be shown for Exception 4 to Section 101 BNS to apply to a death in a sudden fight without premeditation, and when has the accused taken undue advantage or acted in a cruel or unusual manner?",
+        "plain": "When is a killing in a sudden fight, without planning and in the heat of anger, treated as less than murder, and when does taking unfair advantage or acting cruelly rule that out?"
+      }
+    },
+    {
+      "id": "H05",
+      "family": "HOM",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides liability under clause Fourthly.",
+        "1": "The clause is cited only.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When is an act so imminently dangerous that causing death by it is murder under {0}, even without an intention to kill a particular person?",
+      "citations": {
+        "ipc": [
+          "clause Fourthly of Section 300 IPC"
+        ],
+        "bns": [
+          "clause (d) of Section 101 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When is an act so imminently dangerous that causing death by it is murder under clause Fourthly of Section 300 IPC, even without an intention to kill a particular person?",
+        "bns": "When is an act so imminently dangerous that causing death by it is murder under clause (d) of Section 101 BNS, even without an intention to kill a particular person?",
+        "plain": "Is it murder to do something so dangerous that it will very probably kill someone, even if nobody in particular was meant to die?"
+      }
+    },
+    {
+      "id": "H06",
+      "family": "HOM",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides liability for the death of an unintended victim.",
+        "1": "The provision is mentioned only.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "Is it murder or culpable homicide when the accused, intending to kill one person, causes the death of another under {0}?",
+      "citations": {
+        "ipc": [
+          "Section 301 IPC"
+        ],
+        "bns": [
+          "Section 102 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "Is it murder or culpable homicide when the accused, intending to kill one person, causes the death of another under Section 301 IPC?",
+        "bns": "Is it murder or culpable homicide when the accused, intending to kill one person, causes the death of another under Section 102 BNS?",
+        "plain": "If someone tries to kill one person but kills a different person instead, what offence have they committed?"
+      }
+    },
+    {
+      "id": "H07",
+      "family": "HOM",
+      "split": "dev",
+      "relevance": {
+        "2": "The court decides whether a later death from complications or medical treatment is attributable to the accused.",
+        "1": "The delay before death is mentioned only.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "Is the accused liable for culpable homicide under {0} when the victim died some time after the injury from complications, infection or inadequate medical treatment?",
+      "citations": {
+        "ipc": [
+          "Explanation 2 to Section 299 IPC"
+        ],
+        "bns": [
+          "Explanation 2 to Section 100 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "Is the accused liable for culpable homicide under Explanation 2 to Section 299 IPC when the victim died some time after the injury from complications, infection or inadequate medical treatment?",
+        "bns": "Is the accused liable for culpable homicide under Explanation 2 to Section 100 BNS when the victim died some time after the injury from complications, infection or inadequate medical treatment?",
+        "plain": "Is an attacker responsible for a death when the victim died days or weeks later from complications, infection or poor medical care?"
+      }
+    },
+    {
+      "id": "C01",
+      "family": "P304",
+      "split": "dev",
+      "relevance": {
+        "2": "The court decides which part of the provision applies (intention or knowledge).",
+        "1": "The case convicts under the provision without discussing which part applies.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "What distinguishes {0}, and how do courts decide which part applies once murder is ruled out?",
+      "citations": {
+        "ipc": [
+          "Part I from Part II of Section 304 IPC"
+        ],
+        "bns": [
+          "the first part from the second part of Section 105 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "What distinguishes Part I from Part II of Section 304 IPC, and how do courts decide which part applies once murder is ruled out?",
+        "bns": "What distinguishes the first part from the second part of Section 105 BNS, and how do courts decide which part applies once murder is ruled out?",
+        "plain": "Once a court decides a killing was not murder, how does it decide whether the accused acted with intention or only with knowledge, and what difference does that make?"
+      }
+    },
+    {
+      "id": "C02",
+      "family": "P304",
+      "split": "test",
+      "relevance": {
+        "2": "The court alters, or refuses to alter, a murder conviction to culpable homicide not amounting to murder, and gives reasons.",
+        "1": "An alteration made by a lower court is only noted.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "On what grounds does an appellate court alter a conviction for murder under {0} to culpable homicide not amounting to murder under {1}?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC",
+          "Section 304 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS",
+          "Section 105 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "On what grounds does an appellate court alter a conviction for murder under Section 302 IPC to culpable homicide not amounting to murder under Section 304 IPC?",
+        "bns": "On what grounds does an appellate court alter a conviction for murder under Section 103(1) BNS to culpable homicide not amounting to murder under Section 105 BNS?",
+        "plain": "When will an appeal court reduce a murder conviction to the lesser offence of culpable homicide not amounting to murder, and why?"
+      }
+    },
+    {
+      "id": "C03",
+      "family": "P304",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides the quantum of sentence for culpable homicide not amounting to murder, or reduces it to the period already undergone.",
+        "1": "The sentence is stated without reasons.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "How do courts fix the sentence for culpable homicide not amounting to murder under {0}, and when is a reduction to the period already undergone appropriate?",
+      "citations": {
+        "ipc": [
+          "Section 304 IPC"
+        ],
+        "bns": [
+          "Section 105 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "How do courts fix the sentence for culpable homicide not amounting to murder under Section 304 IPC, and when is a reduction to the period already undergone appropriate?",
+        "bns": "How do courts fix the sentence for culpable homicide not amounting to murder under Section 105 BNS, and when is a reduction to the period already undergone appropriate?",
+        "plain": "How do courts decide the prison sentence for a killing that is not murder, and when can they reduce it to the time the accused has already spent in jail?"
+      }
+    },
+    {
+      "id": "M01",
+      "family": "SENT",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides between death and imprisonment for life, weighing aggravating and mitigating circumstances.",
+        "1": "A death sentence is mentioned without that analysis.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "How does the court choose between the death sentence and imprisonment for life for murder under {0}, and which aggravating and mitigating circumstances does it weigh?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "How does the court choose between the death sentence and imprisonment for life for murder under Section 302 IPC, and which aggravating and mitigating circumstances does it weigh?",
+        "bns": "How does the court choose between the death sentence and imprisonment for life for murder under Section 103(1) BNS, and which aggravating and mitigating circumstances does it weigh?",
+        "plain": "How does a court decide whether a person convicted of murder should get the death penalty or life in prison, and what factors count for and against them?"
+      }
+    },
+    {
+      "id": "M02",
+      "family": "SENT",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides on, or imposes, imprisonment for life without remission or for a fixed minimum term.",
+        "1": "Such a sentence is mentioned.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "Instead of the death sentence for murder under {0}, can a court order imprisonment for life without remission or for a fixed minimum term?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "Instead of the death sentence for murder under Section 302 IPC, can a court order imprisonment for life without remission or for a fixed minimum term?",
+        "bns": "Instead of the death sentence for murder under Section 103(1) BNS, can a court order imprisonment for life without remission or for a fixed minimum term?",
+        "plain": "Instead of the death penalty, can a court order that a person convicted of murder stays in prison for life with no early release, or for a fixed minimum number of years?"
+      }
+    },
+    {
+      "id": "M03",
+      "family": "SENT",
+      "split": "dev",
+      "relevance": {
+        "2": "The court decides whether a sentence lower than imprisonment for life is permissible for murder.",
+        "1": "The point is noted in passing.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "Can a court impose a sentence lower than imprisonment for life for murder under {0}, for example because of the accused's age, time already spent in custody or delay in the trial?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "Can a court impose a sentence lower than imprisonment for life for murder under Section 302 IPC, for example because of the accused's age, time already spent in custody or delay in the trial?",
+        "bns": "Can a court impose a sentence lower than imprisonment for life for murder under Section 103(1) BNS, for example because of the accused's age, time already spent in custody or delay in the trial?",
+        "plain": "Can a court give a person convicted of murder less than life imprisonment, for example because of their age, the time already spent in custody or a long delay in the case?"
+      }
+    },
+    {
+      "id": "S01",
+      "family": "SENT",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides the validity of the mandatory death sentence, or sentences a life convict for murder.",
+        "1": "The provision is mentioned only.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": null,
+      "citations": {
+        "ipc": null,
+        "bns": null
+      },
+      "phrasings": {
+        "ipc": "Is the mandatory death sentence for murder committed by a person already serving a life sentence under Section 303 IPC constitutionally valid, and how are such cases sentenced?",
+        "bns": "How is murder committed by a person already serving a life sentence punished under Section 104 BNS, and is a mandatory death sentence for such a murder constitutionally valid?",
+        "plain": "What punishment applies when a prisoner already serving a life sentence commits murder, and is a compulsory death sentence for such a prisoner constitutional?"
+      }
+    },
+    {
+      "id": "G01",
+      "family": "GEN",
+      "split": "dev",
+      "relevance": {
+        "2": "The court decides whether the circumstantial evidence forms a complete chain.",
+        "1": "Circumstantial evidence plays a minor or supporting part.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When can a conviction for murder under {0} rest entirely on circumstantial evidence, and what must the chain of circumstances establish?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When can a conviction for murder under Section 302 IPC rest entirely on circumstantial evidence, and what must the chain of circumstances establish?",
+        "bns": "When can a conviction for murder under Section 103(1) BNS rest entirely on circumstantial evidence, and what must the chain of circumstances establish?",
+        "plain": "When can someone be convicted of murder without any eyewitness, on indirect evidence alone, and how complete must the chain of evidence be?"
+      }
+    },
+    {
+      "id": "G02",
+      "family": "GEN",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides how much weight the last-seen circumstance carries.",
+        "1": "The circumstance is listed among others.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "How much weight can the circumstance that the accused was last seen with the deceased carry in a murder case under {0}?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "How much weight can the circumstance that the accused was last seen with the deceased carry in a murder case under Section 302 IPC?",
+        "bns": "How much weight can the circumstance that the accused was last seen with the deceased carry in a murder case under Section 103(1) BNS?",
+        "plain": "How far can a court rely on the fact that the accused was the last person seen with the victim alive when deciding a murder case?"
+      }
+    },
+    {
+      "id": "G03",
+      "family": "GEN",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides the reliability or sufficiency of a dying declaration.",
+        "1": "A dying declaration is mentioned.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When can a murder conviction under {0} rest solely on a dying declaration under {1}, and how do courts test its reliability?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC",
+          "Section 32(1) of the Evidence Act"
+        ],
+        "bns": [
+          "Section 103(1) BNS",
+          "Section 26(a) BSA"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When can a murder conviction under Section 302 IPC rest solely on a dying declaration under Section 32(1) of the Evidence Act, and how do courts test its reliability?",
+        "bns": "When can a murder conviction under Section 103(1) BNS rest solely on a dying declaration under Section 26(a) BSA, and how do courts test its reliability?",
+        "plain": "Can a person be convicted of murder based only on what the victim said about the attack before dying, and how do courts check whether that statement can be trusted?"
+      }
+    },
+    {
+      "id": "G04",
+      "family": "GEN",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides the reliability of, or the corroboration needed for, an extra-judicial confession.",
+        "1": "An extra-judicial confession is mentioned.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "What corroboration does an extra-judicial confession need before it can support a murder conviction under {0}?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "What corroboration does an extra-judicial confession need before it can support a murder conviction under Section 302 IPC?",
+        "bns": "What corroboration does an extra-judicial confession need before it can support a murder conviction under Section 103(1) BNS?",
+        "plain": "When can a confession the accused made to a friend, relative or other private person, rather than to the police or a magistrate, be used to convict them of murder?"
+      }
+    },
+    {
+      "id": "G05",
+      "family": "GEN",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides the evidential value of a recovery made at the accused's instance.",
+        "1": "A recovery is noted.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "How far can the recovery of a weapon or other object at the accused's instance under {1} support a murder conviction under {0}?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC",
+          "Section 27 of the Evidence Act"
+        ],
+        "bns": [
+          "Section 103(1) BNS",
+          "the proviso to Section 23 BSA"
+        ]
+      },
+      "phrasings": {
+        "ipc": "How far can the recovery of a weapon or other object at the accused's instance under Section 27 of the Evidence Act support a murder conviction under Section 302 IPC?",
+        "bns": "How far can the recovery of a weapon or other object at the accused's instance under the proviso to Section 23 BSA support a murder conviction under Section 103(1) BNS?",
+        "plain": "If the accused leads the police to the weapon or another hidden object, how much does that help prove the accused committed the murder?"
+      }
+    },
+    {
+      "id": "G06",
+      "family": "GEN",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides whether to rely on related, interested or single eyewitnesses.",
+        "1": "The relationship of a witness is noted.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "Can a murder conviction under {0} rest on the testimony of related or interested eyewitnesses, or of a single eyewitness?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "Can a murder conviction under Section 302 IPC rest on the testimony of related or interested eyewitnesses, or of a single eyewitness?",
+        "bns": "Can a murder conviction under Section 103(1) BNS rest on the testimony of related or interested eyewitnesses, or of a single eyewitness?",
+        "plain": "Can someone be convicted of murder on the evidence of eyewitnesses who are relatives of the victim, or on the evidence of only one eyewitness?"
+      }
+    },
+    {
+      "id": "G07",
+      "family": "GEN",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides a co-accused's liability for murder through common intention.",
+        "1": "Common intention is charged but not analysed.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When is a co-accused who did not inflict the fatal injury liable for murder under {0}?",
+      "citations": {
+        "ipc": [
+          "Section 302 read with Section 34 IPC"
+        ],
+        "bns": [
+          "Section 103(1) read with Section 3(5) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When is a co-accused who did not inflict the fatal injury liable for murder under Section 302 read with Section 34 IPC?",
+        "bns": "When is a co-accused who did not inflict the fatal injury liable for murder under Section 103(1) read with Section 3(5) BNS?",
+        "plain": "When are people who took part in a killing together all guilty of murder even though only one of them struck the fatal blow?"
+      }
+    },
+    {
+      "id": "G08",
+      "family": "GEN",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides liability through an unlawful assembly, or how the common object is proved.",
+        "1": "Unlawful assembly is charged only.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "When are members of an unlawful assembly liable for murder under {0}, and how is the common object proved?",
+      "citations": {
+        "ipc": [
+          "Section 302 read with Section 149 IPC"
+        ],
+        "bns": [
+          "Section 103(1) read with Section 190 BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "When are members of an unlawful assembly liable for murder under Section 302 read with Section 149 IPC, and how is the common object proved?",
+        "bns": "When are members of an unlawful assembly liable for murder under Section 103(1) read with Section 190 BNS, and how is the common object proved?",
+        "plain": "When are all members of a group that gathered for an unlawful purpose guilty of a murder committed by one of them, and how is the group's shared purpose proved?"
+      }
+    },
+    {
+      "id": "G09",
+      "family": "GEN",
+      "split": "test",
+      "relevance": {
+        "2": "The court decides the relevance of motive, or of its absence.",
+        "1": "Motive is mentioned.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "What is the relevance of motive, or its absence, in a murder case under {0}, depending on whether the evidence is direct or circumstantial?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "What is the relevance of motive, or its absence, in a murder case under Section 302 IPC, depending on whether the evidence is direct or circumstantial?",
+        "bns": "What is the relevance of motive, or its absence, in a murder case under Section 103(1) BNS, depending on whether the evidence is direct or circumstantial?",
+        "plain": "Does the prosecution have to show why the accused wanted to kill the victim, and does that matter more when there are no eyewitnesses?"
+      }
+    },
+    {
+      "id": "G10",
+      "family": "GEN",
+      "split": "dev",
+      "relevance": {
+        "2": "The court resolves a conflict between the eyewitness and the medical evidence.",
+        "1": "Both kinds of evidence are summarised without any conflict.",
+        "0": "Anything that does not meet the rule for 1."
+      },
+      "template": "How do courts resolve a conflict between the eyewitness account and the medical evidence in a murder case under {0}?",
+      "citations": {
+        "ipc": [
+          "Section 302 IPC"
+        ],
+        "bns": [
+          "Section 103(1) BNS"
+        ]
+      },
+      "phrasings": {
+        "ipc": "How do courts resolve a conflict between the eyewitness account and the medical evidence in a murder case under Section 302 IPC?",
+        "bns": "How do courts resolve a conflict between the eyewitness account and the medical evidence in a murder case under Section 103(1) BNS?",
+        "plain": "What happens in a murder trial when the eyewitnesses' account of how the victim was attacked does not match the medical evidence?"
+      }
+    }
+  ]
+}
