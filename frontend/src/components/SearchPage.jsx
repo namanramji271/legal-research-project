@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
+import TranslationNote from "./TranslationNote.jsx";
 import { authFetch } from "../api";
 import {
   isSpeechSynthesisSupported,
@@ -126,6 +127,8 @@ export default function SearchPage({
   const setHasSearched = setHasSearchedProp || setLocalHasSearched;
 
   const [loading, setLoading] = useState(false);
+  const [translations, setTranslations] = useState([]);
+  const translateRequest = useRef(0);
   const [error, setError] = useState("");
   const [selectedCases, setSelectedCases] = useState([]);
   const [caseFileCases, setCaseFileCases] = useState([]);
@@ -289,11 +292,26 @@ export default function SearchPage({
     setLoading(true);
     setError("");
     setResults([]);
+    setTranslations([]);
 
     const params = new URLSearchParams({
       q: trimmed,
       n_results: String(SEARCH_RESULT_LIMIT),
     });
+
+    // BNS -> IPC translation note, fetched alongside the search; a failure here never blocks results.
+    // Only the latest search's reply is shown.
+    const requestId = ++translateRequest.current;
+    authFetch(`${API_BASE}/translate?${new URLSearchParams({ q: trimmed })}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (requestId === translateRequest.current) {
+          setTranslations(Array.isArray(body?.translations) ? body.translations : []);
+        }
+      })
+      .catch(() => {
+        if (requestId === translateRequest.current) setTranslations([]);
+      });
 
     try {
       const response = await authFetch(`${API_BASE}/search?${params}`);
@@ -386,6 +404,8 @@ export default function SearchPage({
       )}
 
       {error && <p className="lookup-message lookup-error">{error}</p>}
+
+      {!error && <TranslationNote translations={translations} action="this search used" />}
 
       {!loading && !error && hasSearched && results.length === 0 && (
         <p className="lookup-message">No matching judgments found.</p>
