@@ -118,7 +118,8 @@ citation-backed QA with a citation verification safeguard.
   with a sample answer text containing a repeated citation, rather than
   relying on Gemini happening to produce a repeated citation in a live
   response (which would also cost API quota unnecessarily to test).
-- Citation verifier: complete — folded into backend/qa.py via
+- Citation verifier: complete (SUPERSEDED for v2 by the checker described in
+  "Corpus v2 in the app" below) — folded into backend/qa.py via
   find_unverifiable_citations(), which scans the answer text for
   ILDC-case-name-shaped strings (regex pattern "ILDC case \d{4}_\d+") not
   present in the retrieved chunk set, and flags them. Response's `verified`
@@ -837,7 +838,7 @@ prevents it from being accidentally re-added.
 - QA endpoint is POST /ask (not GET — question text as a JSON body, not a
   URL query param), request body: {question: string, n_results?: number}
 - QA response shape: {answer, verified, sources_used, unverified_citations,
-  retrieved_sources}
+  cited_via_sources, retrieved_sources}
 - Citation verifier must check every LLM-cited case name against
   retrieved chunk metadata before returning a response as verified
 - Evaluation scripts (backend/eval/) are read-only against search.py/qa.py
@@ -918,3 +919,14 @@ prevents it from being accidentally re-added.
 - Open issue: BM25 has no out-of-corpus cutoff; /ask relies on Gemini declining. To test after quota reset.
 - Open item: SearchPage.jsx could show a 'Matched terms' line; the highlight only covers the 200-char snippet.
 - Open item: Decide whether documents.py features should follow RETRIEVER.
+
+## Corpus v2 in the app
+- The app runs on corpus v2 by default: `DEFAULT_CORPUS_VERSION = "v2"`, `CORPUS_HEADNOTE=exclude`, `RETRIEVER=bm25` (BM25 + stopwords, judgment body only), as chosen by the gold v2 evaluation (PR #21, `backend/eval/gold_v2/`). v1 (48 ILDC judgments) stays selectable with `CORPUS_VERSION=v1`.
+- v2 lives under `backend/data/corpora/v2/` (gitignored, built locally by `backend/corpus/build_v2.py`). `main.py` calls `config.check_corpus_built()` at import: for v2 it requires the chunk file of the chosen variant (BM25), `judgments.jsonl` (documents.py) and the MiniLM index (the /search badge, documents.py, dense/hybrid), and raises `CorpusNotBuiltError` naming the missing paths and the build commands. BGE-M3 is not needed by the app. v1 is not checked. Tests use tmp_path fixtures; CI has no v2 index.
+- v1 is protected by a content fingerprint, not a raw hash: `build_v2.py` checks `judgments.jsonl` by raw SHA-256 and each v1 Chroma index by a content fingerprint read with sqlite `mode=ro` (`python backend/corpus/build_v2.py v1-fingerprint`); Chroma rewrites its files on a query-only open, so raw hashes of `chroma_db/` and `chroma_db_bge/` are informational only.
+- v1 scripts after the default switch: `scripts/build_embeddings.py` / `build_embeddings_bge.py` need `--corpus v1` (without it they refuse, as they do for v2). The v1 eval scripts (`eval/evaluate_retrieval*.py`, `evaluate_qa_production.py`) read the active corpus, so run them with `CORPUS_VERSION=v1`; they were not changed.
+- v2 case names are `"<TITLE> <SCR citation>"`, e.g. `"ABID versus STATE OF U. P. [1990] 1 S.C.R. 12"` (title `X versus Y`).
+- Citation checker (`backend/qa.py`): `build_prompt` tells Gemini to cite cases exactly by the case name in their [Source N] line and never from memory. `classify_citations()` finds every citation-like string in the answer: `ILDC case NNNN_N`, SCR citations (`[1990] 1 S.C.R. 12`, `(2002) Supp 1 SCR 718`), AIR (`AIR 1962 SC 605`), SCC (`(1983) 2 SCC 690`) and `X v./vs/versus Y` party names. A mention is verified when it matches a retrieved source: ILDC by exact name; SCR by `normalise_citation()` (case, spacing, brackets, dots, `S.C.R.`->`SCR`, `SUPPL.`->`SUPP`); party names when both sides match the source title as whole-word prefixes (lower-case alphanumerics; the petitioner may also match after `@ / , : &` or without `M/S.`; leading sentence words such as "In"/"See" and "THE" are dropped). AIR/SCC never match a source. A non-matching mention whose normalised form appears in the retrieved chunk text (a precedent the retrieved judgment quotes) goes to `cited_via_sources` and keeps `verified` true; one found in neither goes to `unverified_citations` and sets `verified` false. These checks also run in v1 mode. Known trade-off: a party name abbreviated differently from the title (e.g. "State of Uttar Pradesh" for "STATE OF U. P.") is flagged.
+- `extract_cited_cases()` (sources_used) matches a source by exact name, normalised SCR citation or party names, deduplicated in first-occurrence order.
+- Checked read-only on the 481 v2 case names (counts only): every citation and title parses; each case name verifies against itself and is flagged against a different source. Tests: `backend/tests/test_qa_citations.py` (no Gemini).
+- Frontend: the corpus scope note says 481 Supreme Court judgments (pre-BNS); dashboard stats from the v1 evaluation and the ComparisonPage IPC 302 themes are labelled v1 (48 ILDC cases); QuestionPage lists `cited_via_sources` as "Mentioned in the retrieved judgments".

@@ -1,0 +1,202 @@
+"""qa.py citation checking for v1 (ILDC ids) and v2 (SCR citations, party names). No Gemini calls."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+# qa.py refuses to import without a key; a fake one never reaches the network.
+os.environ.setdefault("GEMINI_API_KEY", "test-key-not-used")
+
+import qa  # noqa: E402
+
+ABID = "ABID versus STATE OF U. P. [1990] 1 S.C.R. 12"
+KEHAR = "KEHAR SINGH AND ORS versus STATE (DELHI ADMN.) [1988] SUPP. 2 S.C.R. 24"
+V2_SOURCES = [ABID, KEHAR]
+PRECEDENT_CHUNK = ("The learned counsel relied on Virsa Singh v. State of Punjab, (1958) S.C.R. 1495, "
+                   "and on AIR 1958 SC 465 for the test under clause Thirdly.")
+
+
+def check(answer: str, names: list[str] = V2_SOURCES, texts: list[str] | None = None) -> dict:
+    result = qa.classify_citations(answer, names, texts)
+    result["sources_used"] = qa.extract_cited_cases(answer, names)
+    result["verified"] = not result["unverified_citations"]
+    return result
+
+
+# --- normalisation ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("a, b", [
+    ("[2002] SUPP. 1 S.C.R. 718", "(2002) Supp 1 SCR 718"),
+    ("[1983] 2 S.C.R. 690", "(1983) 2 SCR 690"),
+    ("[1983] 2 S. C. R. 690", "[1983]  2  scr  690"),
+    ("AIR 1962 S.C. 605", "AIR 1962 SC 605"),
+])
+def test_normalise_citation_equal_forms(a: str, b: str) -> None:
+    assert qa.normalise_citation(a) == qa.normalise_citation(b)
+
+
+def test_normalise_citation_keeps_different_citations_apart() -> None:
+    assert qa.normalise_citation("[1983] 2 S.C.R. 690") != qa.normalise_citation("[1983] 2 S.C.R. 691")
+    assert qa.normalise_citation("[1983] 2 S.C.R. 690") != qa.normalise_citation("[1983] 3 S.C.R. 690")
+
+
+# --- v2: verified ------------------------------------------------------------------------------
+
+def test_exact_v2_case_name_is_verified() -> None:
+    result = check(f"In {ABID}, the court rejected the plea of private defence.")
+    assert result["verified"] and result["unverified_citations"] == [] and result["cited_via_sources"] == []
+    assert result["sources_used"] == [ABID]
+
+
+def test_v2_case_cited_by_reformatted_scr_citation_is_verified() -> None:
+    result = check("See (1988) Supp 2 SCR 24 and also [1990] 1 SCR 12.")
+    assert result["verified"]
+    assert result["sources_used"] == [KEHAR, ABID]  # order of first appearance
+
+
+def test_v2_case_cited_by_party_names_is_verified() -> None:
+    result = check("In Abid v. State of U.P. the plea failed; Kehar Singh vs State was distinguished.")
+    assert result["verified"], result
+    assert result["sources_used"] == [ABID, KEHAR]
+
+
+@pytest.mark.parametrize("name, cited_as", [
+    ("RAM @ SHYAM versus STATE OF BIHAR [1975] 2 S.C.R. 40", "Shyam v. State of Bihar"),
+    ("M/S. ABC TRADERS versus STATE OF KERALA [1980] 1 S.C.R. 5", "ABC Traders v. State of Kerala"),
+    ("THE STATE OF GOA versus RAMU [1999] 3 S.C.R. 9", "State of Goa v. Ramu"),
+    ("RAMU, SOMU AND ORS versus STATE [1970] 1 S.C.R. 1", "Somu v. State"),
+])
+def test_v2_titles_with_aliases_firms_and_the_verify(name: str, cited_as: str) -> None:
+    assert check(name, [name])["verified"]  # the exact case name
+    result = check(f"As held in {cited_as}, the plea fails.", [name])
+    assert result["verified"] and result["sources_used"] == [name]
+
+
+def test_sources_used_deduplicated_in_first_occurrence_order() -> None:
+    answer = f"{KEHAR} sets the rule. {ABID} applies it. {KEHAR} is reaffirmed in [1988] Supp. 2 S.C.R. 24."
+    assert qa.extract_cited_cases(answer, [ABID, KEHAR, KEHAR]) == [KEHAR, ABID]
+
+
+def test_answer_with_no_citation_is_verified() -> None:
+    result = check("Private defence is not available to the aggressor.")
+    assert result["verified"] and result["sources_used"] == []
+
+
+# --- v2: not verified --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("fake", [
+    "[1991] 3 S.C.R. 777",        # made-up SCR citation
+    "(2001) Supp. 4 SCR 1",       # made-up SCR citation, other format
+    "AIR 1962 SC 605",            # AIR citations never match a source
+    "(1983) 2 SCC 690",           # nor do SCC citations
+    "2004 (3) SCC 123",
+])
+def test_made_up_reporter_citation_is_not_verified(fake: str) -> None:
+    result = check(f"{ABID} applied the rule laid down in {fake}.")
+    assert not result["verified"]
+    assert result["unverified_citations"] == [fake]
+    assert result["sources_used"] == [ABID]
+
+
+def test_real_looking_unretrieved_case_is_not_verified() -> None:
+    result = check("The leading authority is Bachan Singh v. State of Punjab.")
+    assert not result["verified"]
+    assert result["unverified_citations"] == ["Bachan Singh v. State of Punjab."]
+
+
+def test_right_parties_wrong_state_is_not_verified() -> None:
+    assert not check("Compare Abid v. State of Haryana on this point.")["verified"]
+
+
+def test_case_name_of_a_source_with_a_wrong_citation_is_not_verified() -> None:
+    result = check("ABID versus STATE OF U. P. [1990] 2 S.C.R. 12 is on point.")
+    assert result["unverified_citations"] == ["[1990] 2 S.C.R. 12"]  # parties match, citation does not
+
+
+def test_sentence_words_are_not_party_names() -> None:
+    assert check("Part V Section 300 deals with murder; the State v the accused is a phrase.")["verified"]
+
+
+# --- precedents quoted in the retrieved chunks --------------------------------------------------
+
+def test_precedent_quoted_in_a_retrieved_chunk_is_cited_via_sources() -> None:
+    answer = (f"{ABID} followed Virsa Singh v. State of Punjab, [1958] S.C.R. 1495 "
+              "(also reported as AIR 1958 SC 465).")
+    result = check(answer, texts=[PRECEDENT_CHUNK])
+    assert result["verified"]
+    assert result["unverified_citations"] == []
+    assert result["cited_via_sources"] == ["Virsa Singh v. State of Punjab", "[1958] S.C.R. 1495",
+                                           "AIR 1958 SC 465"]
+    assert result["sources_used"] == [ABID]
+
+
+def test_same_precedent_absent_from_the_chunks_is_unverified() -> None:
+    answer = f"{ABID} followed Virsa Singh v. State of Punjab, [1958] S.C.R. 1495."
+    result = check(answer, texts=["A chunk that quotes no precedent at all."])
+    assert not result["verified"]
+    assert result["unverified_citations"] == ["Virsa Singh v. State of Punjab", "[1958] S.C.R. 1495"]
+    assert result["cited_via_sources"] == []
+
+
+def test_find_unverifiable_citations_without_texts_flags_precedents() -> None:
+    assert qa.find_unverifiable_citations("Relied on [1958] S.C.R. 1495.", V2_SOURCES) == ["[1958] S.C.R. 1495"]
+
+
+# --- v1 behaviour ------------------------------------------------------------------------------
+
+V1_SOURCES = ["ILDC case 1978_213", "ILDC case 1964_288"]
+
+
+def test_v1_retrieved_ildc_case_is_verified() -> None:
+    result = check("ILDC case 1978_213 establishes the principle; ILDC case 1964_288 applies it.", V1_SOURCES)
+    assert result["verified"]
+    assert result["sources_used"] == ["ILDC case 1978_213", "ILDC case 1964_288"]
+
+
+def test_v1_unretrieved_ildc_case_is_not_verified() -> None:
+    result = check("ILDC case 1978_213 and ILDC case 1999_12 agree.", V1_SOURCES)
+    assert result["unverified_citations"] == ["ILDC case 1999_12"]
+
+
+def test_v1_dedup_order_unchanged() -> None:
+    answer = "ILDC case 1978_213 establishes it. ILDC case 1964_288 applies it. ILDC case 1978_213 again."
+    assert qa.extract_cited_cases(answer, ["ILDC case 1964_288", "ILDC case 1978_213", "ILDC case 1978_213"]) == [
+        "ILDC case 1978_213", "ILDC case 1964_288"]
+
+
+def test_v1_mode_also_flags_reporter_citations() -> None:
+    assert check("ILDC case 1978_213 follows AIR 1962 SC 605.", V1_SOURCES)["unverified_citations"] == [
+        "AIR 1962 SC 605"]
+
+
+# --- prompt and /ask wiring ---------------------------------------------------------------------
+
+def test_build_prompt_asks_for_exact_case_names() -> None:
+    chunk = {"case_name": ABID, "court": "Supreme Court of India", "year": 1990, "ipc_sections": ["302"],
+             "chunk_text": "body"}
+    prompt = qa.build_prompt("When does private defence fail?", [chunk])
+    assert f"[Source 1] Case: {ABID}" in prompt
+    assert "exactly by the" in prompt and "do not cite any case, citation or reporter reference from memory" in prompt
+    assert "ILDC case 1970_1" not in prompt
+
+
+def test_ask_question_reports_cited_via_sources(monkeypatch: pytest.MonkeyPatch) -> None:
+    chunks = [{"case_name": ABID, "court": "Supreme Court of India", "year": 1990, "ipc_sections": ["302"],
+               "chunk_text": PRECEDENT_CHUNK}]
+    monkeypatch.setattr(qa, "retrieve_cases", lambda query, n_cases: chunks)
+    answer = f"{ABID} relied on AIR 1958 SC 465. Bachan Singh v. State of Punjab is not in context."
+    monkeypatch.setattr(qa, "_call_gemini_with_retry", lambda prompt: SimpleNamespace(text=answer))
+    result = qa.ask_question("q")
+    assert result["sources_used"] == [ABID]
+    assert result["cited_via_sources"] == ["AIR 1958 SC 465"]
+    assert result["unverified_citations"] == ["Bachan Singh v. State of Punjab"]
+    assert result["verified"] is False

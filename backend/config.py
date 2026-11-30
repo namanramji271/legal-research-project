@@ -20,9 +20,11 @@ VALID_RETRIEVERS = ("bm25", "dense", "hybrid")
 DEFAULT_RETRIEVER = "bm25"
 DEFAULT_BM25_MIN_SCORE = 0.0
 # v1 = frozen ILDC baseline (48 judgments); v2 = Supreme Court PDFs from
-# s3://indian-supreme-court-judgments (Dattam Labs, CC-BY-4.0).
+# s3://indian-supreme-court-judgments (Dattam Labs, CC-BY-4.0). The app runs on
+# v2 by default (gold v2 evaluation: BM25 + stopwords, body only); v1 stays
+# selectable with CORPUS_VERSION=v1.
 VALID_CORPUS_VERSIONS = ("v1", "v2")
-DEFAULT_CORPUS_VERSION = "v1"
+DEFAULT_CORPUS_VERSION = "v2"
 # Whether chunks include the SCR headnote (v2 only; v1 has no headnote).
 VALID_CORPUS_HEADNOTE = ("exclude", "include")
 DEFAULT_CORPUS_HEADNOTE = "exclude"
@@ -130,4 +132,32 @@ def corpus_paths(version: str | None = None, headnote: str | None = None) -> Cor
         bge_db=root / f"chroma_bge{suffix}",
         bge_collection=f"judgments_bge_m3_{version}{suffix}",
         chunks=root / f"chunks{suffix}.jsonl",
+    )
+
+
+class CorpusNotBuiltError(RuntimeError):
+    """The active corpus's local files are missing; raised at app startup."""
+
+
+def check_corpus_built(paths: CorpusPaths | None = None) -> None:
+    """Fail fast when the v2 files the app opens are missing (they are gitignored, built locally).
+
+    v2 needs its chunk file (BM25), judgments.jsonl (documents.py) and the MiniLM index (the /search
+    badge, documents.py and RETRIEVER=dense/hybrid). BGE-M3 is not used by the app. v1 is not checked.
+    """
+    paths = paths or corpus_paths()
+    if paths.version == "v1":
+        return
+    required = [paths.chunks, paths.judgments, paths.minilm_db]
+    missing = [p for p in required if p is None or not p.exists()]
+    if not missing:
+        return
+    variant = paths.headnote
+    raise CorpusNotBuiltError(
+        f"Corpus {paths.version} (CORPUS_HEADNOTE={variant}) is not built locally. Missing:\n"
+        + "".join(f"  - {p}\n" for p in missing)
+        + "Build it from the repository root (see README, 'Corpus v2'):\n"
+        "  python backend/corpus/build_v2.py chunks\n"
+        f"  python backend/corpus/build_v2.py minilm --variant {variant}\n"
+        "or run the app on the v1 corpus with CORPUS_VERSION=v1."
     )

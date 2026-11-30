@@ -1,5 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+import config
+
+# Fail at startup, with build instructions, if the active corpus is not built locally.
+config.check_corpus_built()
+
 from documents import router as documents_router
 from mapping import router as mapping_router
 from search import router as search_router
