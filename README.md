@@ -152,7 +152,13 @@ python eval/evaluate_qa.py
 
 `RETRIEVER` selects the production retriever for `/search` and `/ask`; it
 defaults to `bm25` and also accepts `dense` or `hybrid`. `BM25_MIN_SCORE` sets
-the minimum BM25 score when BM25 is active and defaults to `0`. See
+the minimum BM25 score when BM25 is active and defaults to `0`.
+`QUERY_TRANSLATION` (default `on`; set `off` to disable) rewrites explicit BNS
+section references in a query to their IPC sections before retrieval, because
+the corpus predates BNS and BNS numbers collide with unrelated IPC sections (for
+example `Section 103(1) BNS` is searched as `Section 302 IPC`). The answer is
+still generated from the user's own wording, and both /search (through
+`GET /translate`) and /ask report the translations. See
 [`CLAUDE.md`](CLAUDE.md) for the retrieval configuration and behavior details.
 
 ## Data sources and attribution
