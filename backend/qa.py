@@ -101,9 +101,11 @@ def build_prompt(
 
     return f"""You are a legal research assistant. Answer the question below
 using ONLY the context provided. Every claim you make must be traceable to
-one of the sources listed. When you refer to a case, use its exact case
-name as given in the context (e.g. "ILDC case 1970_1"), do not paraphrase
-or invent case names.
+one of the sources listed. When you refer to a case, cite it exactly by the
+case name shown after "Case:" in its [Source N] line, copied character for
+character (including any reporter citation it contains, such as
+"[1990] 1 S.C.R. 12"). Do not shorten, paraphrase or reformat case names,
+and do not cite any case, citation or reporter reference from memory.
 
 If the context does not contain enough information to answer the question,
 say so explicitly rather than guessing or using outside knowledge.{persona_instructions}
@@ -117,30 +119,177 @@ Question: {question}
 Answer:"""
 
 
-def extract_cited_cases(answer_text: str, known_case_names: list[str]) -> list[str]:
-    """Find which known case names are actually mentioned in the answer,
-    each returned once, in the order they first appear in the text."""
-    mentions: list[tuple[int, str]] = []
-    seen_case_names: set[str] = set()
-    for name in known_case_names:
-        if name in seen_case_names:
+# --- Citation checking -------------------------------------------------------
+# v1 case names are "ILDC case NNNN_N"; v2 case names are "TITLE [YEAR] VOL S.C.R. PAGE"
+# (title "X versus Y"). The answer is scanned for every citation-like string: ILDC ids,
+# SCR / AIR / SCC reporter citations and "X v. Y" party names. A mention is verified when
+# it matches a retrieved source; otherwise it is "cited via sources" when its normalised
+# form appears in the retrieved chunk text (a precedent the retrieved judgment quotes),
+# and unverified when it appears in neither.
+
+ILDC_PATTERN = re.compile(r"ILDC case \d{4}_\d+")
+SCR_PATTERN = re.compile(
+    r"[\[(]\s*\d{4}\s*[\])]\s*"              # [1990] or (1990)
+    r"(?:SUPPL?\.?\s*)?(?:\(?\d{1,2}\)?\s*)?(?:SUPPL?\.?\s*)?"  # SUPP. and/or volume
+    r"S\.?\s?C\.?\s?R\.?\s*\d{1,5}\b",        # S.C.R. page
+    re.IGNORECASE,
+)
+AIR_PATTERN = re.compile(r"\bAIR\s+\d{4}\s+(?:S\.?\s?C\.?|[A-Z][A-Za-z]{1,12})\s+\d{1,5}\b")
+SCC_PATTERN = re.compile(
+    r"(?:\(\d{4}\)|\b\d{4})\s*(?:\(\d{1,2}\)|\d{1,2})?\s*SCC\s*(?:\(Cri\)\s*)?\d{1,5}\b"
+)
+_NAME_WORD = r"[A-Z][A-Za-z.'&-]*"
+_PARTY_SIDE = rf"{_NAME_WORD}(?:\s+(?:of|the|and|&|{_NAME_WORD}))*"
+PARTY_PATTERN = re.compile(
+    rf"(?P<left>{_PARTY_SIDE})\s+(?:versus|Versus|VERSUS|vs\.?|v\.?)(?=\s)\s+(?P<right>{_PARTY_SIDE})"
+)
+_TITLE_SPLIT = re.compile(r"\s+(?:versus|vs\.?|v\.)\s+", re.IGNORECASE)
+_LEFT_SEPARATOR = re.compile(r"[@/,:&]")
+# Capitalised words that start a sentence rather than a party name ("In Abid v. State ...").
+_LEADING_FILLER = {
+    "in", "see", "as", "also", "cf", "per", "following", "the", "this", "then", "thus", "similarly",
+    "likewise", "moreover", "however", "further", "unlike", "like", "compare", "and", "but", "here",
+    "there", "where", "when", "while", "since", "because", "although", "applying", "relying",
+}
+
+
+def normalise_citation(text: str) -> str:
+    """Upper case, no brackets or dots, single spaces; 'S.C.R.' -> 'SCR', 'S.C.' -> 'SC',
+    'SUPPL.' -> 'SUPP'. '[2002] SUPP. 1 S.C.R. 718' == '(2002) Supp 1 SCR 718'."""
+    text = re.sub(r"[\[\]().,]", " ", text.upper())
+    text = re.sub(r"\bS\s*C\s*R\b", "SCR", text)
+    text = re.sub(r"\bS\s+C\b", "SC", text)
+    text = re.sub(r"\bSUPPL?\b", "SUPP", text)
+    return " ".join(text.split())
+
+
+def _party_words(text: str) -> str:
+    """Lower-case letters and digits as single-spaced words: 'STATE OF U. P.' -> 'state of u p'."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
+
+
+def _same_party(a: str, b: str) -> bool:
+    """Equal, or one is a whole-word prefix of the other ('kehar singh' / 'kehar singh and ors')."""
+    return bool(a and b) and (a == b or a.startswith(b + " ") or b.startswith(a + " "))
+
+
+def _strip_filler(left: str) -> str:
+    words = left.split()
+    while len(words) > 1 and words[0] in _LEADING_FILLER:
+        words.pop(0)
+    return " ".join(words)
+
+
+def _source_keys(case_name: str) -> dict:
+    """The keys a source can be cited by: its exact name, its normalised SCR citation and its
+    two parties (v2). A v1 name has only the exact name."""
+    keys = {"name": case_name, "citation": None, "parties": None}
+    match = SCR_PATTERN.search(case_name)
+    if match:
+        keys["citation"] = normalise_citation(match.group())
+        title = case_name[: match.start()].strip()
+        sides = _TITLE_SPLIT.split(title, maxsplit=1)
+        if len(sides) == 2:
+            # The petitioner can be cited by its whole name or by the part after an alias or
+            # separator ("RAM @ SHYAM", "M/S. ABC", "X, Y"), since an answer's party pattern stops there.
+            forms = [sides[0], re.sub(r"\bM/S\b\.?\s*", "", sides[0], flags=re.IGNORECASE)]
+            tails = forms + [m.string[m.end():] for f in forms for m in _LEFT_SEPARATOR.finditer(f)]
+            lefts = tuple(dict.fromkeys(p for p in (_strip_filler(_party_words(t)) for t in tails) if p))
+            keys["parties"] = (lefts, _party_words(sides[1]))
+    return keys
+
+
+def _citation_mentions(answer_text: str) -> list[dict]:
+    """Every citation-like string in the answer, in text order, deduplicated by its key."""
+    found = []
+    for kind, pattern in (("ildc", ILDC_PATTERN), ("scr", SCR_PATTERN), ("air", AIR_PATTERN),
+                          ("scc", SCC_PATTERN)):
+        for match in pattern.finditer(answer_text):
+            key = match.group() if kind == "ildc" else normalise_citation(match.group())
+            found.append({"kind": kind, "start": match.start(), "text": match.group().strip(), "key": key})
+    for match in PARTY_PATTERN.finditer(answer_text):
+        left = _strip_filler(_party_words(match.group("left")))
+        right = _party_words(match.group("right"))
+        if left and right:
+            found.append({"kind": "party", "start": match.start(), "text": match.group().strip(),
+                          "key": (left, right)})
+    found.sort(key=lambda m: m["start"])
+    unique, seen = [], set()
+    for mention in found:
+        marker = (mention["kind"], mention["key"])
+        if marker not in seen:
+            seen.add(marker)
+            unique.append(mention)
+    return unique
+
+
+def _matches_source(mention: dict, source: dict) -> bool:
+    if mention["kind"] == "ildc":
+        return mention["key"] == source["name"]
+    if mention["kind"] == "scr":
+        return mention["key"] == source["citation"]
+    if mention["kind"] == "party":
+        if source["parties"] is None:
+            return False
+        lefts, right = source["parties"]
+        return (any(_same_party(mention["key"][0], left) for left in lefts)
+                and _same_party(mention["key"][1], right))
+    return False  # AIR / SCC: sources carry SCR citations only
+
+
+def _in_source_text(mention: dict, source_texts: list[str]) -> bool:
+    """Whether the mention appears in the retrieved chunk text (a precedent the judgment quotes)."""
+    if mention["kind"] == "ildc":
+        return any(mention["key"] in text for text in source_texts)
+    if mention["kind"] == "party":
+        left, right = mention["key"]
+        right_words = right.split()
+        rights = [" ".join(right_words[:n]) for n in range(len(right_words), 0, -1)]
+        padded = [f" {_party_words(text)} " for text in source_texts]
+        return any(f" {left} {connector} {r} " in text
+                   for text in padded for connector in ("v", "vs", "versus") for r in rights)
+    needle = f" {mention['key']} "
+    return any(needle in f" {normalise_citation(text)} " for text in source_texts)
+
+
+def classify_citations(
+    answer_text: str, known_case_names: list[str], source_texts: list[str] | None = None
+) -> dict[str, list[str]]:
+    """Split the answer's citation-like strings into those that match no retrieved source but
+    appear in the retrieved chunk text ("cited_via_sources") and those found in neither
+    ("unverified_citations"). Mentions that match a retrieved source are in neither list."""
+    sources = [_source_keys(name) for name in dict.fromkeys(known_case_names)]
+    texts = [t for t in (source_texts or []) if t]
+    unverified, via_sources = [], []
+    for mention in _citation_mentions(answer_text):
+        if any(_matches_source(mention, s) for s in sources):
             continue
-        seen_case_names.add(name)
-        position = answer_text.find(name)
-        if position >= 0:
-            mentions.append((position, name))
-    return [name for _position, name in sorted(mentions)]
+        (via_sources if _in_source_text(mention, texts) else unverified).append(mention["text"])
+    return {"unverified_citations": unverified, "cited_via_sources": via_sources}
 
 
-def find_unverifiable_citations(answer_text: str, known_case_names: list[str]) -> list[str]:
-    """
-    Look for things that look like case references in the answer text but
-    don't match any of the retrieved source case names. Catches patterns
-    like 'ILDC case 1999_12' that weren't actually in our retrieved context.
-    """
-    mentioned_ilcd_style = set(re.findall(r"ILDC case \d{4}_\d+", answer_text))
-    known_set = set(known_case_names)
-    return sorted(mentioned_ilcd_style - known_set)
+def extract_cited_cases(answer_text: str, known_case_names: list[str]) -> list[str]:
+    """Which retrieved cases the answer cites (by exact name, by SCR citation in any common
+    format, or by party names), each once, in order of first appearance."""
+    mentions = _citation_mentions(answer_text)
+    cited: list[tuple[int, str]] = []
+    for name in dict.fromkeys(known_case_names):
+        source = _source_keys(name)
+        positions = [m["start"] for m in mentions if _matches_source(m, source)]
+        exact = answer_text.find(name)
+        if exact >= 0:
+            positions.append(exact)
+        if positions:
+            cited.append((min(positions), name))
+    return [name for _position, name in sorted(cited)]
+
+
+def find_unverifiable_citations(
+    answer_text: str, known_case_names: list[str], source_texts: list[str] | None = None
+) -> list[str]:
+    """Citation-like strings in the answer (ILDC ids, SCR/AIR/SCC citations, 'X v. Y' party
+    names) that match no retrieved source and do not appear in the retrieved chunk text."""
+    return classify_citations(answer_text, known_case_names, source_texts)["unverified_citations"]
 
 
 def _call_gemini_with_retry(prompt: str):
@@ -191,6 +340,7 @@ def ask_question(
             "verified": False,
             "sources_used": [],
             "unverified_citations": [],
+            "cited_via_sources": [],
         }
 
     prompt = build_prompt(
@@ -205,14 +355,16 @@ def ask_question(
     answer_text = response.text
 
     known_case_names = [c["case_name"] for c in chunks]
+    source_texts = [c.get("chunk_text") or c.get("snippet", "") for c in chunks]
     cited_cases = extract_cited_cases(answer_text, known_case_names)
-    unverified = find_unverifiable_citations(answer_text, known_case_names)
+    citations = classify_citations(answer_text, known_case_names, source_texts)
 
     return {
         "answer": answer_text,
-        "verified": len(unverified) == 0,
+        "verified": len(citations["unverified_citations"]) == 0,
         "sources_used": cited_cases,
-        "unverified_citations": unverified,
+        "unverified_citations": citations["unverified_citations"],
+        "cited_via_sources": citations["cited_via_sources"],
         "retrieved_sources": known_case_names,
     }
 
