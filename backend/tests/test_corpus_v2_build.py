@@ -361,9 +361,9 @@ def test_bm25_reads_the_v2_chunk_file(env: dict[str, Path], monkeypatch: pytest.
         bm25_search._build_bm25_index.cache_clear()
 
 
-def test_corpus_setting_defaults_to_v1() -> None:
-    assert config.load_settings({}).corpus_version == "v1"
-    assert config.DEFAULT_CORPUS_VERSION == "v1"
+def test_corpus_setting_defaults_to_v2() -> None:
+    assert config.load_settings({}).corpus_version == "v2"
+    assert config.DEFAULT_CORPUS_VERSION == "v2"
     v1 = config.corpus_paths("v1")
     assert v1.chunks is None and v1.judgments.name == "judgments.jsonl" and v1.minilm_collection == "judgment_chunks"
     assert config.corpus_paths("v2", "include").chunks.name == "chunks_headnote.jsonl"

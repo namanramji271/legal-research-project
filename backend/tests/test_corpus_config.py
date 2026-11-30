@@ -16,12 +16,13 @@ import config  # noqa: E402
 DATA = BACKEND_DIR / "data"
 
 
-def test_corpus_settings_default_to_v1_without_headnote() -> None:
+def test_corpus_settings_default_to_v2_body_only() -> None:
     settings = config.load_settings({})
-    assert settings.corpus_version == "v1"
+    assert settings.corpus_version == "v2"
     assert settings.corpus_headnote == "exclude"
     # Positional construction used elsewhere still compares equal.
     assert settings == config.Settings("bm25", 0.0)
+    assert config.load_settings({"CORPUS_VERSION": "v1"}).corpus_version == "v1"  # v1 stays selectable
 
 
 def test_corpus_settings_parse_case_insensitively() -> None:
@@ -34,7 +35,7 @@ def test_corpus_settings_parse_case_insensitively() -> None:
     [
         ({"CORPUS_VERSION": "v3"}, "CORPUS_VERSION must be one of v1, v2"),
         ({"CORPUS_HEADNOTE": "maybe"}, "CORPUS_HEADNOTE must be one of exclude, include"),
-        ({"CORPUS_HEADNOTE": "include"}, "needs CORPUS_VERSION=v2"),
+        ({"CORPUS_VERSION": "v1", "CORPUS_HEADNOTE": "include"}, "needs CORPUS_VERSION=v2"),
     ],
 )
 def test_corpus_settings_reject_invalid_values(environ: dict[str, str], message: str) -> None:
@@ -174,3 +175,44 @@ def test_build_scripts_keep_v1_defaults_and_target_v2_folders(script: str) -> No
         module.parse_args(["--corpus", "v2", "--input", "in.jsonl", "--chroma-path", "db"])
     )
     assert overridden[:2] == (Path("in.jsonl"), Path("db"))
+
+
+def _built(tmp_path: Path, headnote: str = "exclude", skip: str = "") -> config.CorpusPaths:
+    """v2 paths under tmp_path, with every required file present except ``skip``."""
+    suffix = "_headnote" if headnote == "include" else ""
+    paths = config.CorpusPaths(
+        version="v2", headnote=headnote, judgments=tmp_path / "judgments.jsonl",
+        minilm_db=tmp_path / f"chroma_minilm{suffix}", minilm_collection="c", bge_db=tmp_path / "chroma_bge",
+        bge_collection="b", chunks=tmp_path / f"chunks{suffix}.jsonl")
+    for p in (paths.judgments, paths.chunks):
+        if p.name != skip:
+            p.write_text("{}\n", encoding="utf-8")
+    if paths.minilm_db.name != skip:
+        paths.minilm_db.mkdir()
+    return paths
+
+
+def test_check_corpus_built_passes_when_v2_files_exist(tmp_path: Path) -> None:
+    config.check_corpus_built(_built(tmp_path))  # BGE-M3 is not required
+
+
+@pytest.mark.parametrize("skip", ["chunks.jsonl", "judgments.jsonl", "chroma_minilm"])
+def test_check_corpus_built_names_missing_v2_files(tmp_path: Path, skip: str) -> None:
+    with pytest.raises(config.CorpusNotBuiltError) as error:
+        config.check_corpus_built(_built(tmp_path, skip=skip))
+    message = str(error.value)
+    assert skip in message
+    assert "python backend/corpus/build_v2.py chunks" in message
+    assert "minilm --variant exclude" in message and "CORPUS_VERSION=v1" in message
+
+
+def test_check_corpus_built_uses_the_headnote_variant(tmp_path: Path) -> None:
+    with pytest.raises(config.CorpusNotBuiltError, match="minilm --variant include"):
+        config.check_corpus_built(_built(tmp_path, "include", skip="chunks_headnote.jsonl"))
+
+
+def test_check_corpus_built_skips_v1(tmp_path: Path) -> None:
+    v1 = config.CorpusPaths(version="v1", headnote="exclude", judgments=tmp_path / "missing.jsonl",
+                            minilm_db=tmp_path / "missing", minilm_collection="c", bge_db=tmp_path / "x",
+                            bge_collection="b")
+    config.check_corpus_built(v1)
