@@ -20,6 +20,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from mapping import CONFIRMED_EXTRA_IPC_BNS
+
 EVAL_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = EVAL_DIR.parent
 QUESTIONS_PATH = EVAL_DIR / "gold_v2" / "questions_v2.json"
@@ -32,8 +34,9 @@ DEV_PER_FAMILY = {"PD": 1, "HOM": 1, "P304": 1, "SENT": 1, "GEN": 2}
 PHRASINGS = ("ipc", "bns", "plain")
 NO_TEMPLATE = {"S01"}  # BNS 104 is not a mandatory death sentence (spec section 2)
 
-# Confirmed mappings kept out of the CSV (spec section 3).
-EXTRA_IPC_BNS = {"34": "3(5)", "149": "190"}
+# Confirmed mappings kept out of the CSV (spec section 3). Defined in mapping.py so the app
+# does not depend on eval code; the values are unchanged.
+EXTRA_IPC_BNS = CONFIRMED_EXTRA_IPC_BNS
 IEA_BSA = {"32(1)": "26(a)", "27": "23", "105": "108"}
 CLAUSES = {"Firstly": "(a)", "Secondly": "(b)", "Thirdly": "(c)", "Fourthly": "(d)"}
 SECTION_NUMBER = re.compile(r"(?:Sections?|to) (\d+[A-Z]?(?:\([0-9a-z]+\))?)")

@@ -1,7 +1,7 @@
 """Retrieval and corpus settings read from the environment.
 
-This is the only module that reads RETRIEVER, BM25_MIN_SCORE, CORPUS_VERSION
-and CORPUS_HEADNOTE. Other modules import ``SETTINGS`` (or call
+This is the only module that reads RETRIEVER, BM25_MIN_SCORE, CORPUS_VERSION,
+CORPUS_HEADNOTE and QUERY_TRANSLATION. Other modules import ``SETTINGS`` (or call
 ``corpus_paths()``) from here instead of calling ``os.environ``.
 """
 
@@ -28,6 +28,10 @@ DEFAULT_CORPUS_VERSION = "v2"
 # Whether chunks include the SCR headnote (v2 only; v1 has no headnote).
 VALID_CORPUS_HEADNOTE = ("exclude", "include")
 DEFAULT_CORPUS_HEADNOTE = "exclude"
+# BNS -> IPC query translation for retrieval (query_translation.py): on by default.
+TRUE_VALUES = ("on", "true", "1", "yes")
+FALSE_VALUES = ("off", "false", "0", "no")
+DEFAULT_QUERY_TRANSLATION = True
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
@@ -40,6 +44,7 @@ class Settings:
     bm25_min_score: float
     corpus_version: str = DEFAULT_CORPUS_VERSION
     corpus_headnote: str = DEFAULT_CORPUS_HEADNOTE
+    query_translation: bool = DEFAULT_QUERY_TRANSLATION
 
 
 def _choice(env: Mapping[str, str], name: str, valid: tuple[str, ...], default: str) -> str:
@@ -68,11 +73,19 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
     if corpus_version == "v1" and corpus_headnote != "exclude":
         raise ValueError("CORPUS_HEADNOTE=include needs CORPUS_VERSION=v2; v1 has no headnotes")
 
+    raw_translation = (env.get("QUERY_TRANSLATION") or "").strip().lower()
+    if raw_translation and raw_translation not in TRUE_VALUES + FALSE_VALUES:
+        raise ValueError(
+            f"QUERY_TRANSLATION must be one of {', '.join(TRUE_VALUES + FALSE_VALUES)}; got {raw_translation!r}"
+        )
+    query_translation = raw_translation in TRUE_VALUES if raw_translation else DEFAULT_QUERY_TRANSLATION
+
     return Settings(
         retriever=retriever,
         bm25_min_score=bm25_min_score,
         corpus_version=corpus_version,
         corpus_headnote=corpus_headnote,
+        query_translation=query_translation,
     )
 
 

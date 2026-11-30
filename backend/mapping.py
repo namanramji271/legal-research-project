@@ -10,6 +10,27 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 CSV_PATH = DATA_DIR / "ipc_bns_mapping.csv"
 DB_PATH = DATA_DIR / "mapping.db"
 
+# Confirmed IPC -> BNS mappings deliberately kept out of the CSV (its SHA-256 is frozen in
+# backend/eval/gold_v2/gold_spec_v2.md section 3, which records these with their sources).
+CONFIRMED_EXTRA_IPC_BNS = {"34": "3(5)", "149": "190"}
+CONFIRMED_EXTRA_ROWS = (
+    {"ipc_section": "34", "bns_section": "3(5)",
+     "section_title": "Acts done by several persons in furtherance of common intention",
+     "notes": "Confirmed mapping kept out of the CSV; source: UP Police BNS-IPC comparative table "
+              "and CAPT Bhopal BNS-IPC correspondence table (gold_spec_v2.md section 3)"},
+    {"ipc_section": "149", "bns_section": "190",
+     "section_title": "Every member of unlawful assembly guilty of offence committed in prosecution of common object",
+     "notes": "Confirmed mapping kept out of the CSV; source: CAPT Bhopal BNS-IPC correspondence table "
+              "(gold_spec_v2.md section 3)"},
+)
+
+
+def load_mapping_rows() -> list[dict[str, str]]:
+    """The CSV rows plus the confirmed extras, read-only (no mapping.db is written)."""
+    with CSV_PATH.open(newline="", encoding="utf-8") as csv_file:
+        rows = [{k: (v or "").strip() for k, v in row.items()} for row in csv.DictReader(csv_file)]
+    return rows + [dict(row) for row in CONFIRMED_EXTRA_ROWS]
+
 
 def initialize_database() -> None:
     """Create or refresh the SQLite mapping database from the canonical CSV."""
