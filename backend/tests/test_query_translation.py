@@ -134,8 +134,16 @@ def test_confirmed_extras_unchanged_and_shared() -> None:
 
 
 def test_mapping_csv_unchanged() -> None:
+    """The CSV content is unchanged, whatever line endings the checkout uses.
+
+    gold_spec_v2.md section 3 froze SHA-256 35578bbc... of a Windows working copy (CRLF). Git stores
+    the file with LF (.gitattributes eol=lf), so a Linux CI checkout hashes to 7fc31f5b...; both are
+    the same content. Compare on LF-normalised bytes, and check that their CRLF form is the frozen hash.
+    """
     import hashlib
-    assert hashlib.sha256(mapping.CSV_PATH.read_bytes()).hexdigest() == (
+    lf = mapping.CSV_PATH.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(lf).hexdigest() == "7fc31f5bf6f4887c496ba5aa58ff8a2fd686af56626b930bc1ebff832a42bea4"
+    assert hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest() == (
         "35578bbca36169bd4a2777fd644144e2fd4807bdc9b18c43f4f7d392bfd2ca74")
 
 
