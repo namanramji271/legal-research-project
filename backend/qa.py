@@ -17,6 +17,7 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
+from query_translation import prompt_note, translate_query
 from search import retrieve_cases
 
 
@@ -73,6 +74,7 @@ def build_prompt(
     persona: str | None = None,
     conversation_history: list[ConversationTurn] | None = None,
     context_mode: str = "full",
+    translation_note: str = "",
 ) -> str:
     if context_mode not in {"full", "snippet"}:
         raise ValueError("context_mode must be 'full' or 'snippet'")
@@ -98,6 +100,8 @@ def build_prompt(
         )
 
     persona_instructions = PERSONA_INSTRUCTIONS.get(persona, "")
+    # One line for BNS -> IPC translations; empty (and the prompt unchanged) when there are none.
+    note_block = f"\n\n{translation_note}" if translation_note else ""
 
     return f"""You are a legal research assistant. Answer the question below
 using ONLY the context provided. Every claim you make must be traceable to
@@ -108,7 +112,7 @@ character (including any reporter citation it contains, such as
 and do not cite any case, citation or reporter reference from memory.
 
 If the context does not contain enough information to answer the question,
-say so explicitly rather than guessing or using outside knowledge.{persona_instructions}
+say so explicitly rather than guessing or using outside knowledge.{persona_instructions}{note_block}
 {history_block}
 
 Context:
@@ -317,7 +321,8 @@ def _build_retrieval_query(question: str, conversation_history: list[Conversatio
     anything. Anchor retrieval with the most recent prior question's text
     too, so follow-ups inherit that topic's search terms. Does not affect
     what's shown to the user or sent to Gemini as 'the question' - only
-    what's used to find source chunks."""
+    what's used to find source chunks. ask_question() then translates
+    explicit BNS references in it to IPC (query_translation)."""
     if not conversation_history:
         return question
     last_question = conversation_history[-1].question
@@ -331,7 +336,9 @@ def ask_question(
     conversation_history: list[ConversationTurn] | None = None,
     context_mode: str = "full",
 ) -> dict:
-    retrieval_query = _build_retrieval_query(question, conversation_history)
+    # Retrieval only: BNS references (in the question or the anchoring previous question) become IPC.
+    # Gemini still receives the user's own question, plus one note line on the BNS -> IPC mapping.
+    retrieval_query, translations = translate_query(_build_retrieval_query(question, conversation_history))
     chunks = retrieve_cases(retrieval_query, n_cases=n_results)
 
     if not chunks:
@@ -341,6 +348,7 @@ def ask_question(
             "sources_used": [],
             "unverified_citations": [],
             "cited_via_sources": [],
+            "translations": translations,
         }
 
     prompt = build_prompt(
@@ -349,6 +357,7 @@ def ask_question(
         persona=persona,
         conversation_history=conversation_history,
         context_mode=context_mode,
+        translation_note=prompt_note(translations),
     )
 
     response = _call_gemini_with_retry(prompt)
@@ -366,6 +375,7 @@ def ask_question(
         "unverified_citations": citations["unverified_citations"],
         "cited_via_sources": citations["cited_via_sources"],
         "retrieved_sources": known_case_names,
+        "translations": translations,
     }
 
 

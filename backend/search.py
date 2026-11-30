@@ -15,6 +15,7 @@ from bm25_search import bm25_search, bm25_search_chunks
 from embeddings import get_bge_embedding_function, get_embedding_function
 from eval.metrics import collapse_cases, weighted_rrf
 from explainability import STOPWORDS, compute_match_explanation
+from query_translation import translate_query
 
 SEARCH_DISTANCE_THRESHOLD = 0.65
 # Chunks fetched before collapsing to unique cases for /search and /ask.
@@ -222,7 +223,12 @@ def search(
     n_results: int = Query(5, ge=1, description="Number of matching cases to return"),
     user=Depends(require_role("lawyer", "judge")),
 ) -> list[dict[str, Any]]:
-    """Return the top cases from the configured retriever, with badge metadata."""
+    """Return the top cases from the configured retriever, with badge metadata.
+
+    Explicit BNS section references are translated to IPC for retrieval and the badge
+    (QUERY_TRANSLATION); GET /translate returns the same translation for the UI.
+    """
+    q, _translations = translate_query(q)
     results = retrieve_cases(q, n_results)
     if not results:
         return results
@@ -271,3 +277,13 @@ def search(
 
 
 _INTERNAL_KEYS = {"chunk_text", "score", "rrf_score"}
+
+
+@router.get("/translate")
+def translate(
+    q: str = Query(..., min_length=1, description="Natural-language legal query"),
+    user=Depends(require_role("lawyer", "judge")),
+) -> dict[str, Any]:
+    """The query /search retrieves with, and its BNS -> IPC translations (empty when none or off)."""
+    retrieval_query, translations = translate_query(q)
+    return {"retrieval_query": retrieval_query, "translations": translations}

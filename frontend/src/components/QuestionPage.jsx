@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
+import TranslationNote from "./TranslationNote.jsx";
 import { API_BASE, authFetch } from "../api";
 import {
   createSpeechRecognition,
@@ -497,6 +498,11 @@ export default function QuestionPage({ auth }) {
                     </div>
                   )}
 
+                  <TranslationNote
+                    translations={resp?.translations}
+                    action="the sources for this answer were retrieved using"
+                  />
+
                   {/* Answer Text */}
                   <div className="question-answer qa-chat-answer">{turn.answer}</div>
 
@@ -851,6 +857,11 @@ export default function QuestionPage({ auth }) {
             </div>
             <p className="question-answer">{result.answer}</p>
           </section>
+
+          <TranslationNote
+            translations={result.translations}
+            action="the sources for this answer were retrieved using"
+          />
 
           {/* Lawyer/Judge show unverified citations & retrieved sources; Public hides them */}
           {!isPublic && unverifiedCitations.length > 0 && (
