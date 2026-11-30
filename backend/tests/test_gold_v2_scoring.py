@@ -192,6 +192,15 @@ def test_cli_requires_adjudication_then_scores(tmp_path, monkeypatch, capsys):
     assert data["excluded_no_strict_relevant"] == ["H04"]
     md = (out / "scores_v2.md").read_text(encoding="utf-8")
     assert "**Subset:**" in md and "headnote exclude, IPC phrasing, graded nDCG@5" in md
+    assert "| bge_m3\\|exclude\\|ipc |" in md and "| bge_m3|exclude|ipc |" not in md  # escaped table cells
+    tables, current = [], []  # every row of a table has as many cells as its header
+    for line in md.splitlines() + [""]:
+        if line.startswith("|"):
+            current.append(line.replace("\\|", "").count("|"))
+        elif current:
+            tables.append(current)
+            current = []
+    assert len(tables) == 6 and all(len(set(t)) == 1 for t in tables)
     assert ss.main(base + ["--adjudication", str(adjudication(tmp_path))]) == 1  # no silent overwrite
     assert "refusing to overwrite" in capsys.readouterr().err
 

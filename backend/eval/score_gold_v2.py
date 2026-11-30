@@ -326,6 +326,11 @@ def _f(x: float | None, digits: int = 3) -> str:
     return "n/a" if x is None else f"{x:.{digits}f}"
 
 
+def _cell(text: str) -> str:
+    """Table-cell text: run ids contain '|', which would split a Markdown table cell."""
+    return text.replace("|", "\\|")
+
+
 def render_markdown(result: dict[str, Any], meta: dict[str, Any]) -> str:
     sub, p = result["subset"], result["primary"]
     scored = sub["needs_scored"]
@@ -366,10 +371,10 @@ def render_markdown(result: dict[str, Any], meta: dict[str, Any]) -> str:
               "| Run | " + " | ".join(METRICS.values()) + " |", "|---|" + "---|" * len(METRICS)]
     for r in RUN_IDS:
         means = result["runs"][r]["mean"]
-        lines.append(f"| {r} | " + " | ".join(_f(means[m]) for m in METRICS) + " |")
+        lines.append(f"| {_cell(r)} | " + " | ".join(_f(means[m]) for m in METRICS) + " |")
     lines += ["", "## nDCG@5 per need", "", "| Run | " + " | ".join(scored) + " |", "|---|" + "---|" * len(scored)]
     for r in RUN_IDS:
-        lines.append(f"| {r} | " + " | ".join(_f(result["runs"][r]["per_need"][n]["ndcg5"]) for n in scored) + " |")
+        lines.append(f"| {_cell(r)} | " + " | ".join(_f(result["runs"][r]["per_need"][n]["ndcg5"]) for n in scored) + " |")
     lines += ["", "## Judged pool per need", "", "| Need | Pooled cases | Grade 0 | Grade 1 | Grade 2 |",
               "|---|---|---|---|---|"]
     for n in scored:
