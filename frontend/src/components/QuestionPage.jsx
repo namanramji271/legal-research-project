@@ -412,7 +412,7 @@ export default function QuestionPage({ auth }) {
         </div>
 
         <p className="corpus-scope-note">
-          Corpus scope: Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
+          Corpus scope: 481 Supreme Court judgments (pre-BNS) · Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
         </p>
 
         {/* Chat Thread Container */}
@@ -445,6 +445,7 @@ export default function QuestionPage({ auth }) {
             const resp = turn.responseData;
             const retrievedSources = uniqueCaseNames(resp?.retrieved_sources);
             const unverifiedCitations = resp?.unverified_citations || [];
+            const citedViaSources = resp?.cited_via_sources || [];
 
             return (
               <div key={idx} className="qa-chat-turn">
@@ -505,6 +506,18 @@ export default function QuestionPage({ auth }) {
                       <h2>Unverified citations</h2>
                       <ul className="question-list">
                         {unverifiedCitations.map((citation) => (
+                          <li key={citation}>{citation}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
+                  {/* Precedents quoted inside the retrieved judgments (not themselves retrieved) */}
+                  {citedViaSources.length > 0 && (
+                    <section className="question-section qa-chat-sources">
+                      <h2>Mentioned in the retrieved judgments</h2>
+                      <ul className="question-list">
+                        {citedViaSources.map((citation) => (
                           <li key={citation}>{citation}</li>
                         ))}
                       </ul>
@@ -660,6 +673,7 @@ export default function QuestionPage({ auth }) {
   ------------------------------------------------------------- */
   const retrievedSources = uniqueCaseNames(result?.retrieved_sources);
   const unverifiedCitations = result?.unverified_citations || [];
+  const citedViaSources = result?.cited_via_sources || [];
 
   return (
     <section className="lookup-page">
@@ -687,7 +701,7 @@ export default function QuestionPage({ auth }) {
       </p>
 
       <p className="corpus-scope-note">
-        Corpus scope: Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
+        Corpus scope: 481 Supreme Court judgments (pre-BNS) · Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
       </p>
 
       <form className="lookup-form" onSubmit={handleAsk}>
@@ -844,6 +858,17 @@ export default function QuestionPage({ auth }) {
               <h2>Unverified citations</h2>
               <ul className="question-list">
                 {unverifiedCitations.map((citation) => (
+                  <li key={citation}>{citation}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {!isPublic && citedViaSources.length > 0 && (
+            <section className="question-section">
+              <h2>Mentioned in the retrieved judgments</h2>
+              <ul className="question-list">
+                {citedViaSources.map((citation) => (
                   <li key={citation}>{citation}</li>
                 ))}
               </ul>

@@ -331,7 +331,7 @@ export default function SearchPage({
       </p>
 
       <p className="corpus-scope-note">
-        Corpus scope: Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
+        Corpus scope: 481 Supreme Court judgments (pre-BNS) · Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
       </p>
 
       <form className="lookup-form" onSubmit={handleSearch}>

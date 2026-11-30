@@ -73,13 +73,13 @@ const PIPELINE_STEPS = [
 ];
 
 const EVAL_STATS = [
-  { value: "48", label: "Curated judgments in the corpus" },
-  { value: "533", label: "Indexed text chunks embedded and stored" },
+  { value: "481", label: "Supreme Court judgments in the corpus (IPC homicide and private defence, pre-BNS)" },
+  { value: "5,156", label: "Indexed text chunks (judgment body, headnote excluded)" },
   {
     value: "0",
-    label: "Fabricated citations across 13 QA test questions (including 4 deliberately out-of-scope)",
+    label: "Fabricated citations across 13 QA test questions, including 4 deliberately out-of-scope (v1 evaluation, 48 ILDC cases)",
   },
-  { value: "0.733", label: "Mean reciprocal rank (MRR) on BM25 retrieval evaluation" },
+  { value: "0.733", label: "Mean reciprocal rank (MRR) on BM25 retrieval evaluation (v1 evaluation, 48 ILDC cases)" },
   { value: "18", label: "IPC↔BNS section mappings implemented and tested" },
 ];
 

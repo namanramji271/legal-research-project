@@ -93,7 +93,7 @@ function ThemeStatsPanel({ stats, caseNames }) {
       <div className="theme-stats-header">
         <h2 className="theme-stats-title">Sentencing &amp; Evidentiary Patterns</h2>
         <p className="theme-stats-subtitle">
-          Based on {total_labeled_cases} labeled IPC 302 judgments in the current corpus
+          Based on {total_labeled_cases} labeled IPC 302 judgments (v1 corpus, 48 ILDC cases)
         </p>
       </div>
 
