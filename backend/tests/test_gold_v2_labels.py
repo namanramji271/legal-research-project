@@ -165,6 +165,17 @@ def test_adjudication_required_before_final_grades(tmp_path):
                      "R0005": 2, "R0006": 0, "R0007": 1, "R0008": 1, "R0009": 0}
 
 
+def test_adjudication_extra_columns_ignored(tmp_path):
+    labels = cl.load_labels(make_dir(tmp_path))
+    path = tmp_path / "adj.csv"
+    path.write_text("row_id,need,grade_venkatesh,final_grade,note,reason\n"
+                    "R0002,S1,1,2,x,rule 2 met\nR0004,S1,2,1,,recited\n", encoding="utf-8")
+    assert cl.read_adjudication(path, labels) == {"R0002": 2, "R0004": 1}
+    path.write_text("row_id,grade,reason\nR0002,2,x\n", encoding="utf-8")
+    with pytest.raises(cl.LabelError, match="needs the columns"):
+        cl.read_adjudication(path, labels)
+
+
 @pytest.mark.parametrize("line,error", [
     ("R0001,2,x", "the judges agreed"),
     ("R0005,2,x", "not a shared row"),

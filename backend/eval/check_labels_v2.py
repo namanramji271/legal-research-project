@@ -8,7 +8,7 @@
 - Shared needs: once both judges have finished a need, Cohen's kappa (unweighted) and weighted kappa (linear
   and quadratic) are computed per need and over all finished shared needs, with the 3x3 confusion matrix.
   Disagreements go to results/disagreements_shared.csv for discussion.
-- An adjudication CSV (row_id, final_grade, reason) settles disagreements. The final grade of a shared row is
+- An adjudication CSV (row_id, final_grade, reason; other columns are ignored) settles disagreements. The final grade of a shared row is
   the agreed grade, or the adjudicated grade where the judges differed. final_grades() refuses while any
   shared disagreement has no adjudicated grade; the scorer calls it.
 
@@ -232,8 +232,11 @@ def read_adjudication(path: Path, labels: dict[str, Any]) -> dict[str, int]:
     pairs = {p["row_id"]: p for p in shared_pairs(labels)}
     with path.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
-        if reader.fieldnames is None or [h.strip() for h in reader.fieldnames] != list(ADJUDICATION_FIELDS):
-            raise LabelError(f"{path.name}: columns must be {list(ADJUDICATION_FIELDS)}, found {reader.fieldnames}")
+        found = [h.strip() for h in reader.fieldnames or []]
+        if any(found.count(c) != 1 for c in ADJUDICATION_FIELDS):
+            raise LabelError(f"{path.name}: needs the columns {list(ADJUDICATION_FIELDS)} once each "
+                             f"(other columns are ignored), found {reader.fieldnames}")
+        reader.fieldnames = found
         out, problems = {}, []
         for line, rec in enumerate(reader, start=2):
             row_id = _text(rec["row_id"])
