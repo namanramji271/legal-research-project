@@ -24,7 +24,6 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from auth import require_role
 import config
 import gemini
-import pdfplumber
 from pydantic import BaseModel
 
 from mapping import bns_equivalents
@@ -32,10 +31,10 @@ from qa import classify_citations
 from scripts.build_embeddings import chunk_text
 from search import retrieve_cases
 
-from docx import Document as DocxDocument
 from fastapi.responses import StreamingResponse
-from PIL import Image
-import pytesseract
+
+# pdfplumber, python-docx, Pillow and pytesseract are imported inside the functions that use
+# them, so importing this module (and its tests) does not need the upload libraries.
 
 load_dotenv()
 
@@ -53,8 +52,6 @@ _TESSERACT_AVAILABLE = bool(
         or Path(_tesseract_command).is_file()
     )
 )
-if _tesseract_command:
-    pytesseract.pytesseract.tesseract_cmd = _tesseract_command
 
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
@@ -74,6 +71,8 @@ THEMES_FILE = Path(__file__).resolve().parent / "eval" / "ipc302_themes.json"
 
 def _extract_pdf_text(file_bytes: bytes) -> str:
     """Extract available text from a PDF held entirely in memory."""
+    import pdfplumber
+
     try:
         with pdfplumber.open(BytesIO(file_bytes)) as pdf:
             return "\n".join(page.extract_text() or "" for page in pdf.pages)
@@ -108,6 +107,10 @@ def _extract_image_text(file_bytes: bytes) -> str:
             ),
         )
 
+    from PIL import Image
+    import pytesseract
+
+    pytesseract.pytesseract.tesseract_cmd = _tesseract_command
     try:
         image = Image.open(BytesIO(file_bytes))
         text = pytesseract.image_to_string(image)
@@ -623,6 +626,8 @@ def export_case_file(
     """Export selected judgments as a single downloadable Word document."""
     if not request.case_names:
         raise HTTPException(status_code=400, detail="Provide at least one case_name")
+
+    from docx import Document as DocxDocument
 
     doc = DocxDocument()
     doc.add_heading("Case File Export", level=0)
