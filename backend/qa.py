@@ -6,10 +6,15 @@ Retrieves the best chunk of each top case via the configured retriever
 answer strictly from that context, then verifies every case the model
 cites actually appears in the retrieved source set before returning the
 answer as "verified".
+
+Answers can be served from a disk cache (ANSWER_CACHE in config.py, answer_cache.py) so
+questions asked before still answer when Gemini is out of quota or unavailable.
 """
 import os
 import re
 import time
+from contextvars import ContextVar
+from types import SimpleNamespace
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException
@@ -17,6 +22,8 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
+import answer_cache
+import config
 from mapping import bns_equivalents
 from query_translation import prompt_note, translate_query
 from search import retrieve_cases
@@ -336,7 +343,49 @@ def find_unverifiable_citations(
     return classify_citations(answer_text, known_case_names, source_texts)["unverified_citations"]
 
 
+# --- Gemini call and answer cache --------------------------------------------------------------
+ANSWER_SERVICE_UNAVAILABLE = "The answer service is busy or out of quota; try again later."
+# Per-call ANSWER_CACHE override set by ask_question(answer_cache=...); None = config.SETTINGS.
+_answer_cache_override: ContextVar[str | None] = ContextVar("answer_cache_override", default=None)
+
+
+class AnswerServiceUnavailable(HTTPException):
+    """The user-facing 503 when Gemini fails and no cached answer exists. Marked as a wrapper so
+    answer_cache.is_quota_error() judges the underlying error, not this message."""
+
+    is_wrapper = True
+
+    def __init__(self) -> None:
+        super().__init__(status_code=503, detail=ANSWER_SERVICE_UNAVAILABLE)
+
+
+def answer_cache_mode() -> str:
+    return _answer_cache_override.get() or config.SETTINGS.answer_cache
+
+
 def _call_gemini_with_retry(prompt: str):
+    """The Gemini answer for a prompt, through the answer cache unless ANSWER_CACHE is off.
+
+    Returns an object with .text; a cached answer also has answer_source="cache" and cached_at.
+    The eval scripts replace this whole function, so they never touch the app cache."""
+    mode = answer_cache_mode()
+    if mode == "off":
+        return _gemini_generate(prompt)
+    key = answer_cache.cache_key(MODEL_NAME, prompt)
+    entry = answer_cache.read_cached_entry(key, answer_cache.APP_CACHE_DIR)
+    if entry is not None:
+        return SimpleNamespace(text=entry["answer"], answer_source="cache", cached_at=entry["cached_at"])
+    response = _gemini_generate(prompt)
+    text = getattr(response, "text", None)
+    if mode == "read_write" and isinstance(text, str) and text.strip():
+        try:
+            answer_cache.write_cached_answer(key, MODEL_NAME, text, answer_cache.APP_CACHE_DIR)
+        except OSError as error:  # a cache write failure must never fail the answer
+            print(f"WARNING: could not save /ask answer to cache: {error}")
+    return response
+
+
+def _gemini_generate(prompt: str):
     last_error = None
     for attempt in range(2):
         try:
@@ -349,10 +398,7 @@ def _call_gemini_with_retry(prompt: str):
             print(f"DEBUG /ask error (attempt {attempt}): {type(error).__name__}: {error}")
             last_error = error
             time.sleep(2)
-    raise HTTPException(
-        status_code=503,
-        detail="The AI answering service is temporarily unavailable. Please try again in a moment.",
-    ) from last_error
+    raise AnswerServiceUnavailable() from last_error
 
 
 def _build_retrieval_query(question: str, conversation_history: list[ConversationTurn] | None) -> str:
@@ -375,7 +421,11 @@ def ask_question(
     persona: str | None = None,
     conversation_history: list[ConversationTurn] | None = None,
     context_mode: str = "full",
+    answer_cache: str | None = None,
 ) -> dict:
+    """answer_cache overrides ANSWER_CACHE for this call ("off", "read_write", "read_only")."""
+    if answer_cache is not None and answer_cache not in config.VALID_ANSWER_CACHE:
+        raise ValueError(f"answer_cache must be one of {', '.join(config.VALID_ANSWER_CACHE)}")
     # Retrieval only: BNS references (in the question or the anchoring previous question) become IPC.
     # Gemini still receives the user's own question, plus one note line on the BNS -> IPC mapping.
     retrieval_query, translations = translate_query(_build_retrieval_query(question, conversation_history))
@@ -401,15 +451,20 @@ def ask_question(
         translation_note=prompt_note(translations),
     )
 
-    response = _call_gemini_with_retry(prompt)
+    token = _answer_cache_override.set(answer_cache)
+    try:
+        response = _call_gemini_with_retry(prompt)
+    finally:
+        _answer_cache_override.reset(token)
     answer_text = response.text
+    from_cache = getattr(response, "answer_source", None) == "cache"
 
     known_case_names = [c["case_name"] for c in chunks]
     source_texts = [c.get("chunk_text") or c.get("snippet", "") for c in chunks]
     cited_cases = extract_cited_cases(answer_text, known_case_names)
     citations = classify_citations(answer_text, known_case_names, source_texts)
 
-    return {
+    result = {
         "answer": answer_text,
         "verified": len(citations["unverified_citations"]) == 0,
         "sources_used": cited_cases,
@@ -418,7 +473,11 @@ def ask_question(
         "retrieved_sources": known_case_names,
         "translations": translations,
         "source_details": source_details(chunks),
+        "answer_source": "cache" if from_cache else "gemini",
     }
+    if from_cache:
+        result["cached_at"] = response.cached_at
+    return result
 
 
 def source_details(chunks: list[dict]) -> list[dict]:

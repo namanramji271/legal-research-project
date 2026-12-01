@@ -1,7 +1,7 @@
 """Retrieval and corpus settings read from the environment.
 
 This is the only module that reads RETRIEVER, BM25_MIN_SCORE, CORPUS_VERSION,
-CORPUS_HEADNOTE and QUERY_TRANSLATION. Other modules import ``SETTINGS`` (or call
+CORPUS_HEADNOTE, QUERY_TRANSLATION and ANSWER_CACHE. Other modules import ``SETTINGS`` (or call
 ``corpus_paths()``) from here instead of calling ``os.environ``.
 """
 
@@ -32,6 +32,10 @@ DEFAULT_CORPUS_HEADNOTE = "exclude"
 TRUE_VALUES = ("on", "true", "1", "yes")
 FALSE_VALUES = ("off", "false", "0", "no")
 DEFAULT_QUERY_TRANSLATION = True
+# /ask answer cache (answer_cache.py, backend/cache/answers/): off = always call Gemini, never
+# read or write; read_write = serve cached answers, save new ones; read_only = serve, never save.
+VALID_ANSWER_CACHE = ("off", "read_write", "read_only")
+DEFAULT_ANSWER_CACHE = "read_write"
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
@@ -45,6 +49,7 @@ class Settings:
     corpus_version: str = DEFAULT_CORPUS_VERSION
     corpus_headnote: str = DEFAULT_CORPUS_HEADNOTE
     query_translation: bool = DEFAULT_QUERY_TRANSLATION
+    answer_cache: str = DEFAULT_ANSWER_CACHE
 
 
 def _choice(env: Mapping[str, str], name: str, valid: tuple[str, ...], default: str) -> str:
@@ -80,12 +85,15 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         )
     query_translation = raw_translation in TRUE_VALUES if raw_translation else DEFAULT_QUERY_TRANSLATION
 
+    answer_cache = _choice(env, "ANSWER_CACHE", VALID_ANSWER_CACHE, DEFAULT_ANSWER_CACHE)
+
     return Settings(
         retriever=retriever,
         bm25_min_score=bm25_min_score,
         corpus_version=corpus_version,
         corpus_headnote=corpus_headnote,
         query_translation=query_translation,
+        answer_cache=answer_cache,
     )
 
 

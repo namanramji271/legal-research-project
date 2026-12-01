@@ -8,3 +8,4 @@ backend/data/*.db
 backend/data/judgments.jsonl
 backend/data/chroma_db*/
 backend/eval/cache/
+backend/cache/
