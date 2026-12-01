@@ -95,6 +95,16 @@ function CachedAnswerNote({ response }) {
   );
 }
 
+/** Neutral note for citations the answer repeats from the user's own question (not in the corpus). */
+function EchoedCitationsNote({ citations }) {
+  if (!Array.isArray(citations) || citations.length === 0) return null;
+  return (
+    <p className="qa-echoed-note">
+      From your question, not found in the 481 judgments: {citations.join("; ")}
+    </p>
+  );
+}
+
 function uniqueCaseNames(caseNames = []) {
   return [...new Set(caseNames.filter(Boolean))];
 }
@@ -555,6 +565,8 @@ export default function QuestionPage({ auth }) {
                     </section>
                   )}
 
+                  <EchoedCitationsNote citations={resp?.echoed_from_question} />
+
                   {/* Precedents quoted inside the retrieved judgments (not themselves retrieved) */}
                   {citedViaSources.length > 0 && (
                     <section className="question-section qa-chat-sources">
@@ -913,6 +925,8 @@ export default function QuestionPage({ auth }) {
               </ul>
             </section>
           )}
+
+          {!isPublic && <EchoedCitationsNote citations={result.echoed_from_question} />}
 
           {!isPublic && citedViaSources.length > 0 && (
             <section className="question-section">

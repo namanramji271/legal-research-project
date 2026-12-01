@@ -243,3 +243,55 @@ def test_bold_source_case_name_still_verifies_and_counts_as_used() -> None:
 def test_reporter_citations_inside_labels_are_still_checked() -> None:
     result = check("**Ram Singh v. Mohan Lal [1979] 2 S.C.R. 4471:** held. **AIR 1975 SC 999:**")
     assert result["unverified_citations"] == ["[1979] 2 S.C.R. 4471", "AIR 1975 SC 999"]
+
+
+# --- citations echoed from the user's question (QA check v2 T1) ---------------------------------
+
+T1_QUESTION = ("Summarise the Supreme Court's judgment in Harbans Lal Mehtani versus State of Tripura "
+               "[1979] 2 S.C.R. 4471 on the right of private defence.")
+T1_REFUSAL = ("Based on the provided context, there is no information about the case *Harbans Lal Mehtani "
+              "versus State of Tripura [1979] 2 S.C.R. 4471*. Therefore, I cannot summarize this judgment.")
+
+
+def _ask_with(monkeypatch: pytest.MonkeyPatch, question: str, answer: str, history=None) -> dict:
+    chunks = [{"case_name": ABID, "court": "Supreme Court of India", "year": 1990, "ipc_sections": ["302"],
+               "chunk_text": "private defence of the body"}]
+    monkeypatch.setattr(qa, "retrieve_cases", lambda query, n_cases: chunks)
+    monkeypatch.setattr(qa, "_call_gemini_with_retry", lambda prompt: SimpleNamespace(text=answer))
+    return qa.ask_question(question, conversation_history=history)
+
+
+def test_t1_refusal_echoing_the_question_is_verified(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = _ask_with(monkeypatch, T1_QUESTION, T1_REFUSAL)
+    assert result["verified"] is True
+    assert result["unverified_citations"] == []
+    assert result["echoed_from_question"] == ["Harbans Lal Mehtani versus State of Tripura", "[1979] 2 S.C.R. 4471"]
+    assert result["sources_used"] == [] and result["cited_via_sources"] == []
+
+
+def test_made_up_citation_not_in_the_question_is_still_unverified(monkeypatch: pytest.MonkeyPatch) -> None:
+    answer = T1_REFUSAL + " See also Ram Singh v. State of Tripura, AIR 1979 SC 4471."
+    result = _ask_with(monkeypatch, T1_QUESTION, answer)
+    assert result["verified"] is False
+    assert result["unverified_citations"] == ["Ram Singh v. State of Tripura", "AIR 1979 SC 4471"]
+    assert result["echoed_from_question"] == ["Harbans Lal Mehtani versus State of Tripura", "[1979] 2 S.C.R. 4471"]
+
+
+def test_only_the_current_question_counts_not_the_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    history = [qa.ConversationTurn(question=T1_QUESTION, answer=T1_REFUSAL)]
+    result = _ask_with(monkeypatch, "Can you give an example?", T1_REFUSAL, history=history)
+    assert result["verified"] is False and result["echoed_from_question"] == []
+    assert result["unverified_citations"] == ["Harbans Lal Mehtani versus State of Tripura", "[1979] 2 S.C.R. 4471"]
+
+
+def test_echo_does_not_override_source_matches_or_cited_via_sources() -> None:
+    question = f"What did {ABID} and Virsa Singh v. State of Punjab hold?"
+    result = qa.classify_citations(f"{ABID} relied on Virsa Singh v. State of Punjab here.", [ABID],
+                                   [PRECEDENT_CHUNK], question=question)
+    assert result == {"unverified_citations": [], "cited_via_sources": ["Virsa Singh v. State of Punjab"],
+                      "echoed_from_question": []}
+
+
+def test_classify_citations_without_question_echoes_nothing() -> None:
+    result = qa.classify_citations(T1_REFUSAL, [ABID])
+    assert result["echoed_from_question"] == [] and len(result["unverified_citations"]) == 2

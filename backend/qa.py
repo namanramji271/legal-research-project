@@ -137,7 +137,8 @@ Answer:"""
 # SCR / AIR / SCC reporter citations and "X v. Y" party names. A mention is verified when
 # it matches a retrieved source; otherwise it is "cited via sources" when its normalised
 # form appears in the retrieved chunk text (a precedent the retrieved judgment quotes),
-# and unverified when it appears in neither.
+# "echoed from the question" when the user's current question contains the same citation
+# (e.g. a refusal naming the case the user asked about), and unverified otherwise.
 
 ILDC_PATTERN = re.compile(r"ILDC case \d{4}_\d+")
 SCR_PATTERN = re.compile(
@@ -303,20 +304,49 @@ def _in_source_text(mention: dict, source_texts: list[str]) -> bool:
     return any(needle in f" {normalise_citation(text)} " for text in source_texts)
 
 
+def _same_mention(a: dict, b: dict) -> bool:
+    if a["kind"] != b["kind"]:
+        return False
+    if a["kind"] == "party":
+        return _same_party(a["key"][0], b["key"][0]) and _same_party(a["key"][1], b["key"][1])
+    return a["key"] == b["key"]
+
+
+def is_echoed(citation: str, question: str) -> bool:
+    """Whether the citation also appears in the question: parsed with the citation patterns
+    above, the same kind with the same normalised key (party names: both sides equal or
+    whole-word prefixes, leading filler words dropped)."""
+    mentions = _citation_mentions(citation)
+    if not mentions:
+        return False
+    in_question = _citation_mentions(question)
+    return any(_same_mention(m, q) for m in mentions for q in in_question)
+
+
 def classify_citations(
-    answer_text: str, known_case_names: list[str], source_texts: list[str] | None = None
+    answer_text: str,
+    known_case_names: list[str],
+    source_texts: list[str] | None = None,
+    question: str | None = None,
 ) -> dict[str, list[str]]:
-    """Split the answer's citation-like strings into those that match no retrieved source but
-    appear in the retrieved chunk text ("cited_via_sources") and those found in neither
-    ("unverified_citations"). Mentions that match a retrieved source are in neither list."""
+    """Split the answer's citation-like strings that match no retrieved source into those that
+    appear in the retrieved chunk text ("cited_via_sources"), those echoed from the user's
+    current question ("echoed_from_question") and the rest ("unverified_citations"). Mentions
+    that match a retrieved source are in no list."""
     sources = [_source_keys(name) for name in dict.fromkeys(known_case_names)]
     texts = [t for t in (source_texts or []) if t]
-    unverified, via_sources = [], []
+    unverified, via_sources, echoed = [], [], []
     for mention in _citation_mentions(answer_text):
         if any(_matches_source(mention, s) for s in sources):
             continue
-        (via_sources if _in_source_text(mention, texts) else unverified).append(mention["text"])
-    return {"unverified_citations": unverified, "cited_via_sources": via_sources}
+        if _in_source_text(mention, texts):
+            via_sources.append(mention["text"])
+        elif question and is_echoed(mention["text"], question):
+            echoed.append(mention["text"])
+        else:
+            unverified.append(mention["text"])
+    return {"unverified_citations": unverified, "cited_via_sources": via_sources,
+            "echoed_from_question": echoed}
 
 
 def extract_cited_cases(answer_text: str, known_case_names: list[str]) -> list[str]:
@@ -336,11 +366,15 @@ def extract_cited_cases(answer_text: str, known_case_names: list[str]) -> list[s
 
 
 def find_unverifiable_citations(
-    answer_text: str, known_case_names: list[str], source_texts: list[str] | None = None
+    answer_text: str,
+    known_case_names: list[str],
+    source_texts: list[str] | None = None,
+    question: str | None = None,
 ) -> list[str]:
     """Citation-like strings in the answer (ILDC ids, SCR/AIR/SCC citations, 'X v. Y' party
-    names) that match no retrieved source and do not appear in the retrieved chunk text."""
-    return classify_citations(answer_text, known_case_names, source_texts)["unverified_citations"]
+    names) that match no retrieved source, do not appear in the retrieved chunk text and are
+    not echoed from the question."""
+    return classify_citations(answer_text, known_case_names, source_texts, question)["unverified_citations"]
 
 
 # --- Gemini call and answer cache --------------------------------------------------------------
@@ -438,6 +472,7 @@ def ask_question(
             "sources_used": [],
             "unverified_citations": [],
             "cited_via_sources": [],
+            "echoed_from_question": [],
             "translations": translations,
             "source_details": [],
         }
@@ -462,7 +497,8 @@ def ask_question(
     known_case_names = [c["case_name"] for c in chunks]
     source_texts = [c.get("chunk_text") or c.get("snippet", "") for c in chunks]
     cited_cases = extract_cited_cases(answer_text, known_case_names)
-    citations = classify_citations(answer_text, known_case_names, source_texts)
+    # Only the current question counts for echoes, not the conversation history.
+    citations = classify_citations(answer_text, known_case_names, source_texts, question=question)
 
     result = {
         "answer": answer_text,
@@ -470,6 +506,7 @@ def ask_question(
         "sources_used": cited_cases,
         "unverified_citations": citations["unverified_citations"],
         "cited_via_sources": citations["cited_via_sources"],
+        "echoed_from_question": citations["echoed_from_question"],
         "retrieved_sources": known_case_names,
         "translations": translations,
         "source_details": source_details(chunks),
