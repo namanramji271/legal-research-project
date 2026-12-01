@@ -72,16 +72,50 @@ const PIPELINE_STEPS = [
   },
 ];
 
+// Corpus v2 evaluation (December 2026). Sources: backend/eval/gold_v2/ (retrieval, kappa,
+// BNS<->IPC consistency) and the QA check report (evaluate_qa_check_v2.py). Do not change the numbers.
 const EVAL_STATS = [
-  { value: "481", label: "Supreme Court judgments in the corpus (IPC homicide and private defence, pre-BNS)" },
-  { value: "5,156", label: "Indexed text chunks (judgment body, headnote excluded)" },
+  {
+    value: "481",
+    label: "Supreme Court judgments, 5,156 indexed chunks (pre-BNS: IPC homicide and private defence)",
+  },
+  {
+    value: "0.858",
+    label:
+      "nDCG@5 for the search method (BM25 + stopwords) vs 0.708 for BGE-M3, on 9 hand-judged test questions (difference not statistically significant, p = 0.22)",
+  },
+  {
+    value: "0.82",
+    label: "Annotator agreement (Cohen's kappa): 81 doubly judged results, 2 annotators",
+  },
+  {
+    value: "24/30",
+    label:
+      "BNS↔IPC consistency: questions with identical top-5 results for BNS and IPC wording with BNS→IPC translation, vs 4/30 without (BM25 + stopwords)",
+  },
   {
     value: "0",
-    label: "Fabricated citations across 13 QA test questions, including 4 deliberately out-of-scope (v1 evaluation, 48 ILDC cases)",
+    label:
+      "Fabricated citations in 20 Q&A test questions (18/20 passed under the strict rules, including 3/3 trap questions)",
   },
-  { value: "0.733", label: "Mean reciprocal rank (MRR) on BM25 retrieval evaluation (v1 evaluation, 48 ILDC cases)" },
-  { value: "18", label: "IPC↔BNS section mappings implemented and tested" },
+  {
+    value: "18 + 2",
+    label: "IPC↔BNS mappings: 18 in the lookup table, plus 2 confirmed mappings used in translation",
+  },
 ];
+
+// v1 baseline (48 ILDC cases), kept for reference.
+const V1_STATS = [
+  { value: "48", label: "ILDC judgments, 533 indexed chunks" },
+  {
+    value: "0",
+    label: "Fabricated citations across 13 QA test questions, including 4 deliberately out-of-scope",
+  },
+  { value: "0.733", label: "Mean reciprocal rank (MRR) on the BM25 retrieval evaluation" },
+];
+
+const EVAL_FOOTNOTE =
+  "Evaluated December 2026 on corpus v2; details in backend/eval/gold_v2/ and the QA check report.";
 
 const TECH_STACK = [
   "FastAPI",
@@ -277,7 +311,7 @@ export default function DashboardPage({ onNavigate, auth }) {
         >
           <h3 className="dashboard-section-title">Evaluation results</h3>
           <p className="dashboard-section-lead">
-            Measured outcomes from the project&apos;s retrieval and QA evaluation runs.
+            Measured outcomes on corpus v2: retrieval, annotator agreement, BNS↔IPC consistency and Q&amp;A safety.
           </p>
           <dl className="stats-grid">
             {EVAL_STATS.map((stat, index) => (
@@ -293,6 +327,20 @@ export default function DashboardPage({ onNavigate, auth }) {
               </div>
             ))}
           </dl>
+
+          <div className="stats-baseline">
+            <h4 className="stats-baseline-title">v1 baseline (48 ILDC cases)</h4>
+            <dl className="stats-grid stats-grid-baseline">
+              {V1_STATS.map((stat) => (
+                <div key={stat.label} className="stat-item stat-item-baseline">
+                  <dt className="stat-value">{stat.value}</dt>
+                  <dd className="stat-label">{stat.label}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <p className="stats-footnote">{EVAL_FOOTNOTE}</p>
         </section>
 
         <section

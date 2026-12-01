@@ -710,53 +710,61 @@
 
 /* Evaluation stats */
 
+/* Six v2 stats: 3 + 3, then 2 + 2 + 2, then one column. The v1 baseline uses the same grid, smaller. */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
   margin: 0;
 }
 
-.stats-grid .stat-item:nth-child(1),
-.stats-grid .stat-item:nth-child(2),
-.stats-grid .stat-item:nth-child(3) {
-  grid-column: span 2;
-}
-
-.stats-grid .stat-item:nth-child(4),
-.stats-grid .stat-item:nth-child(5) {
-  grid-column: span 3;
-}
-
 @media (max-width: 840px) {
   .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .stats-grid .stat-item:nth-child(1),
-  .stats-grid .stat-item:nth-child(2),
-  .stats-grid .stat-item:nth-child(3),
-  .stats-grid .stat-item:nth-child(4) {
-    grid-column: span 1;
-  }
-
-  .stats-grid .stat-item:nth-child(5) {
-    grid-column: span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 540px) {
   .stats-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .stats-grid .stat-item:nth-child(1),
-  .stats-grid .stat-item:nth-child(2),
-  .stats-grid .stat-item:nth-child(3),
-  .stats-grid .stat-item:nth-child(4),
-  .stats-grid .stat-item:nth-child(5) {
-    grid-column: span 1;
-  }
+.stats-baseline {
+  margin-top: 1.75rem;
+}
+
+.stats-baseline-title {
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.stats-grid-baseline {
+  gap: 0.75rem;
+}
+
+.stats-grid-baseline .stat-item-baseline {
+  padding: 0.875rem 1rem;
+  background: var(--bg-subtle);
+}
+
+.stats-grid-baseline .stat-value {
+  font-size: 1.25rem;
+}
+
+.stats-grid-baseline .stat-label {
+  font-size: 0.75rem;
+}
+
+.stats-footnote {
+  margin: 1.25rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.5;
 }
 
 .stat-item {
