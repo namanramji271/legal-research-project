@@ -17,6 +17,7 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
+from mapping import bns_equivalents
 from query_translation import prompt_note, translate_query
 from search import retrieve_cases
 
@@ -388,6 +389,7 @@ def ask_question(
             "unverified_citations": [],
             "cited_via_sources": [],
             "translations": translations,
+            "source_details": [],
         }
 
     prompt = build_prompt(
@@ -415,7 +417,23 @@ def ask_question(
         "cited_via_sources": citations["cited_via_sources"],
         "retrieved_sources": known_case_names,
         "translations": translations,
+        "source_details": source_details(chunks),
     }
+
+
+def source_details(chunks: list[dict]) -> list[dict]:
+    """Per retrieved case (cited cases are among them), once, in retrieval order: its IPC
+    sections and their BNS equivalents, so the Q&A page can show the same badges as /search."""
+    details, seen = [], set()
+    for chunk in chunks:
+        name = chunk.get("case_name")
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        sections = list(chunk.get("ipc_sections") or [])
+        details.append({"case_name": name, "ipc_sections": sections,
+                        "bns_equivalents": bns_equivalents(sections)})
+    return details
 
 
 @router.post("/ask")

@@ -832,13 +832,22 @@ prevents it from being accidentally re-added.
   is gitignored, not committed
 - Mapper response shape: {ipc_section, bns_section, title, notes}
 - Search response shape: list of {case_name, court, year, ipc_sections, snippet,
-  matched_methods, matched_terms, relevance_label}, one entry per case, no
+  matched_methods, matched_terms, relevance_label, bns_equivalents}, one entry per case, no
   chunk_text. May be shorter than requested n_results, including empty, when
   fewer cases match (dense: 0.65 threshold; bm25: no query word in the corpus)
 - QA endpoint is POST /ask (not GET — question text as a JSON body, not a
   URL query param), request body: {question: string, n_results?: number}
 - QA response shape: {answer, verified, sources_used, unverified_citations,
-  cited_via_sources, retrieved_sources, translations}
+  cited_via_sources, retrieved_sources, translations, source_details}
+  (source_details: [{case_name, ipc_sections, bns_equivalents}] per retrieved case; [] and no
+  retrieved_sources when nothing is retrieved)
+- bns_equivalents (mapping.bns_equivalents(), CSV + confirmed extras, read-only): per IPC
+  section {ipc, bns, title, changed, note}. changed is true only for a real change (currently
+  IPC 103, 105, 303, 304, 304A); "Wording retained" and "substance unchanged" (300) are
+  false; 302 is false by an explicit override in mapping.py (103(1) keeps 302's punishment;
+  the note is about the new 103(2)); 300 and 302 keep their notes as info; extras 34/149 have changed false, note null; unmapped sections get
+  bns null. Accepts "IPC 302", "s. 302", "304 Part II" and ranges ("96-106"). Shown by
+  frontend BnsBadges.jsx on search cards and Q&A sources.
 - GET /translate?q= (lawyer/judge, like /search): {retrieval_query, translations}
 - Citation verifier must check every LLM-cited case name against
   retrieved chunk metadata before returning a response as verified
@@ -930,7 +939,7 @@ prevents it from being accidentally re-added.
 - Citation checker (`backend/qa.py`): `build_prompt` tells Gemini to cite cases exactly by the case name in their [Source N] line and never from memory. `classify_citations()` finds every citation-like string in the answer: `ILDC case NNNN_N`, SCR citations (`[1990] 1 S.C.R. 12`, `(2002) Supp 1 SCR 718`), AIR (`AIR 1962 SC 605`), SCC (`(1983) 2 SCC 690`) and `X v./vs/versus Y` party names. A mention is verified when it matches a retrieved source: ILDC by exact name; SCR by `normalise_citation()` (case, spacing, brackets, dots, `S.C.R.`->`SCR`, `SUPPL.`->`SUPP`); party names when both sides match the source title as whole-word prefixes (lower-case alphanumerics; the petitioner may also match after `@ / , : &` or without `M/S.`; leading sentence words such as "In"/"See" and "THE" are dropped). AIR/SCC never match a source. A non-matching mention whose normalised form appears in the retrieved chunk text (a precedent the retrieved judgment quotes) goes to `cited_via_sources` and keeps `verified` true; one found in neither goes to `unverified_citations` and sets `verified` false. These checks also run in v1 mode. Known trade-off: a party name abbreviated differently from the title (e.g. "State of Uttar Pradesh" for "STATE OF U. P.") is flagged. Markdown labels are not party names: a party match is skipped when it sits in a colon-terminated bold/underscore label or `#` heading (`**Normal Sentence vs. Exceptional Sentence:**`) and neither side has a party word (State, Union, Ors., Anr., Ltd., Bank, ...); bold case names and SCR/AIR/SCC/ILDC detection are unaffected. Trade-off: a person-v-person name with no citation, written as such a label, is not checked (10 of 481 v2 titles).
 - `extract_cited_cases()` (sources_used) matches a source by exact name, normalised SCR citation or party names, deduplicated in first-occurrence order.
 - Checked read-only on the 481 v2 case names (counts only): every citation and title parses; each case name verifies against itself and is flagged against a different source. Tests: `backend/tests/test_qa_citations.py` (no Gemini).
-- Frontend: the corpus scope note says 481 Supreme Court judgments (pre-BNS); dashboard stats from the v1 evaluation and the ComparisonPage IPC 302 themes are labelled v1 (48 ILDC cases); QuestionPage lists `cited_via_sources` as "Mentioned in the retrieved judgments".
+- Frontend: the corpus scope note says 481 Supreme Court judgments (pre-BNS); the dashboard's main stats are the corpus v2 evaluation (December 2026: gold v2 retrieval, kappa, BNS<->IPC consistency, QA check v2), with the v1 numbers in a smaller "v1 baseline (48 ILDC cases)" block; the ComparisonPage IPC 302 themes are labelled v1 (48 ILDC cases); QuestionPage lists `cited_via_sources` as "Mentioned in the retrieved judgments".
 
 ## BNS -> IPC query translation
 - Corpus v2 predates BNS, so judgments cite IPC numbers only, and BNS numbers collide with unrelated IPC sections (BNS 100-106 homicide vs IPC 100-106 private defence; BNS 34-44 private defence vs IPC 34-44). `backend/query_translation.py` `translate_query(text)` -> `(retrieval_query, translations)` REPLACES each explicit BNS reference with its IPC form (never appends), so the colliding number leaves the query. `translations` is a list of `{bns, ipc, title, note}`.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
 import TranslationNote from "./TranslationNote.jsx";
+import BnsBadges from "./BnsBadges.jsx";
 import { authFetch } from "../api";
 import {
   isSpeechSynthesisSupported,
@@ -561,10 +562,14 @@ export default function SearchPage({
                   {result.court}
                   {result.year ? ` · ${result.year}` : ""}
                 </p>
-                {result.ipc_sections?.length > 0 && (
-                  <p className="search-sections">
-                    IPC: {result.ipc_sections.join(", ")}
-                  </p>
+                {result.bns_equivalents?.length > 0 ? (
+                  <BnsBadges equivalents={result.bns_equivalents} />
+                ) : (
+                  result.ipc_sections?.length > 0 && (
+                    <p className="search-sections">
+                      IPC: {result.ipc_sections.join(", ")}
+                    </p>
+                  )
                 )}
                 <HighlightedSnippet
                   text={result.snippet}
