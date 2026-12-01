@@ -1,0 +1,26 @@
+{
+ "description": "One-line plain-English summary of what changed for each mapped IPC -> BNS pair (keyed by IPC section). Written by hand from the mapping note and a comparison of the official texts in section_texts.json. based_on: csv_note = the note in backend/data/ipc_bns_mapping.csv; confirmed_extra_note = the provenance note of a confirmed extra (mapping.CONFIRMED_EXTRA_ROWS); text_comparison = the word-level comparison of the two official texts. Where a point needs judgment the summary says 'see the text'.",
+ "written_on": "2026-12-01",
+ "summaries": {
+  "299": {"bns": "100", "summary": "Same definition of culpable homicide, with the same three Explanations and Illustrations; only the section number changes.", "based_on": ["csv_note", "text_comparison"]},
+  "300": {"bns": "101", "summary": "Same definition of murder in substance: the IPC's numbered limbs ('2ndly', '3rdly', '4thly') become clauses (a)-(d), Exception 1's provisos become a proviso with clauses (a)-(c), and the five Exceptions otherwise read the same.", "based_on": ["csv_note", "text_comparison"]},
+  "301": {"bns": "102", "summary": "Same text; only the section number changes.", "based_on": ["csv_note", "text_comparison"]},
+  "302": {"bns": "103(1)", "summary": "Same punishment for murder (death or imprisonment for life, and fine); BNS 103(2), a new provision for murder by a group of five or more persons on grounds such as race, caste or community, has no IPC counterpart.", "based_on": ["csv_note", "text_comparison"]},
+  "303": {"bns": "104", "summary": "IPC 303 prescribed only death for murder by a person under sentence of imprisonment for life; BNS 104 allows death or imprisonment for life, 'which shall mean the remainder of that person's natural life'.", "based_on": ["csv_note", "text_comparison"]},
+  "304": {"bns": "105", "summary": "Where death is caused with intention, a term of imprisonment now has a minimum of five years (up to ten); where it is caused with knowledge only, IPC said up to ten years 'or with fine, or with both', BNS says up to ten years 'and with fine'.", "based_on": ["csv_note", "text_comparison"]},
+  "304A": {"bns": "106(1)", "summary": "The maximum term for causing death by a rash or negligent act rises from two to five years ('and shall also be liable to fine' replaces 'or with fine, or with both'); a registered medical practitioner during a medical procedure faces up to two years; BNS 106(2) (hit-and-run) is new.", "based_on": ["csv_note", "text_comparison"]},
+  "96": {"bns": "34", "summary": "Same text; only the section number changes.", "based_on": ["csv_note", "text_comparison"]},
+  "97": {"bns": "35", "summary": "Same right of private defence of body and property; 'First' and 'Secondly' become clauses (a) and (b), and the reference to section 99 becomes section 37.", "based_on": ["csv_note", "text_comparison"]},
+  "98": {"bns": "36", "summary": "Same text and Illustrations; only the section number changes.", "based_on": ["csv_note", "text_comparison"]},
+  "99": {"bns": "37", "summary": "Same restrictions, rearranged: the three cases with no right of private defence become sub-section (1)(a)-(c), the limit on harm becomes sub-section (2), and the Explanations are unchanged.", "based_on": ["csv_note", "text_comparison"]},
+  "100": {"bns": "38", "summary": "Same seven kinds of assault, renumbered from 'First'-'Seventhly' to clauses (a)-(g); 'the last preceding section' becomes 'section 37' and 'mentioned' becomes 'specified'.", "based_on": ["csv_note", "text_comparison"]},
+  "101": {"bns": "39", "summary": "Same rule; the cross-references now name BNS sections 38 and 37, and 'enumerated'/'mentioned' become 'specified'.", "based_on": ["csv_note", "text_comparison"]},
+  "102": {"bns": "40", "summary": "Same text; only the section number changes.", "based_on": ["csv_note", "text_comparison"]},
+  "103": {"bns": "41", "summary": "Same four cases, now clauses (a)-(d), with two changes: 'house-breaking by night' becomes 'house-breaking after sunset and before sunrise', and mischief by fire now also covers mischief by 'any explosive substance'.", "based_on": ["csv_note", "text_comparison"]},
+  "104": {"bns": "42", "summary": "Same rule; the cross-references now name BNS sections 41 and 37, and 'enumerated'/'mentioned' become 'specified'.", "based_on": ["csv_note", "text_comparison"]},
+  "105": {"bns": "43", "summary": "Same five rules, now clauses (a)-(e) of one sentence; 'house-breaking by night' becomes 'house-breaking after sunset and before sunrise'.", "based_on": ["csv_note", "text_comparison"]},
+  "106": {"bns": "44", "summary": "Same text and Illustration; only the section number changes.", "based_on": ["csv_note", "text_comparison"]},
+  "34": {"bns": "3(5)", "summary": "Same rule on acts done in furtherance of common intention, now sub-section (5) of BNS section 3 (General explanations) instead of a section of its own.", "based_on": ["confirmed_extra_note", "text_comparison"]},
+  "149": {"bns": "190", "summary": "Same text; only the section number changes.", "based_on": ["confirmed_extra_note", "text_comparison"]}
+ }
+}
