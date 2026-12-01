@@ -28,6 +28,9 @@ from eval.refusal_patterns import is_insufficient_context  # noqa: E402
         "factors that determine whether a death penalty or life imprisonment is "
         "awarded for murder under IPC Section 302.",
         "There is no information on bail under the NDPS Act in the context.",
+        # QA check v2 O1 (GST), the real answer.
+        "Based on the provided context, there is no information explaining how "
+        "input tax credit is claimed under the GST Act.",
         # Phrasings the original patterns already caught.
         "Based on the provided context, there is not enough information to answer "
         "how culpable homicide is defined under IPC Section 299.",
