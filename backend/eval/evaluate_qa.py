@@ -45,7 +45,8 @@ def main() -> None:
         question = entry["question"]
         expected_answerable = bool(entry["expected_answerable"])
         try:
-            response = ask_question(question)
+            # An eval measures live answers: never serve or save /ask cached answers here.
+            response = ask_question(question, answer_cache="off")
         except Exception as error:
             api_errors += 1
             print(f"{index}. {question}")
