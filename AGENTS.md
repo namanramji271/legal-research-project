@@ -843,8 +843,9 @@ prevents it from being accidentally re-added.
   retrieved_sources when nothing is retrieved)
 - bns_equivalents (mapping.bns_equivalents(), CSV + confirmed extras, read-only): per IPC
   section {ipc, bns, title, changed, note}. changed is true only for a real change (currently
-  IPC 103, 105, 302, 303, 304, 304A); "Wording retained" and "substance unchanged" (300) are
-  false, 300 keeps its note; extras 34/149 have changed false, note null; unmapped sections get
+  IPC 103, 105, 303, 304, 304A); "Wording retained" and "substance unchanged" (300) are
+  false; 302 is false by an explicit override in mapping.py (103(1) keeps 302's punishment;
+  the note is about the new 103(2)); 300 and 302 keep their notes as info; extras 34/149 have changed false, note null; unmapped sections get
   bns null. Accepts "IPC 302", "s. 302", "304 Part II" and ranges ("96-106"). Shown by
   frontend BnsBadges.jsx on search cards and Q&A sources.
 - GET /translate?q= (lawyer/judge, like /search): {retrieval_query, translations}

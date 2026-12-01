@@ -47,7 +47,7 @@ def test_search_adds_bns_equivalents_and_keeps_old_fields(two_cases: None) -> No
         assert set(result) == SEARCH_OLD_KEYS | {"bns_equivalents"}
     first, second = results
     assert [(e["ipc"], e["bns"], e["changed"]) for e in first["bns_equivalents"]] == [
-        ("302", "103(1)", True), ("300", "101", False)]
+        ("302", "103(1)", False), ("300", "101", False)]
     assert [(e["ipc"], e["bns"]) for e in second["bns_equivalents"]] == [("97", "35"), ("511", None)]
     assert first["relevance_label"] == "Strong match"
 

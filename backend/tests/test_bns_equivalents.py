@@ -25,7 +25,6 @@ def test_mapped_unchanged_section() -> None:
 
 
 @pytest.mark.parametrize("ipc, bns, fragment", [
-    ("302", "103(1)", "mob lynching"),
     ("303", "104", "textual change"),
     ("304", "105", "textual change"),
     ("304A", "106(1)", "hit-and-run"),
@@ -37,6 +36,13 @@ def test_real_changes_are_flagged_with_their_note(ipc: str, bns: str, fragment: 
     assert entry["bns"] == bns and entry["changed"] is True and fragment in entry["note"]
 
 
+def test_ipc_302_is_not_a_change_but_keeps_its_note_about_103_2() -> None:
+    # Override: 103(1) keeps 302's punishment; the note is about the separate new 103(2).
+    entry = by_ipc(["302"])["302"]
+    assert entry["bns"] == "103(1)" and entry["changed"] is False
+    assert "mob lynching" in entry["note"]
+
+
 def test_ipc_300_clauses_relabelled_is_not_a_change_but_keeps_its_note() -> None:
     entry = by_ipc(["300"])["300"]
     assert entry["bns"] == "101" and entry["changed"] is False
@@ -46,7 +52,7 @@ def test_ipc_300_clauses_relabelled_is_not_a_change_but_keeps_its_note() -> None
 def test_changed_flags_over_the_whole_table() -> None:
     entries = by_ipc([*range(96, 107), *range(299, 305), "304A", "34", "149"])
     changed = sorted(ipc for ipc, e in entries.items() if e["changed"])
-    assert changed == sorted(["103", "105", "302", "303", "304", "304A"])
+    assert changed == sorted(["103", "105", "303", "304", "304A"])
 
 
 @pytest.mark.parametrize("ipc, bns", [("34", "3(5)"), ("149", "190")])

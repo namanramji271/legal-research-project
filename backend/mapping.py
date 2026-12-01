@@ -113,6 +113,10 @@ def get_ipc_for_bns(section: str):
 # unchanged (IPC 300: clauses relabelled). Any other note describes a real change (textual
 # change, new provision, expanded scope, replaced wording).
 _UNCHANGED_NOTE_MARKERS = ("wording retained", "substance unchanged")
+# Explicit overrides of the note rule, by IPC section. IPC 302 -> BNS 103(1): 103(1) carries the
+# same punishment as 302 (death or imprisonment for life, and fine); the CSV note is about the
+# separate new provision 103(2) (mob lynching), so 302 is not a change. Its note is kept as info.
+_CHANGED_OVERRIDES = {"302": False}
 _SECTION_PREFIX = re.compile(r"^(?:IPC|I\.P\.C\.?|SECTIONS?|SECS?\.?|SS?\.)\s*", re.IGNORECASE)
 _SECTION_SUFFIX = re.compile(r"\s*(?:OF\s+(?:THE\s+)?)?(?:IPC|I\.P\.C\.?|INDIAN PENAL CODE)$", re.IGNORECASE)
 _SECTION = re.compile(r"^(\d{1,3}[A-Z]{0,2})\b")
@@ -139,7 +143,7 @@ def _equivalents_by_ipc() -> dict[str, dict]:
             "ipc": row["ipc_section"],
             "bns": row["bns_section"],
             "title": row["section_title"] or None,
-            "changed": False if is_extra else note_is_change(row["notes"]),
+            "changed": False if is_extra else _CHANGED_OVERRIDES.get(ipc, note_is_change(row["notes"])),
             "note": None if is_extra else (row["notes"] or None),
         }
     return table
