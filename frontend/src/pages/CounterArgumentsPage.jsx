@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import CachedNote from "../components/CachedNote.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import { API_BASE, authFetch } from "../api";
 
@@ -120,6 +121,7 @@ export default function CounterArgumentsPage({ caseNames, onBack }) {
                     Searched: <span className="counter-query-text">{item.counter_query}</span>
                   </p>
                 )}
+                <CachedNote response={item} what="Search query" />
               </div>
 
               {item.counter_cases && item.counter_cases.length > 0 ? (

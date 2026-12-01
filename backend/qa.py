@@ -13,8 +13,6 @@ questions asked before still answer when Gemini is out of quota or unavailable.
 import os
 import re
 import time
-from contextvars import ContextVar
-from types import SimpleNamespace
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException
@@ -22,8 +20,8 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
-import answer_cache
 import config
+import gemini
 from mapping import bns_equivalents
 from query_translation import prompt_note, translate_query
 from search import retrieve_cases
@@ -41,7 +39,7 @@ if not GEMINI_API_KEY:
 
 # If this model name errors out, run list_models() (see bottom of file)
 # to see what's currently available on your account/tier and swap it in.
-MODEL_NAME = "gemini-3.6-flash"
+MODEL_NAME = gemini.MODEL_NAME
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 router = APIRouter()
@@ -378,23 +376,11 @@ def find_unverifiable_citations(
 
 
 # --- Gemini call and answer cache --------------------------------------------------------------
-ANSWER_SERVICE_UNAVAILABLE = "The answer service is busy or out of quota; try again later."
-# Per-call ANSWER_CACHE override set by ask_question(answer_cache=...); None = config.SETTINGS.
-_answer_cache_override: ContextVar[str | None] = ContextVar("answer_cache_override", default=None)
-
-
-class AnswerServiceUnavailable(HTTPException):
-    """The user-facing 503 when Gemini fails and no cached answer exists. Marked as a wrapper so
-    answer_cache.is_quota_error() judges the underlying error, not this message."""
-
-    is_wrapper = True
-
-    def __init__(self) -> None:
-        super().__init__(status_code=503, detail=ANSWER_SERVICE_UNAVAILABLE)
-
-
-def answer_cache_mode() -> str:
-    return _answer_cache_override.get() or config.SETTINGS.answer_cache
+# The cache layer, per-call override and user-facing 503 are shared with the document features
+# (gemini.py); the names stay importable from here.
+ANSWER_SERVICE_UNAVAILABLE = gemini.ANSWER_SERVICE_UNAVAILABLE
+AnswerServiceUnavailable = gemini.AnswerServiceUnavailable
+answer_cache_mode = gemini.answer_cache_mode
 
 
 def _call_gemini_with_retry(prompt: str):
@@ -402,21 +388,7 @@ def _call_gemini_with_retry(prompt: str):
 
     Returns an object with .text; a cached answer also has answer_source="cache" and cached_at.
     The eval scripts replace this whole function, so they never touch the app cache."""
-    mode = answer_cache_mode()
-    if mode == "off":
-        return _gemini_generate(prompt)
-    key = answer_cache.cache_key(MODEL_NAME, prompt)
-    entry = answer_cache.read_cached_entry(key, answer_cache.APP_CACHE_DIR)
-    if entry is not None:
-        return SimpleNamespace(text=entry["answer"], answer_source="cache", cached_at=entry["cached_at"])
-    response = _gemini_generate(prompt)
-    text = getattr(response, "text", None)
-    if mode == "read_write" and isinstance(text, str) and text.strip():
-        try:
-            answer_cache.write_cached_answer(key, MODEL_NAME, text, answer_cache.APP_CACHE_DIR)
-        except OSError as error:  # a cache write failure must never fail the answer
-            print(f"WARNING: could not save /ask answer to cache: {error}")
-    return response
+    return gemini.cached_generate(prompt, lambda sent: _gemini_generate(sent), model=MODEL_NAME)
 
 
 def _gemini_generate(prompt: str):
@@ -486,11 +458,8 @@ def ask_question(
         translation_note=prompt_note(translations),
     )
 
-    token = _answer_cache_override.set(answer_cache)
-    try:
+    with gemini.use_answer_cache(answer_cache):
         response = _call_gemini_with_retry(prompt)
-    finally:
-        _answer_cache_override.reset(token)
     answer_text = response.text
     from_cache = getattr(response, "answer_source", None) == "cache"
 

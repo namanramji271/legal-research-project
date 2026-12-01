@@ -1,4 +1,10 @@
-"""In-memory text extraction for uploaded legal documents."""
+"""Uploaded-document extraction and the Gemini document features.
+
+Every Gemini call goes through gemini.generate_text (answer cache: same key, ANSWER_CACHE setting
+and backend/cache/answers/ folder as /ask). Each prompt is built by its own _..._prompt()
+function so the demo warm script can compute cache keys without calling Gemini. Responses that
+hold generated text carry answer_source ("gemini"/"cache") and cached_at for the UI.
+"""
 
 from __future__ import annotations
 
@@ -7,8 +13,8 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import re
 import shutil
-import time
 from typing import Any
 from urllib.parse import unquote
 
@@ -17,17 +23,18 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from auth import require_role
 import config
-from google import genai
-import pdfplumber
+import gemini
 from pydantic import BaseModel
 
+from mapping import bns_equivalents
+from qa import classify_citations
 from scripts.build_embeddings import chunk_text
-from search import search_judgments
+from search import retrieve_cases
 
-from docx import Document as DocxDocument
 from fastapi.responses import StreamingResponse
-from PIL import Image
-import pytesseract
+
+# pdfplumber, python-docx, Pillow and pytesseract are imported inside the functions that use
+# them, so importing this module (and its tests) does not need the upload libraries.
 
 load_dotenv()
 
@@ -45,8 +52,6 @@ _TESSERACT_AVAILABLE = bool(
         or Path(_tesseract_command).is_file()
     )
 )
-if _tesseract_command:
-    pytesseract.pytesseract.tesseract_cmd = _tesseract_command
 
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
@@ -56,9 +61,8 @@ if not GEMINI_API_KEY:
         "GEMINI_API_KEY=your_key_here"
     )
 
-MODEL_NAME = "gemini-3.6-flash"
+MODEL_NAME = gemini.MODEL_NAME
 
-client = genai.Client(api_key=GEMINI_API_KEY)
 router = APIRouter()
 SUPPORTED_SUFFIXES = {".pdf", ".txt", ".jpg", ".jpeg", ".png"}
 # The judgments file follows CORPUS_VERSION: see _judgments_file().
@@ -67,6 +71,8 @@ THEMES_FILE = Path(__file__).resolve().parent / "eval" / "ipc302_themes.json"
 
 def _extract_pdf_text(file_bytes: bytes) -> str:
     """Extract available text from a PDF held entirely in memory."""
+    import pdfplumber
+
     try:
         with pdfplumber.open(BytesIO(file_bytes)) as pdf:
             return "\n".join(page.extract_text() or "" for page in pdf.pages)
@@ -101,6 +107,10 @@ def _extract_image_text(file_bytes: bytes) -> str:
             ),
         )
 
+    from PIL import Image
+    import pytesseract
+
+    pytesseract.pytesseract.tesseract_cmd = _tesseract_command
     try:
         image = Image.open(BytesIO(file_bytes))
         text = pytesseract.image_to_string(image)
@@ -132,7 +142,11 @@ def find_related_judgments(
     sample_size: int = 3,
     n_results_per_chunk: int = 5,
 ) -> list[dict[str, Any]]:
-    """Rank cases by matches across evenly sampled document chunks."""
+    """Rank cases by matches across evenly sampled document chunks.
+
+    Each sampled chunk is searched with the production retriever (search.retrieve_cases: BM25 +
+    stopwords by default). Known limitation: BM25 has no relevance cutoff, so even an unrelated
+    document lists similar cases (the old dense search dropped chunks beyond distance 0.65)."""
     if not document_text.strip():
         raise ValueError("document_text must not be empty")
     if sample_size <= 0:
@@ -145,7 +159,7 @@ def find_related_judgments(
     first_appearance = 0
 
     for document_chunk in document_chunks:
-        results = search_judgments(document_chunk, n_results=n_results_per_chunk)
+        results = _public_records(retrieve_cases(document_chunk, n_results_per_chunk))
         seen_in_chunk: set[str] = set()
         for result in results:
             case_name = str(result.get("case_name", ""))
@@ -172,12 +186,22 @@ def find_related_judgments(
     ]
 
 
-def summarize_legal_text(text: str, max_chars: int = 20000) -> str:
-    """Produce a concise, structured legal summary of the provided text using Gemini."""
-    is_truncated = len(text) > max_chars
-    truncated_text = text[:max_chars] if is_truncated else text
+_INTERNAL_RESULT_KEYS = {"score", "rrf_score"}
 
-    prompt = f"""You are a legal research assistant. Produce a concise, structured legal summary of the following document using ONLY the provided text (do not use outside knowledge).
+
+def _public_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Retriever records without internal ranking scores (same keys as the old dense records)."""
+    return [{k: v for k, v in record.items() if k not in _INTERNAL_RESULT_KEYS} for record in records]
+
+
+# --- uploaded-document summary (4 sections; the document may not be a judgment) ------------------
+
+UPLOAD_SUMMARY_MAX_CHARS = 20000
+
+
+def _uploaded_summary_prompt(text: str, max_chars: int = UPLOAD_SUMMARY_MAX_CHARS) -> str:
+    truncated_text = text[:max_chars] if len(text) > max_chars else text
+    return f"""You are a legal research assistant. Produce a concise, structured legal summary of the following document using ONLY the provided text (do not use outside knowledge).
 
 The summary must be under 200 words and contain exactly four labeled sections:
 - Facts:
@@ -190,38 +214,121 @@ Provided text:
 
 Summary:"""
 
-    for attempt in range(2):
-        try:
-            response = client.models.generate_content(
-                model=MODEL_NAME,
-                contents=prompt,
-            )
-            break
-        except Exception:
-            if attempt == 0:
-                time.sleep(2)
-            else:
-                raise HTTPException(
-                    status_code=503,
-                    detail=(
-                        "The AI summarization service is temporarily unavailable. "
-                        "Please try again in a moment."
-                    ),
-                )
-    summary_text = response.text or ""
 
-    if is_truncated:
+def summarize_legal_text(text: str, max_chars: int = UPLOAD_SUMMARY_MAX_CHARS) -> gemini.GeneratedText:
+    """Concise structured summary of an uploaded document (prompt unchanged), via the cache."""
+    generated = gemini.generate_text(_uploaded_summary_prompt(text, max_chars))
+    summary_text = generated.text
+    if len(text) > max_chars:
         summary_text = f"{summary_text}\n\n[Note: Source text was truncated to {max_chars} characters for length.]"
+    return gemini.GeneratedText(summary_text, generated.answer_source, generated.cached_at)
 
-    return summary_text
 
-def _generate_counter_query(case_name: str, full_text: str) -> str:
-    """Ask Gemini for a short adversarial search query surfacing precedent
-    that argues against, distinguishes, or contradicts this case's holding.
-    This is the only new Gemini call this feature needs - retrieval itself
-    reuses search_judgments() unchanged."""
+# --- corpus judgment summary (fixed five sections, plain text) ----------------------------------
+
+CASE_SUMMARY_MAX_CHARS = 20000
+CASE_SUMMARY_LABELS = ("Facts", "Issue", "Held", "Sections applied", "Outcome")
+NOT_STATED = "Not stated in the text."
+_LABEL_ALIASES = {
+    "facts": "Facts", "fact": "Facts",
+    "issue": "Issue", "issues": "Issue",
+    "held": "Held", "holding": "Held",
+    "sections applied": "Sections applied", "section applied": "Sections applied",
+    "outcome": "Outcome",
+}
+_SECTION_LINE = re.compile(
+    r"^[\s>#*\-•]*(?:\*\*|__)?\s*(facts?|issues?|held|holding|sections? applied|outcome)"
+    r"\s*(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.*)$",
+    re.IGNORECASE,
+)
+
+
+def _case_summary_prompt(full_text: str) -> str:
+    truncated = full_text[:CASE_SUMMARY_MAX_CHARS]
+    return f"""You are a legal research assistant. Summarise the judgment below using ONLY the provided text (do not use outside knowledge).
+
+Write exactly these five lines, in this order, each starting with its label and a colon, and nothing else:
+Facts: ...
+Issue: ...
+Held: ...
+Sections applied: ...
+Outcome: ...
+
+Rules:
+- Plain text only: no markdown, no bold, no italics, no bullets, no headings.
+- Each section is one to three sentences; the whole summary stays under 200 words.
+- Sections applied: the statutory provisions the court applied (for example "IPC 302, IPC 34").
+- If the text does not say something, write "{NOT_STATED}" for that section.
+- Name another case only if this judgment's text names it, exactly as written there.
+
+Judgment text:
+{truncated}
+
+Summary:"""
+
+
+def _plain(text: str) -> str:
+    """Body text without markdown emphasis or bullets, on one line."""
+    text = re.sub(r"(\*\*|__)(.+?)\1", r"\2", text)
+    text = re.sub(r"(^|[^\w*])\*(?!\s)([^*\n]+?)\*(?!\w)", r"\1\2", text)
+    text = text.replace("**", "").replace("__", "")
+    text = re.sub(r"^\s*[-*•]\s+", "", text, flags=re.MULTILINE)
+    return " ".join(text.split())
+
+
+def parse_summary_sections(text: str) -> list[dict[str, str]]:
+    """The five fixed sections, in order, from a generated case summary. Labels are matched
+    case-insensitively with markdown decoration tolerated; missing sections read NOT_STATED;
+    text before the first label is dropped. No label at all -> [] (the UI shows the raw text)."""
+    bodies: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in (text or "").splitlines():
+        match = _SECTION_LINE.match(line)
+        if match:
+            current = _LABEL_ALIASES[" ".join(match.group(1).lower().split())]
+            bodies.setdefault(current, []).append(match.group(2))
+        elif current is not None:
+            bodies[current].append(line)
+    if not bodies:
+        return []
+    return [{"label": label, "body": _plain("\n".join(bodies.get(label, []))) or NOT_STATED}
+            for label in CASE_SUMMARY_LABELS]
+
+
+def _citation_check(text: str, case_names: list[str], source_texts: list[str]) -> dict[str, Any]:
+    """qa.py's citation checker on generated text: verified / unverified / cited_via_sources."""
+    citations = classify_citations(text, case_names, source_texts)
+    return {
+        "verified": not citations["unverified_citations"],
+        "unverified_citations": citations["unverified_citations"],
+        "cited_via_sources": citations["cited_via_sources"],
+    }
+
+
+def summarize_case(record: dict[str, Any]) -> dict[str, Any]:
+    """A corpus judgment's fixed-section summary, checked against that judgment's text.
+
+    summary is the sections as plain "Label: body" lines (used by the export and the citation
+    excerpt), or the raw text when no section label was found."""
+    full_text = record.get("full_text") or ""
+    generated = gemini.generate_text(_case_summary_prompt(full_text))
+    sections = parse_summary_sections(generated.text)
+    summary = "\n".join(f"{s['label']}: {s['body']}" for s in sections) if sections else generated.text
+    case_name = record.get("case_name", "")
+    return {
+        "summary": summary,
+        "summary_sections": sections,
+        "source_truncated": len(full_text) > CASE_SUMMARY_MAX_CHARS,
+        **_citation_check(summary, [case_name], [full_text[:CASE_SUMMARY_MAX_CHARS]]),
+        **generated.marker(),
+    }
+
+
+# --- counter-argument query -------------------------------------------------------------------
+
+def _counter_query_prompt(full_text: str) -> str:
     truncated = full_text[:8000]
-    prompt = f"""You are a legal research assistant helping a lawyer stress-test their own case.
+    return f"""You are a legal research assistant helping a lawyer stress-test their own case.
 
 Given the following judgment text, write ONE short search query (5-12 words)
 that would help find OTHER judgments in a legal corpus that argue against,
@@ -233,32 +340,22 @@ Judgment text:
 
 Respond with ONLY the search query text, nothing else, no quotes, no preamble."""
 
-    last_error = None
-    for attempt in range(2):
-        try:
-            response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
-            query = (response.text or "").strip().strip('"')
-            if query:
-                return query
-        except Exception as error:
-            last_error = error
-            time.sleep(2)
-    raise HTTPException(
-        status_code=503,
-        detail="The AI counter-argument service is temporarily unavailable. Please try again in a moment.",
-    ) from last_error
 
-def _generate_citation_excerpt(results: list[dict[str, Any]]) -> str:
-    """Format compared cases into a citable paragraph a judge could adapt
-    into a draft order. Assembles citations/phrasing only - does NOT draft
-    reasoning, findings, or an outcome. The judge remains the decision-maker;
-    state this explicitly wherever this feature is described."""
+def _generate_counter_query(full_text: str) -> gemini.GeneratedText:
+    """A short adversarial search query for precedent arguing against this case's holding."""
+    generated = gemini.generate_text(_counter_query_prompt(full_text))
+    return gemini.GeneratedText(generated.text.strip('"'), generated.answer_source, generated.cached_at)
+
+
+# --- citation excerpt -------------------------------------------------------------------------
+
+def _citation_excerpt_prompt(results: list[dict[str, Any]]) -> str:
     case_summaries = "\n\n".join(
         f"Case: {r['case_name']} ({r.get('court', '')}, {r.get('year', '')})\n"
         f"Summary: {r['summary']}"
         for r in results
     )
-    prompt = f"""You are assisting a judge in drafting an order. Given the following
+    return f"""You are assisting a judge in drafting an order. Given the following
 case summaries, write a single citable paragraph (under 150 words) that
 references these cases by name in the style used in Indian judicial orders
 (e.g. "As held in X v. Y..." or "See also Z, where...").
@@ -272,29 +369,21 @@ Case summaries:
 
 Citable paragraph:"""
 
-    last_error = None
-    for attempt in range(2):
-        try:
-            response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
-            print(f"DEBUG citation-excerpt raw response: {response!r}")
-            text = (response.text or "").strip()
-            if text:
-                return text
-            print("DEBUG citation-excerpt: response.text was empty")
-        except Exception as error:
-            print(f"DEBUG citation-excerpt error: {type(error).__name__}: {error}")
-            last_error = error
-            time.sleep(2)
-    raise HTTPException(
-        status_code=503,
-        detail="The AI citation service is temporarily unavailable. Please try again in a moment.",
-    ) from last_error
 
-def _generate_client_summary(full_text: str) -> str:
-    """Plain-language summary with no legal jargon and no raw citations,
-    meant for a lawyer to share directly with a client."""
+def _generate_citation_excerpt(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """A citable paragraph from compared cases (citations/phrasing only, no reasoning or outcome;
+    the judge remains the decision-maker), checked against the compared cases and the summaries
+    Gemini was given."""
+    generated = gemini.generate_text(_citation_excerpt_prompt(results))
+    check = _citation_check(generated.text, [r["case_name"] for r in results], [r["summary"] for r in results])
+    return {"excerpt": generated.text, **check, **generated.marker()}
+
+
+# --- client summary ---------------------------------------------------------------------------
+
+def _client_summary_prompt(full_text: str) -> str:
     truncated = full_text[:20000]
-    prompt = f"""You are explaining a court case to a client who has no legal training.
+    return f"""You are explaining a court case to a client who has no legal training.
 
 Using ONLY the text below, write a plain-language explanation (under 150 words)
 of what happened and what the court decided. Rules:
@@ -309,20 +398,11 @@ Case text:
 
 Plain-language explanation:"""
 
-    last_error = None
-    for attempt in range(2):
-        try:
-            response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
-            text = (response.text or "").strip()
-            if text:
-                return text
-        except Exception as error:
-            last_error = error
-            time.sleep(2)
-    raise HTTPException(
-        status_code=503,
-        detail="The AI summary service is temporarily unavailable. Please try again in a moment.",
-    ) from last_error
+
+def _generate_client_summary(full_text: str) -> gemini.GeneratedText:
+    """Plain-language summary with no legal jargon and no raw citations, for a client."""
+    return gemini.generate_text(_client_summary_prompt(full_text))
+
 
 @router.post("/documents/upload")
 async def upload_document(
@@ -375,8 +455,8 @@ def summarize_uploaded(
         raise HTTPException(
             status_code=400, detail="extracted_text cannot be empty"
         )
-    summary = summarize_legal_text(request.extracted_text)
-    return {"summary": summary}
+    generated = summarize_legal_text(request.extracted_text)
+    return {"summary": generated.text, **generated.marker()}
 
 
 def _judgments_file() -> Path:
@@ -438,8 +518,8 @@ get_judgment_by_case_name = find_judgment_by_case_name
 def get_judgment_summary(
     case_name: str,
     user=Depends(require_role("lawyer", "judge")),
-) -> dict[str, str]:
-    """Return an AI-generated structured summary for a judgment in the corpus."""
+) -> dict[str, Any]:
+    """Return an AI-generated fixed-section summary for a judgment in the corpus."""
     decoded_case_name = unquote(case_name).strip()
     record = find_judgment_by_case_name(decoded_case_name)
     if record is None and decoded_case_name != case_name:
@@ -451,8 +531,7 @@ def get_judgment_summary(
             detail=f"No judgment found with case_name: {case_name}",
         )
 
-    summary = summarize_legal_text(record["full_text"])
-    return {"case_name": case_name, "summary": summary}
+    return {"case_name": case_name, **summarize_case(record)}
 
 class CompareCasesRequest(BaseModel):
     case_names: list[str]
@@ -477,13 +556,15 @@ def compare_judgments(
         if record is None:
             missing.append(case_name)
             continue
+        ipc_sections = record.get("ipc_sections", [])
         results.append(
             {
                 "case_name": record.get("case_name", case_name),
                 "court": record.get("court", ""),
                 "year": record.get("year"),
-                "ipc_sections": record.get("ipc_sections", []),
-                "summary": summarize_legal_text(record["full_text"]),
+                "ipc_sections": ipc_sections,
+                "bns_equivalents": bns_equivalents(list(ipc_sections or [])),
+                **summarize_case(record),
             }
         )
 
@@ -499,10 +580,10 @@ def compare_judgments(
 def get_citation_excerpt(
     request: CompareCasesRequest,
     user=Depends(require_role("judge")),
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Generate a citable paragraph from already-compared cases. Reuses the
-    same summaries as /judgments/compare (one extra Gemini call for the
-    synthesis itself)."""
+    same summaries as /judgments/compare (cached, so normally no extra call)
+    plus one Gemini call for the synthesis itself, which is citation-checked."""
     if not 2 <= len(request.case_names) <= 3:
         raise HTTPException(
             status_code=400,
@@ -521,7 +602,7 @@ def get_citation_excerpt(
                 "case_name": record.get("case_name", case_name),
                 "court": record.get("court", ""),
                 "year": record.get("year"),
-                "summary": summarize_legal_text(record["full_text"]),
+                "summary": summarize_case(record)["summary"],
             }
         )
 
@@ -531,8 +612,7 @@ def get_citation_excerpt(
             detail=f"No judgment found for: {', '.join(missing)}",
         )
 
-    excerpt = _generate_citation_excerpt(results)
-    return {"excerpt": excerpt}
+    return _generate_citation_excerpt(results)
 
 class ExportCaseFileRequest(BaseModel):
     case_names: list[str]
@@ -546,6 +626,8 @@ def export_case_file(
     """Export selected judgments as a single downloadable Word document."""
     if not request.case_names:
         raise HTTPException(status_code=400, detail="Provide at least one case_name")
+
+    from docx import Document as DocxDocument
 
     doc = DocxDocument()
     doc.add_heading("Case File Export", level=0)
@@ -566,7 +648,7 @@ def export_case_file(
             meta_parts.append(f"IPC {', '.join(str(s) for s in ipc_sections)}")
         doc.add_paragraph(" · ".join(p for p in meta_parts if p))
 
-        doc.add_paragraph(summarize_legal_text(record["full_text"]))
+        doc.add_paragraph(summarize_case(record)["summary"])
         doc.add_page_break()
 
     if missing:
@@ -649,8 +731,10 @@ def find_counter_arguments(
             missing.append(case_name)
             continue
 
-        counter_query = _generate_counter_query(case_name, record["full_text"])
-        candidates = search_judgments(counter_query, n_results=8)
+        generated = _generate_counter_query(record["full_text"])
+        counter_query = generated.text
+        # Production retriever; extra cases so 5 remain after dropping the selected ones.
+        candidates = _public_records(retrieve_cases(counter_query, 5 + len(selected_set)))
         seen_case_names: set[str] = set()
         counter_cases = []
         for c in candidates:
@@ -667,6 +751,7 @@ def find_counter_arguments(
                 "case_name": record.get("case_name", case_name),
                 "counter_query": counter_query,
                 "counter_cases": counter_cases,
+                **generated.marker(),
             }
         )
 
@@ -686,7 +771,7 @@ class ClientSummaryRequest(BaseModel):
 def get_client_summary(
     request: ClientSummaryRequest,
     user=Depends(require_role("lawyer", "judge")),
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """Generate a plain-language, jargon-free, citation-free summary of a
     single case, meant for a lawyer to share with a client."""
     record = find_judgment_by_case_name(request.case_name)
@@ -695,18 +780,12 @@ def get_client_summary(
             status_code=404,
             detail=f"No judgment found with case_name: {request.case_name}",
         )
-    summary = _generate_client_summary(record["full_text"])
-    return {"case_name": request.case_name, "client_summary": summary}
+    generated = _generate_client_summary(record["full_text"])
+    return {"case_name": request.case_name, "client_summary": generated.text, **generated.marker()}
 
-def _generate_document_explanation(text: str, max_chars: int = 20000) -> str:
-    """Plain-language explanation of an unknown document for a layperson -
-    NOT case-law search. The corpus's narrow topic scope (murder/culpable
-    homicide/private defence) means most real-world documents a public
-    user uploads (notices, letters, FIRs unrelated to this corpus) won't
-    meaningfully match anything in search anyway - explaining the document
-    itself is the honest, useful thing to do instead."""
+def _document_explanation_prompt(text: str, max_chars: int = 20000) -> str:
     truncated = text[:max_chars]
-    prompt = f"""You are helping someone with no legal training understand a document 
+    return f"""You are helping someone with no legal training understand a document 
 they received. Using ONLY the text below:
 
 1. Say what kind of document this appears to be (e.g. a notice, a form, a 
@@ -725,20 +804,15 @@ Document text:
 
 Explanation:"""
 
-    last_error = None
-    for attempt in range(2):
-        try:
-            response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
-            explanation = (response.text or "").strip()
-            if explanation:
-                return explanation
-        except Exception as error:
-            last_error = error
-            time.sleep(2)
-    raise HTTPException(
-        status_code=503,
-        detail="The AI explanation service is temporarily unavailable. Please try again in a moment.",
-    ) from last_error
+
+def _generate_document_explanation(text: str, max_chars: int = 20000) -> gemini.GeneratedText:
+    """Plain-language explanation of an unknown document for a layperson -
+    NOT case-law search. The corpus's narrow topic scope (murder/culpable
+    homicide/private defence) means most real-world documents a public
+    user uploads (notices, letters, FIRs unrelated to this corpus) won't
+    meaningfully match anything in search anyway - explaining the document
+    itself is the honest, useful thing to do instead."""
+    return gemini.generate_text(_document_explanation_prompt(text, max_chars))
 
 
 @router.post("/documents/explain-image")
@@ -770,10 +844,11 @@ async def explain_image_document(
             "error": "No readable text could be extracted from this image.",
         }
 
-    explanation = _generate_document_explanation(extracted_text)
+    generated = _generate_document_explanation(extracted_text)
     return {
         "filename": filename,
         "extracted_text": extracted_text,
-        "explanation": explanation,
+        "explanation": generated.text,
         "error": None,
+        **generated.marker(),
     }

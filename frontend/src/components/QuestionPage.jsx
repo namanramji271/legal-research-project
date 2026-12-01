@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
 import TranslationNote from "./TranslationNote.jsx";
 import MarkdownText from "./MarkdownText.jsx";
+import CachedNote from "./CachedNote.jsx";
 import BnsBadges from "./BnsBadges.jsx";
 import { API_BASE, authFetch } from "../api";
 import {
@@ -80,21 +81,6 @@ const STUDENT_FOLLOW_UP_SUGGESTIONS = [
   "What's the difference between this and related offences?",
   "Why did the court decide this way?",
 ];
-
-/** "Answer from cache (generated 30 Nov 2026)" when /ask served a cached answer; else nothing. */
-function CachedAnswerNote({ response }) {
-  if (response?.answer_source !== "cache") return null;
-  const generated = response.cached_at ? new Date(response.cached_at) : null;
-  const dateText =
-    generated && !Number.isNaN(generated.getTime())
-      ? generated.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
-      : null;
-  return (
-    <p className="qa-cached-note">
-      {dateText ? `Answer from cache (generated ${dateText})` : "Answer from cache"}
-    </p>
-  );
-}
 
 /** Neutral note for citations the answer repeats from the user's own question (not in the corpus). */
 function EchoedCitationsNote({ citations }) {
@@ -552,7 +538,7 @@ export default function QuestionPage({ auth }) {
 
                   {/* Answer Text */}
                   <MarkdownText className="question-answer qa-chat-answer" text={turn.answer} />
-                  <CachedAnswerNote response={resp} />
+                  <CachedNote response={resp} />
 
                   {/* Unverified citations */}
                   {unverifiedCitations.length > 0 && (
@@ -907,7 +893,7 @@ export default function QuestionPage({ auth }) {
               )}
             </div>
             <MarkdownText className="question-answer" text={result.answer} />
-            <CachedAnswerNote response={result} />
+            <CachedNote response={result} />
           </section>
 
           <TranslationNote
@@ -1029,6 +1015,7 @@ export default function QuestionPage({ auth }) {
                 <>
                   <p className="image-explain-filename">{imageResult.filename}</p>
                   <MarkdownText className="question-answer" text={imageResult.explanation} />
+                  <CachedNote response={imageResult} what="Explanation" />
                 </>
               )}
             </article>
