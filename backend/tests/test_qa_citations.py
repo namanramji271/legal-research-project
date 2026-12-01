@@ -295,3 +295,32 @@ def test_echo_does_not_override_source_matches_or_cited_via_sources() -> None:
 def test_classify_citations_without_question_echoes_nothing() -> None:
     result = qa.classify_citations(T1_REFUSAL, [ABID])
     assert result["echoed_from_question"] == [] and len(result["unverified_citations"]) == 2
+
+
+# --- a trailing "and" is not part of a party name (real strings from corpus v2 judgments) ---
+
+@pytest.mark.parametrize("text, expected", [
+    ("relied on State of Punjab v. Surjit Singh and another, a Bench of five Judges",
+     "State of Punjab v. Surjit Singh"),
+    ("State of U.P v. Gokaran and ors; Menoka Malik", "State of U.P v. Gokaran"),
+    ("the Privy Council in Shea Swarup v. R. Emperor and reaffirmed those principles",
+     "Shea Swarup v. R. Emperor"),
+    ("the ratio of Anda v. State and held that the case was covered", "Anda v. State"),
+    ("Takhaji Hiraji v. Thakore Kubersing Chamansing and others (2001) 6 SCC 145",
+     "Takhaji Hiraji v. Thakore Kubersing Chamansing"),
+])
+def test_trailing_and_is_not_captured_in_the_party_name(text: str, expected: str) -> None:
+    party = [m["text"] for m in qa._citation_mentions(text) if m["kind"] == "party"]
+    assert party == [expected]
+
+
+def test_and_inside_a_party_name_is_kept() -> None:
+    party = [m["text"] for m in qa._citation_mentions("held: Ram and Shyam v. State of Bihar and Orissa, held")
+             if m["kind"] == "party"]
+    assert party == ["Ram and Shyam v. State of Bihar and Orissa"]
+
+
+def test_trailing_and_answer_still_verifies_against_its_source() -> None:
+    result = check("As held in Abid v. State of U. P. and other cases, intention matters.")
+    assert result["unverified_citations"] == []
+    assert result["sources_used"] == [ABID]

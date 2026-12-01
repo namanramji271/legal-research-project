@@ -150,7 +150,9 @@ SCC_PATTERN = re.compile(
     r"(?:\(\d{4}\)|\b\d{4})\s*(?:\(\d{1,2}\)|\d{1,2})?\s*SCC\s*(?:\(Cri\)\s*)?\d{1,5}\b"
 )
 _NAME_WORD = r"[A-Z][A-Za-z.'&-]*"
-_PARTY_SIDE = rf"{_NAME_WORD}(?:\s+(?:of|the|and|&|{_NAME_WORD}))*"
+# A side never ends on the connector "and": "State of Punjab v. Surjit Singh and another" is
+# "State of Punjab v. Surjit Singh" (the lookbehind backtracks off a trailing " and").
+_PARTY_SIDE = rf"{_NAME_WORD}(?:\s+(?:of|the|and|&|{_NAME_WORD}))*(?<!\sand)"
 PARTY_PATTERN = re.compile(
     rf"(?P<left>{_PARTY_SIDE})\s+(?:versus|Versus|VERSUS|vs\.?|v\.?)(?=\s)\s+(?P<right>{_PARTY_SIDE})"
 )
