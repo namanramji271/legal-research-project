@@ -15,6 +15,7 @@ from bm25_search import bm25_search, bm25_search_chunks
 from embeddings import get_bge_embedding_function, get_embedding_function
 from eval.metrics import collapse_cases, weighted_rrf
 from explainability import STOPWORDS, compute_match_explanation
+from mapping import bns_equivalents
 from query_translation import translate_query
 
 SEARCH_DISTANCE_THRESHOLD = 0.65
@@ -268,6 +269,10 @@ def search(
             result.setdefault("matched_methods", fallback_methods)
             result.setdefault("matched_terms", [])
             result.setdefault("relevance_label", "Moderate match")
+
+    # Today's BNS equivalent of each IPC section the judgment cites (mapping.bns_equivalents).
+    for result in results:
+        result["bns_equivalents"] = bns_equivalents(result.get("ipc_sections") or [])
 
     # chunk_text stays internal (used by /ask); scores are not part of the UI shape.
     return [
