@@ -838,9 +838,11 @@ prevents it from being accidentally re-added.
 - QA endpoint is POST /ask (not GET — question text as a JSON body, not a
   URL query param), request body: {question: string, n_results?: number}
 - QA response shape: {answer, verified, sources_used, unverified_citations,
-  cited_via_sources, retrieved_sources, translations, source_details}
+  cited_via_sources, echoed_from_question, retrieved_sources, translations, source_details}
   (source_details: [{case_name, ipc_sections, bns_equivalents}] per retrieved case; [] and no
   retrieved_sources when nothing is retrieved)
+  echoed_from_question: citations matching no retrieved source and not in the retrieved text, but present in the
+  current question (`qa.is_echoed`, not history); they keep `verified` true. QuestionPage shows them as a neutral line.
 - bns_equivalents (mapping.bns_equivalents(), CSV + confirmed extras, read-only): per IPC
   section {ipc, bns, title, changed, note}. changed is true only for a real change (currently
   IPC 103, 105, 303, 304, 304A); "Wording retained" and "substance unchanged" (300) are
