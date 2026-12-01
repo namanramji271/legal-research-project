@@ -134,6 +134,7 @@ export default function SearchPage({
   const [selectedCases, setSelectedCases] = useState([]);
   const [caseFileCases, setCaseFileCases] = useState([]);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [clientSummaries, setClientSummaries] = useState({}); // { [case_name]: { loading, error, summary, expanded } }
   const [activeSpeakingCase, setActiveSpeakingCase] = useState(null);
 
