@@ -138,6 +138,8 @@ export default function SearchPage({
   const [exportError, setExportError] = useState("");
   const [clientSummaries, setClientSummaries] = useState({}); // { [case_name]: { loading, error, summary, expanded } }
   const [activeSpeakingCase, setActiveSpeakingCase] = useState(null);
+  // Filter only: results stay in relevance (BM25) order, and labels follow that score.
+  const [strongOnly, setStrongOnly] = useState(false);
 
   const isJudge = auth?.role === "judge";
   const canExport = auth?.role === "lawyer" || auth?.role === "judge";
@@ -343,6 +345,11 @@ export default function SearchPage({
     executeSearch(exampleQuery);
   }
 
+  const strongCount = results.filter((r) => r.relevance_label === "Strong match").length;
+  const visibleResults = strongOnly
+    ? results.filter((r) => r.relevance_label === "Strong match")
+    : results;
+
   return (
     <section className="lookup-page">
       <h1>Judgment search</h1>
@@ -415,8 +422,26 @@ export default function SearchPage({
       )}
 
       {!loading && results.length > 0 && (
+        <div className="search-results-toolbar">
+          <label className="strong-only-toggle">
+            <input
+              type="checkbox"
+              checked={strongOnly}
+              onChange={(event) => setStrongOnly(event.target.checked)}
+            />
+            Show strong matches only ({strongCount})
+          </label>
+          {strongOnly && strongCount < results.length && (
+            <span className="search-results-count">
+              Showing {strongCount} of {results.length}
+            </span>
+          )}
+        </div>
+      )}
+
+      {!loading && results.length > 0 && (
         <ul className="search-results">
-          {results.map((result, index) => {
+          {visibleResults.map((result, index) => {
             const methodBadge = getMethodBadgeText(result.matched_methods);
             const relevanceClass =
               result.relevance_label === "Strong match"
