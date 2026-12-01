@@ -200,3 +200,46 @@ def test_ask_question_reports_cited_via_sources(monkeypatch: pytest.MonkeyPatch)
     assert result["cited_via_sources"] == ["AIR 1958 SC 465"]
     assert result["unverified_citations"] == ["Bachan Singh v. State of Punjab"]
     assert result["verified"] is False
+
+
+# --- markdown labels are not party names (QA check v2: IS3, B1 false alarms) --------------------
+
+IS3_LABEL = "4. **Unilateral vs. Mutual Provocation and Blame:**"
+B1_LABEL = ("* **Normal Sentence vs. Exceptional Sentence:** Imprisonment for life is the normal sentence "
+            f"for murder, whereas death is an alternative sentence (Case: `{ABID}`).")
+
+
+@pytest.mark.parametrize("answer", [
+    IS3_LABEL,                                                          # real IS3 line
+    B1_LABEL,                                                           # real B1 line
+    "**Normal Sentence vs. Exceptional Sentence**: life is the rule.",  # colon after the bold
+    "__Unilateral vs. Mutual Provocation and Blame:__",
+    "### Unilateral vs. Mutual Provocation and Blame:",
+])
+def test_markdown_labels_are_not_citations(answer: str) -> None:
+    result = check(answer)
+    assert result["verified"] and result["unverified_citations"] == []
+
+
+@pytest.mark.parametrize("answer, flagged", [
+    ("**Bachan Singh v. State of Punjab**", "Bachan Singh v. State of Punjab"),            # bold, no colon
+    ("**Bachan Singh v. State of Punjab:** the rarest of rare test.", "Bachan Singh v. State of Punjab"),
+    ("### Machhi Singh v. State of Punjab:", "Machhi Singh v. State of Punjab"),           # party word
+    ("**Ram Kumar v. Union of India:**", "Ram Kumar v. Union of India"),
+    ("**Tata Ltd v. Mohan Lal:**", "Tata Ltd v. Mohan Lal"),                              # left party word
+    ("Unilateral vs. Mutual Provocation and Blame in plain text.", "Unilateral vs. Mutual Provocation and Blame"),
+    ("### Ram Singh v. Mohan Lal", "Ram Singh v. Mohan Lal"),                             # heading, no colon
+])
+def test_case_names_in_bold_or_headings_are_still_checked(answer: str, flagged: str) -> None:
+    assert check(answer)["unverified_citations"] == [flagged]
+
+
+def test_bold_source_case_name_still_verifies_and_counts_as_used() -> None:
+    for answer in (f"**{ABID}**", f"**{ABID}:** private defence.", "**Abid v. State of U.P.:** the rule."):
+        result = check(answer)
+        assert result["verified"] and result["sources_used"] == [ABID], answer
+
+
+def test_reporter_citations_inside_labels_are_still_checked() -> None:
+    result = check("**Ram Singh v. Mohan Lal [1979] 2 S.C.R. 4471:** held. **AIR 1975 SC 999:**")
+    assert result["unverified_citations"] == ["[1979] 2 S.C.R. 4471", "AIR 1975 SC 999"]
