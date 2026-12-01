@@ -1,59 +1,15 @@
 import { useEffect, useState } from "react";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
-import MarkdownText from "../components/MarkdownText.jsx";
+import CaseSummary from "../components/CaseSummary.jsx";
+import CachedNote from "../components/CachedNote.jsx";
+import CitationCheck from "../components/CitationCheck.jsx";
+import BnsBadges from "../components/BnsBadges.jsx";
 import { API_BASE, authFetch } from "../api";
 import {
   isSpeechSynthesisSupported,
   speakText,
   stopSpeaking,
 } from "../utils/speech.js";
-
-/**
- * Re-uses DocumentUploadPage's SummaryBody logic for rendering
- * **Label:** section headers from the Gemini-formatted summary text;
- * each section's text is rendered as safe markdown (MarkdownText).
- */
-function SummaryBody({ text }) {
-  const parts = text.split(/(\*\*[^*]+:\*\*)/);
-  const blocks = [];
-  let i = 0;
-
-  while (i < parts.length) {
-    const part = parts[i];
-    const headerMatch = part.match(/^\*\*(.+):\*\*$/);
-    if (headerMatch) {
-      const label = headerMatch[1];
-      const body = parts[i + 1] ?? "";
-      blocks.push({ label, body: body.trim() });
-      i += 2;
-    } else {
-      const trimmed = part.trim();
-      if (trimmed) {
-        blocks.push({ label: null, body: trimmed });
-      }
-      i += 1;
-    }
-  }
-
-  if (blocks.length === 0) {
-    return <MarkdownText className="summary-body-text" text={text} />;
-  }
-
-  return (
-    <div className="summary-body">
-      {blocks.map((block, idx) =>
-        block.label ? (
-          <div key={idx} className="summary-section">
-            <span className="summary-section-label">{block.label}:</span>
-            <MarkdownText className="summary-section-body" text={block.body} />
-          </div>
-        ) : (
-          <MarkdownText key={idx} className="summary-body-text" text={block.body} />
-        ),
-      )}
-    </div>
-  );
-}
 
 /**
  * Renders the Sentencing & Evidentiary Patterns panel when is_relevant=true.
@@ -137,7 +93,7 @@ export default function ComparisonPage({ caseNames, onBack }) {
 
   const [excerptLoading, setExcerptLoading] = useState(false);
   const [excerptError, setExcerptError] = useState("");
-  const [excerpt, setExcerpt] = useState("");
+  const [excerpt, setExcerpt] = useState(null); // { excerpt, verified, unverified_citations, ... }
   const [copied, setCopied] = useState(false);
   const [activeSpeakingCase, setActiveSpeakingCase] = useState(null);
 
@@ -166,6 +122,7 @@ export default function ComparisonPage({ caseNames, onBack }) {
   async function handleGenerateExcerpt() {
     setExcerptLoading(true);
     setExcerptError("");
+    setExcerpt(null);
     try {
       const res = await authFetch(`${API_BASE}/judgments/citation-excerpt`, {
         method: "POST",
@@ -177,7 +134,7 @@ export default function ComparisonPage({ caseNames, onBack }) {
         throw new Error(body?.detail || `Failed to generate citation excerpt (${res.status})`);
       }
       const data = await res.json();
-      setExcerpt(data.excerpt || "");
+      setExcerpt(data?.excerpt ? data : null);
     } catch (err) {
       setExcerptError(err.message || "Failed to generate citation excerpt.");
     } finally {
@@ -186,9 +143,9 @@ export default function ComparisonPage({ caseNames, onBack }) {
   }
 
   async function handleCopyExcerpt() {
-    if (!excerpt) return;
+    if (!excerpt?.excerpt) return;
     try {
-      await navigator.clipboard.writeText(excerpt);
+      await navigator.clipboard.writeText(excerpt.excerpt);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -350,8 +307,10 @@ export default function ComparisonPage({ caseNames, onBack }) {
               </button>
             </div>
             <blockquote className="citation-excerpt-quote">
-              <p>{excerpt}</p>
+              <p>{excerpt.excerpt}</p>
             </blockquote>
+            <CachedNote response={excerpt} what="Excerpt" />
+            <CitationCheck check={excerpt} sourceLabel="Mentioned in the case summaries" />
             <p className="citation-excerpt-caption">
               Citation assembly only - does not represent a legal finding or decision.
             </p>
@@ -432,7 +391,9 @@ export default function ComparisonPage({ caseNames, onBack }) {
                     {item.court}
                     {item.year ? ` · ${item.year}` : ""}
                   </p>
-                  {item.ipc_sections?.length > 0 && (
+                  {item.bns_equivalents?.length > 0 ? (
+                    <BnsBadges equivalents={item.bns_equivalents} />
+                  ) : item.ipc_sections?.length > 0 && (
                     <div className="comparison-section-tags">
                       {item.ipc_sections.map((sec) => (
                         <span key={sec} className="comparison-section-tag">
@@ -446,7 +407,11 @@ export default function ComparisonPage({ caseNames, onBack }) {
                 {/* Summary body */}
                 <div className="comparison-summary-body">
                   {item.summary ? (
-                    <SummaryBody text={item.summary} />
+                    <>
+                      <CaseSummary data={item} />
+                      <CachedNote response={item} what="Summary" />
+                      <CitationCheck check={item} sourceLabel="Mentioned in this judgment" />
+                    </>
                   ) : (
                     <p className="summary-body-text comparison-no-summary">
                       No summary available.

@@ -3,6 +3,7 @@ import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
 import TranslationNote from "./TranslationNote.jsx";
 import BnsBadges from "./BnsBadges.jsx";
 import MarkdownText from "./MarkdownText.jsx";
+import CachedNote from "./CachedNote.jsx";
 import { authFetch } from "../api";
 import {
   isSpeechSynthesisSupported,
@@ -214,6 +215,8 @@ export default function SearchPage({
           loading: false,
           error: "",
           summary: data.client_summary || "",
+          answer_source: data.answer_source,
+          cached_at: data.cached_at,
           expanded: true,
         },
       }));
@@ -671,6 +674,7 @@ export default function SearchPage({
                             className="client-summary-text"
                             text={clientSummaries[result.case_name].summary}
                           />
+                          <CachedNote response={clientSummaries[result.case_name]} what="Summary" />
                           <p className="client-summary-caption">
                             Plain-language summary - share with clients as needed.
                           </p>

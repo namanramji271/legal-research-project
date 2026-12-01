@@ -1,7 +1,8 @@
 import { useState } from "react";
 import LoadingSpinner, { ResultSkeletonList } from "./components/LoadingSpinner.jsx";
 import { authFetch } from "./api";
-import MarkdownText from "./components/MarkdownText.jsx";
+import CaseSummary, { SummaryBody } from "./components/CaseSummary.jsx";
+import CachedNote from "./components/CachedNote.jsx";
 
 const API_BASE = "http://localhost:8000";
 const ALLOWED_EXTENSIONS = [".pdf", ".txt", ".jpg", ".jpeg", ".png"];
@@ -27,55 +28,6 @@ function formatErrorDetail(detail) {
       .join("; ");
   }
   return String(detail);
-}
-
-/**
- * Render Gemini summary text that uses **Bold:** section headers.
- * Each "**Label:**" token starts a new visually distinct block; each block's
- * text is rendered as safe markdown (MarkdownText).
- */
-function SummaryBody({ text }) {
-  // Split on markdown bold-label pattern: **Anything:** (preserving the delimiter)
-  const parts = text.split(/(\*\*[^*]+:\*\*)/);
-  const blocks = [];
-  let i = 0;
-
-  while (i < parts.length) {
-    const part = parts[i];
-    const headerMatch = part.match(/^\*\*(.+):\*\*$/);
-    if (headerMatch) {
-      const label = headerMatch[1];
-      const body = parts[i + 1] ?? "";
-      blocks.push({ label, body: body.trim() });
-      i += 2;
-    } else {
-      // Preamble text before the first header (rare but possible)
-      const trimmed = part.trim();
-      if (trimmed) {
-        blocks.push({ label: null, body: trimmed });
-      }
-      i += 1;
-    }
-  }
-
-  if (blocks.length === 0) {
-    return <MarkdownText className="summary-body-text" text={text} />;
-  }
-
-  return (
-    <div className="summary-body">
-      {blocks.map((block, idx) =>
-        block.label ? (
-          <div key={idx} className="summary-section">
-            <span className="summary-section-label">{block.label}:</span>
-            <MarkdownText className="summary-section-body" text={block.body} />
-          </div>
-        ) : (
-          <MarkdownText key={idx} className="summary-body-text" text={block.body} />
-        ),
-      )}
-    </div>
-  );
 }
 
 export default function DocumentUploadPage() {
@@ -172,7 +124,7 @@ export default function DocumentUploadPage() {
         );
       }
       const data = await response.json();
-      setDocSummary(data.summary);
+      setDocSummary(data);
     } catch (err) {
       setDocSummaryError(err.message || "Something went wrong.");
     } finally {
@@ -204,7 +156,7 @@ export default function DocumentUploadPage() {
         );
       }
       const data = await response.json();
-      setCardState(caseName, { loading: false, summary: data.summary });
+      setCardState(caseName, { loading: false, summary: data });
     } catch (err) {
       setCardState(caseName, {
         loading: false,
@@ -321,7 +273,8 @@ export default function DocumentUploadPage() {
             {docSummary && !docSummaryLoading && (
               <div className="ai-summary-card ai-summary-card-enter">
                 <p className="ai-summary-label">AI Summary</p>
-                <SummaryBody text={docSummary} />
+                <SummaryBody text={docSummary.summary} />
+                <CachedNote response={docSummary} what="Summary" />
               </div>
             )}
           </div>
@@ -397,7 +350,8 @@ export default function DocumentUploadPage() {
                       {cardState.summary && !cardState.loading && (
                         <div className="ai-summary-card ai-summary-card-enter ai-summary-card-inline">
                           <p className="ai-summary-label">AI Summary</p>
-                          <SummaryBody text={cardState.summary} />
+                          <CaseSummary data={cardState.summary} />
+                          <CachedNote response={cardState.summary} what="Summary" />
                         </div>
                       )}
                     </li>
