@@ -117,6 +117,8 @@ export default function SearchPage({
   setResults: setResultsProp,
   hasSearched: hasSearchedProp,
   setHasSearched: setHasSearchedProp,
+  focusCase = null,
+  onClearFocus,
 }) {
   const [localQuery, setLocalQuery] = useState("");
   const [localResults, setLocalResults] = useState([]);
@@ -152,6 +154,17 @@ export default function SearchPage({
       stopSpeaking();
     };
   }, []);
+
+  // A case opened from the mapping page: run its query once, then highlight it in the results.
+  const focusRun = useRef(null);
+  useEffect(() => {
+    if (focusCase?.query && focusRun.current !== focusCase) {
+      focusRun.current = focusCase;
+      executeSearch(focusCase.query);
+    }
+    // executeSearch is recreated every render; the run is keyed on the focusCase object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusCase]);
 
   function handleTogglePlayClientSummary(caseName, summaryText) {
     if (!isSpeechSynthesisSupported()) return;
@@ -340,10 +353,12 @@ export default function SearchPage({
 
   function handleSearch(event) {
     event.preventDefault();
+    if (focusCase) onClearFocus?.();
     executeSearch(query);
   }
 
   function handleChipClick(exampleQuery) {
+    if (focusCase) onClearFocus?.();
     setQuery(exampleQuery);
     executeSearch(exampleQuery);
   }
@@ -420,6 +435,14 @@ export default function SearchPage({
 
       {!error && <TranslationNote translations={translations} action="this search used" />}
 
+      {!loading && !error && hasSearched && focusCase && (
+        <p className="corpus-scope-note" role="note">
+          {results.some((r) => r.case_name === focusCase.caseName)
+            ? `Opened from the IPC–BNS mapping page: ${focusCase.caseName} is highlighted below.`
+            : `${focusCase.caseName} is not among the top ${results.length} results for this query (search ranks the judgment text, not case titles).`}
+        </p>
+      )}
+
       {!loading && !error && hasSearched && results.length === 0 && (
         <p className="lookup-message">No matching judgments found.</p>
       )}
@@ -462,7 +485,9 @@ export default function SearchPage({
                 key={result.case_name}
                 className={`search-result search-result-enter${
                   isSelected ? " search-result-selected" : ""
-                }${isInCaseFile ? " search-result-in-casefile" : ""}`}
+                }${isInCaseFile ? " search-result-in-casefile" : ""}${
+                  focusCase?.caseName === result.case_name ? " search-result-focus" : ""
+                }`}
                 style={{ animationDelay: `${index * 75}ms` }}
               >
                 <div className="search-result-header">

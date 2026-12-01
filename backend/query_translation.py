@@ -2,7 +2,8 @@
 
 Corpus v2 predates the Bharatiya Nyaya Sanhita (BNS), so judgments cite IPC numbers only, and BNS
 numbers collide with unrelated IPC sections (BNS 100-106 are homicide, IPC 100-106 private defence;
-BNS 34-44 are private defence, IPC 34-44 other provisions). translate_query() finds EXPLICIT BNS
+BNS 34-44 are private defence, IPC 34-44 other provisions; the full list, computed from the official
+titles, is section_texts.collisions()). translate_query() finds EXPLICIT BNS
 references and REPLACES each with its IPC form, so the colliding number does not stay in the query:
 
     "Section 103(1) BNS"                       -> "Section 302 IPC"
