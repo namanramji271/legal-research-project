@@ -1,5 +1,7 @@
 import csv
+import re
 import sqlite3
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -102,4 +104,75 @@ def get_ipc_for_bns(section: str):
     result = find_by_bns(section)
     if not result:
         raise HTTPException(status_code=404, detail=f"No mapping found for BNS {section}")
+    return result
+
+
+# --- BNS equivalents of the IPC sections a judgment cites ------------------------------------
+
+# A CSV note means "no real change" when it says the wording was retained or the substance is
+# unchanged (IPC 300: clauses relabelled). Any other note describes a real change (textual
+# change, new provision, expanded scope, replaced wording).
+_UNCHANGED_NOTE_MARKERS = ("wording retained", "substance unchanged")
+_SECTION_PREFIX = re.compile(r"^(?:IPC|I\.P\.C\.?|SECTIONS?|SECS?\.?|SS?\.)\s*", re.IGNORECASE)
+_SECTION_SUFFIX = re.compile(r"\s*(?:OF\s+(?:THE\s+)?)?(?:IPC|I\.P\.C\.?|INDIAN PENAL CODE)$", re.IGNORECASE)
+_SECTION = re.compile(r"^(\d{1,3}[A-Z]{0,2})\b")
+_RANGE = re.compile(r"^(\d{1,3})\s*(?:-|–|to)\s*(\d{1,3})$", re.IGNORECASE)
+_MAX_RANGE = 50  # a longer "range" is treated as unparseable rather than expanded
+
+
+def note_is_change(note: str | None) -> bool:
+    """True when a mapping note describes a real change in the law."""
+    text = (note or "").strip().lower()
+    return bool(text) and not any(marker in text for marker in _UNCHANGED_NOTE_MARKERS)
+
+
+@lru_cache(maxsize=1)
+def _equivalents_by_ipc() -> dict[str, dict]:
+    extras = {row["ipc_section"] for row in CONFIRMED_EXTRA_ROWS}
+    table = {}
+    for row in load_mapping_rows():
+        ipc = row["ipc_section"].upper()
+        if ipc in table:
+            continue
+        is_extra = ipc in extras  # provenance notes, no change information
+        table[ipc] = {
+            "ipc": row["ipc_section"],
+            "bns": row["bns_section"],
+            "title": row["section_title"] or None,
+            "changed": False if is_extra else note_is_change(row["notes"]),
+            "note": None if is_extra else (row["notes"] or None),
+        }
+    return table
+
+
+def _section_keys(value: object) -> list[str]:
+    """'302', ' IPC 302 ', 's. 304 Part II' -> one key; '96-106' / '96 to 106' -> each section.
+    Unparseable values come back unchanged (stripped) so they are reported as unmapped."""
+    raw = str(value).strip()
+    text = _SECTION_SUFFIX.sub("", _SECTION_PREFIX.sub("", raw)).strip().upper()
+    span = _RANGE.match(text)
+    if span:
+        low, high = int(span.group(1)), int(span.group(2))
+        if low <= high and high - low <= _MAX_RANGE:
+            return [str(n) for n in range(low, high + 1)]
+        return [raw]
+    match = _SECTION.match(text)
+    return [match.group(1)] if match else [raw]
+
+
+def bns_equivalents(ipc_sections: object) -> list[dict]:
+    """For each IPC section (in order, once): {ipc, bns, title, changed, note} from the CSV plus
+    the confirmed extras. Unmapped sections get bns/title/note None and changed False."""
+    if isinstance(ipc_sections, str):
+        ipc_sections = [part for part in re.split(r"[,;/]", ipc_sections) if part.strip()]
+    table = _equivalents_by_ipc()
+    result, seen = [], set()
+    for value in ipc_sections or []:
+        for key in _section_keys(value):
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            mapped = table.get(key)
+            result.append(dict(mapped) if mapped else
+                          {"ipc": key, "bns": None, "title": None, "changed": False, "note": None})
     return result
