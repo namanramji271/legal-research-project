@@ -381,4 +381,4 @@ def test_badge_terms_use_bm25_tokenizer() -> None:
         and t not in STOPWORDS
     ]
     assert explanation["matched_terms"] == expected == ["302", "ipc", "murder"]
-    assert explanation["relevance_label"] == "Strong match"
+    assert "relevance_label" not in explanation  # the label comes from the BM25 score (label_by_score)
