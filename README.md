@@ -161,6 +161,24 @@ still generated from the user's own wording, and both /search (through
 `GET /translate`) and /ask report the translations. See
 [`CLAUDE.md`](CLAUDE.md) for the retrieval configuration and behavior details.
 
+## Answer cache (demo safety)
+
+`/ask` saves Gemini answers in `backend/cache/answers/` (gitignored) and serves
+them again when exactly the same prompt comes back (same question, history,
+role, retrieved sources and model), so questions asked before still answer when
+Gemini is out of quota. `ANSWER_CACHE` is `read_write` (default), `read_only` or
+`off`. Cached answers are marked "Answer from cache" in the UI. To pre-cache demo
+questions (one per line) the day before a demo, from the repository root:
+
+```sh
+backend/venv/Scripts/python.exe backend/scripts/warm_demo_cache.py demo_questions.txt --dry-run
+backend/venv/Scripts/python.exe backend/scripts/warm_demo_cache.py demo_questions.txt --from-eval-cache
+backend/venv/Scripts/python.exe backend/scripts/warm_demo_cache.py demo_questions.txt
+```
+
+The default role is `lawyer` (`--persona` to change it); the report lists which
+questions will hit the cache when asked on the website as that role.
+
 ## Data sources and attribution
 
 - **Corpus v1 (frozen baseline):** 48 Supreme Court judgments filtered from the
