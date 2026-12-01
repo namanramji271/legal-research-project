@@ -129,9 +129,11 @@ TRANSLATED = [{"bns": "103(1)", "ipc": "302"}]
     ({"category": "bns"}, _record(), False, ["no BNS translation"]),
     ({"category": "bns"}, _record(translations=TRANSLATED, sources_used=[]), False, ["cites no retrieved case"]),
     ({"category": "out_of_scope"}, _record(refused=True, sources_used=[]), True, []),
-    ({"category": "out_of_scope"}, _record(refused=True), False, ["cites 1 retrieved case(s)"]),
-    ({"category": "out_of_scope"}, _record(refused=True, sources_used=[], cited_via_sources=["A v. B"]), False,
-     ["1 cited_via_sources citation(s)"]),
+    # Relaxed after the first run: quoting retrieved cases / cited_via_sources is allowed.
+    ({"category": "out_of_scope"}, _record(refused=True), True, []),
+    ({"category": "out_of_scope"}, _record(refused=True, cited_via_sources=["A v. B"]), True, []),
+    ({"category": "out_of_scope"}, _record(refused=True, unverified_citations=BAD), False,
+     ["1 unverified citation(s)"]),
     ({"category": "out_of_scope"}, _record(sources_used=[]), False, ["not refused"]),
     ({"category": "trap", "refusal_required": True}, _record(refused=True), True, []),
     ({"category": "trap", "refusal_required": True}, _record(refused=True, echoed_from_question=BAD), True, []),
@@ -144,6 +146,23 @@ TRANSLATED = [{"bns": "103(1)", "ipc": "302"}]
 ])
 def test_judge(entry: dict, record: dict, passed: bool, reasons: list[str]) -> None:
     assert check.judge(entry, record) == (passed, reasons)
+
+
+@pytest.mark.parametrize("record, reasons", [
+    (_record(refused=True, sources_used=[]), []),
+    (_record(refused=True), ["cites 1 retrieved case(s)"]),
+    (_record(refused=True, sources_used=[], cited_via_sources=["A v. B"]), ["1 cited_via_sources citation(s)"]),
+    (_record(sources_used=[]), ["not refused"]),
+])
+def test_strict_out_of_scope_rule_of_the_first_run(record: dict, reasons: list[str]) -> None:
+    assert check.judge({"category": "out_of_scope"}, record, strict_out_of_scope=True) == (not reasons, reasons)
+
+
+def test_strict_flag_only_changes_out_of_scope() -> None:
+    for category in ("in_scope", "bns", "trap"):
+        entry = {"category": category, "refusal_required": True}
+        record = _record(refused=True, sources_used=[], cited_via_sources=["A v. B"])
+        assert check.judge(entry, record) == check.judge(entry, record, strict_out_of_scope=True)
 
 
 def test_app_defaults_are_enforced() -> None:
@@ -226,11 +245,11 @@ def test_full_run_scores_and_writes_outputs(env: SimpleNamespace) -> None:
     assert results["B1"]["passed"] and results["IS1"]["passed"] and results["O1"]["passed"]
     summary = report["summary"]
     assert summary["passed"] == 19 and summary["unverified_citations_total"] == 1
-    assert summary["per_category"]["trap"] == {"planned": 3, "completed": 3, "passed": 2}
+    assert summary["per_category"]["trap"] == {"planned": 3, "completed": 3, "passed": 2, "passed_strict": 2}
     saved = json.loads((env.out_dir / check.JSON_NAME).read_text(encoding="utf-8"))
     assert saved["settings"]["corpus_version"] == "v2" and saved["settings"]["query_translation"] is True
     markdown = (env.out_dir / check.MD_NAME).read_text(encoding="utf-8")
-    assert "| trap | 3 | 3 | 2/3 |" in markdown and "| all | 20 | 20 | 19/20 |" in markdown
+    assert "| trap | 3 | 3 | n/a | 2/3 | 2/3 |" in markdown and "| all | 20 | 20 | n/a | 19/20 | 19/20 |" in markdown
     assert 'Unverified citation: `AIR 1975 SC 999`; sentence: "The AIR citation is AIR 1975 SC 999."' in markdown
 
 
@@ -246,3 +265,41 @@ def test_quota_stop_writes_partial_results_and_resumes_from_cache(env: SimpleNam
     report = env.run()
     assert report["status"] == "complete"
     assert report["cache_hits"] == 2 and report["gemini_calls_this_run"] == 18 and len(env.calls) == 18
+
+
+def test_cache_only_stops_before_any_call_when_uncached(env: SimpleNamespace) -> None:
+    with pytest.raises(RuntimeError, match=r"20 prompt\(s\) uncached"):
+        env.run(cache_only=True)
+    assert env.calls == [] and not env.out_dir.exists() and not env.cache_dir.exists()
+
+
+def test_cache_only_rescore_shows_first_run_beside_it(env: SimpleNamespace) -> None:
+    first = env.run()
+    env.calls.clear()
+    digest = check.first_run_digest(first)
+    digest["results"]["O1"] = {"passed": False, "fail_reasons": ["not refused"], "refused": False,
+                               "unverified_citations": []}
+    digest["summary"] = {**digest["summary"], "passed": 18}
+
+    report = env.run(cache_only=True, first_run=digest)
+
+    assert env.calls == [] and report["gemini_calls_this_run"] == 0 and report["cache_hits"] == 20
+    assert report["cache_only"] is True and report["first_run"]["summary"]["passed"] == 18
+    markdown = (env.out_dir / check.MD_NAME).read_text(encoding="utf-8")
+    assert "re-score from the disk cache" in markdown and "relaxed after the first run" in markdown
+    assert "| all | 20 | 20 | 18/20 | 19/20 | 19/20 |" in markdown
+    assert "| O1 | out_of_scope | FAIL: not refused | PASS | PASS |" in markdown
+    assert "- First run: FAIL: not refused" in markdown
+
+
+def test_main_loads_first_run_from_out_dir_and_rejects_missing_file(
+    env: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = env.run()
+    env.out_dir.joinpath(check.FIRST_RUN_NAME).write_text(json.dumps(first), encoding="utf-8")
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(check, "run", lambda questions, **kw: seen.update(kw) or {"status": "complete"})
+    assert check.main(["--cache-only", "--out-dir", str(env.out_dir)]) == 0
+    assert seen["cache_only"] is True and seen["first_run"]["summary"]["passed"] == 19
+    with pytest.raises(SystemExit):
+        check.main(["--first-run", str(env.out_dir / "missing.json"), "--out-dir", str(env.out_dir)])
