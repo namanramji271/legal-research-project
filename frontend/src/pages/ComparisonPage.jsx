@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
+import MarkdownText from "../components/MarkdownText.jsx";
 import { API_BASE, authFetch } from "../api";
 import {
   isSpeechSynthesisSupported,
@@ -9,7 +10,8 @@ import {
 
 /**
  * Re-uses DocumentUploadPage's SummaryBody logic for rendering
- * **Label:** section headers from the Gemini-formatted summary text.
+ * **Label:** section headers from the Gemini-formatted summary text;
+ * each section's text is rendered as safe markdown (MarkdownText).
  */
 function SummaryBody({ text }) {
   const parts = text.split(/(\*\*[^*]+:\*\*)/);
@@ -34,7 +36,7 @@ function SummaryBody({ text }) {
   }
 
   if (blocks.length === 0) {
-    return <p className="summary-body-text">{text}</p>;
+    return <MarkdownText className="summary-body-text" text={text} />;
   }
 
   return (
@@ -43,12 +45,10 @@ function SummaryBody({ text }) {
         block.label ? (
           <div key={idx} className="summary-section">
             <span className="summary-section-label">{block.label}:</span>
-            <span className="summary-section-body">{block.body}</span>
+            <MarkdownText className="summary-section-body" text={block.body} />
           </div>
         ) : (
-          <p key={idx} className="summary-body-text">
-            {block.body}
-          </p>
+          <MarkdownText key={idx} className="summary-body-text" text={block.body} />
         ),
       )}
     </div>

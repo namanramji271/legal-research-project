@@ -5,6 +5,7 @@ import MappingLookup from "./components/MappingLookup.jsx";
 import QuestionPage from "./components/QuestionPage.jsx";
 import SearchPage from "./components/SearchPage.jsx";
 import Sidebar from "./components/Sidebar.jsx";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
 import ComparisonPage from "./pages/ComparisonPage.jsx";
@@ -155,7 +156,7 @@ function App() {
       <div className="app-content">
         <main className={`app-main${activePage === "dashboard" ? " app-main-dashboard" : ""}`}>
           <div key={activePage} className="page-fade">
-            {renderPage()}
+            <ErrorBoundary key={activePage}>{renderPage()}</ErrorBoundary>
           </div>
         </main>
       </div>

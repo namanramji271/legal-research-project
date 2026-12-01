@@ -10,18 +10,22 @@ export default function MappingLookup() {
   const [section, setSection] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // A section the table does not cover (404) is not an error: shown as a neutral note.
+  const [notFound, setNotFound] = useState("");
   const [result, setResult] = useState(null);
 
   async function executeLookup(lookupSection, lookupDirection = direction) {
     const trimmed = lookupSection.trim();
     if (!trimmed) {
       setError("Enter a section number.");
+      setNotFound("");
       setResult(null);
       return;
     }
 
     setLoading(true);
     setError("");
+    setNotFound("");
     setResult(null);
 
     const path =
@@ -31,6 +35,12 @@ export default function MappingLookup() {
 
     try {
       const response = await fetch(`${API_BASE}${path}`);
+      if (response.status === 404) {
+        const body = await response.json().catch(() => null);
+        const code = lookupDirection === "ipc" ? "IPC" : "BNS";
+        setNotFound(body?.detail || `${code} ${trimmed} is not in this tool's mapping table.`);
+        return;
+      }
       if (!response.ok) {
         const body = await response.json().catch(() => null);
         throw new Error(body?.detail || `Lookup failed (${response.status})`);
@@ -127,6 +137,8 @@ export default function MappingLookup() {
       {loading && <LoadingSpinner label="Retrieving section mapping…" />}
 
       {error && <p className="lookup-message lookup-error">{error}</p>}
+
+      {notFound && <p className="lookup-message lookup-not-found">{notFound}</p>}
 
       {result && (
         <article

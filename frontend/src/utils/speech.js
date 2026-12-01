@@ -1,3 +1,5 @@
+import { stripMarkdown } from "./markdownText.js";
+
 /**
  * Browser-native Web Speech API utilities:
  * - SpeechRecognition for voice input (mic)
@@ -33,10 +35,12 @@ export function speakText(text, onStart, onEnd) {
   // Stop any active speech first (no overlapping audio)
   stopSpeaking();
 
-  if (!text || !text.trim()) return;
+  // Markdown syntax (**, #, bullets) is removed so it is never read out.
+  const plain = stripMarkdown(text);
+  if (!plain) return;
 
   try {
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(plain);
     currentUtterance = utterance;
     currentOnEndCallback = onEnd;
 

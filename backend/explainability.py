@@ -6,6 +6,43 @@ from typing import Any
 
 from bm25_search import _tokenize
 
+# --- Relevance label ("Strong / Moderate / Weak match") -----------------------------------------
+# A UI cue, NOT an evaluated metric: each /search result is labelled by its production BM25 score
+# relative to the top result of the same query. The thresholds are a simple, explainable rule
+# chosen by hand; they were not fitted on (or validated against) the gold v2 relevance grades,
+# which are test data. A ratio says nothing about absolute relevance: the top result of an
+# out-of-corpus query is still "Strong match" (there is no absolute floor for now).
+STRONG_MATCH_MIN_RATIO = 0.85  # score >= 0.85 x top score -> "Strong match" (the top result always is)
+MODERATE_MATCH_MIN_RATIO = 0.60  # score >= 0.60 x top score -> "Moderate match"; below -> "Weak match"
+STRONG_MATCH = "Strong match"
+MODERATE_MATCH = "Moderate match"
+WEAK_MATCH = "Weak match"
+
+
+def relevance_label(score: float | None, top_score: float | None) -> str:
+    """The label for one result from its BM25 score and the query's top BM25 score.
+
+    Without usable scores (a retriever other than BM25, or a non-positive top score) every result
+    is "Moderate match": a neutral label rather than an invented ranking signal."""
+    if score is None or top_score is None or top_score <= 0:
+        return MODERATE_MATCH
+    ratio = score / top_score
+    if ratio >= STRONG_MATCH_MIN_RATIO:
+        return STRONG_MATCH
+    if ratio >= MODERATE_MATCH_MIN_RATIO:
+        return MODERATE_MATCH
+    return WEAK_MATCH
+
+
+def label_by_score(results: list[dict[str, Any]], scored: bool = True) -> None:
+    """Set ``relevance_label`` on each result in place from its ``score`` (BM25) relative to the
+    highest score among ``results``; ``scored=False`` (non-BM25 retriever) gives the neutral label."""
+    scores = [r.get("score") for r in results if isinstance(r.get("score"), (int, float))]
+    top_score = max(scores) if scored and scores else None
+    for result in results:
+        score = result.get("score") if isinstance(result.get("score"), (int, float)) else None
+        result["relevance_label"] = relevance_label(score, top_score)
+
 STOPWORDS = {
     "a", "about", "above", "after", "again", "against", "all", "am", "an", "and",
     "any", "are", "aren't", "as", "at", "be", "because", "been", "before", "being",
@@ -33,14 +70,12 @@ def compute_match_explanation(
     dense_case_names: list[str],
     bm25_case_names: list[str],
 ) -> dict[str, Any]:
-    """Compute retrieval explainability metadata for a single case result.
+    """Compute the method badge and matched terms for a single case result.
 
-    This function reuses the project's empirical evaluation findings
-    (where BM25 keyword retrieval outperformed dense MiniLM and naive RRF
-    hybrid retrieval on this corpus — see backend/eval/hybrid_search_findings.md)
-    as the basis for treating cross-method agreement as a confidence signal.
-    When both dense semantic search and BM25 lexical search surface the same
-    case independently, it represents a high-confidence consensus match.
+    ``matched_methods`` records which of dense semantic search and BM25 keyword
+    search independently surfaced the case ("keyword + semantic" when both).
+    It is only the method badge: the relevance label comes from the BM25 score
+    (``label_by_score``), not from this agreement.
 
     ``snippet`` is the text searched for matched terms; /search passes the
     full chunk_text of the result.
@@ -53,13 +88,6 @@ def compute_match_explanation(
         matched_methods.append("dense")
     if in_bm25:
         matched_methods.append("bm25")
-
-    if in_dense and in_bm25:
-        relevance_label = "Strong match"
-    elif in_dense or in_bm25:
-        relevance_label = "Moderate match"
-    else:
-        relevance_label = "Weak match"
 
     # Whole-word matching with BM25's own tokenizer, so badge terms are the
     # query terms BM25 could match in this text (not substrings like "act"
@@ -80,5 +108,4 @@ def compute_match_explanation(
     return {
         "matched_methods": matched_methods,
         "matched_terms": matched_terms,
-        "relevance_label": relevance_label,
     }

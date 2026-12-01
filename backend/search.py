@@ -14,7 +14,7 @@ import config
 from bm25_search import bm25_search, bm25_search_chunks
 from embeddings import get_bge_embedding_function, get_embedding_function
 from eval.metrics import collapse_cases, weighted_rrf
-from explainability import STOPWORDS, compute_match_explanation
+from explainability import STOPWORDS, compute_match_explanation, label_by_score
 from mapping import bns_equivalents
 from query_translation import translate_query
 
@@ -234,6 +234,10 @@ def search(
     if not results:
         return results
 
+    # Relevance label from the BM25 score relative to this query's top result (a UI cue; see
+    # explainability.STRONG_MATCH_MIN_RATIO). Other retrievers have no BM25 score: neutral label.
+    label_by_score(results, scored=config.SETTINGS.retriever == "bm25")
+
     try:
         # Badge inputs are computed exactly as before, independent of RETRIEVER.
         bm25_results = bm25_search(q, n_results=15)
@@ -268,7 +272,6 @@ def search(
         for result in results:
             result.setdefault("matched_methods", fallback_methods)
             result.setdefault("matched_terms", [])
-            result.setdefault("relevance_label", "Moderate match")
 
     # Today's BNS equivalent of each IPC section the judgment cites (mapping.bns_equivalents).
     for result in results:

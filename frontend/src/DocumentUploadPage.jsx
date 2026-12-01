@@ -1,6 +1,7 @@
 import { useState } from "react";
 import LoadingSpinner, { ResultSkeletonList } from "./components/LoadingSpinner.jsx";
 import { authFetch } from "./api";
+import MarkdownText from "./components/MarkdownText.jsx";
 
 const API_BASE = "http://localhost:8000";
 const ALLOWED_EXTENSIONS = [".pdf", ".txt", ".jpg", ".jpeg", ".png"];
@@ -30,7 +31,8 @@ function formatErrorDetail(detail) {
 
 /**
  * Render Gemini summary text that uses **Bold:** section headers.
- * Each "**Label:**" token starts a new visually distinct block.
+ * Each "**Label:**" token starts a new visually distinct block; each block's
+ * text is rendered as safe markdown (MarkdownText).
  */
 function SummaryBody({ text }) {
   // Split on markdown bold-label pattern: **Anything:** (preserving the delimiter)
@@ -57,7 +59,7 @@ function SummaryBody({ text }) {
   }
 
   if (blocks.length === 0) {
-    return <p className="summary-body-text">{text}</p>;
+    return <MarkdownText className="summary-body-text" text={text} />;
   }
 
   return (
@@ -66,12 +68,10 @@ function SummaryBody({ text }) {
         block.label ? (
           <div key={idx} className="summary-section">
             <span className="summary-section-label">{block.label}:</span>
-            <span className="summary-section-body">{block.body}</span>
+            <MarkdownText className="summary-section-body" text={block.body} />
           </div>
         ) : (
-          <p key={idx} className="summary-body-text">
-            {block.body}
-          </p>
+          <MarkdownText key={idx} className="summary-body-text" text={block.body} />
         ),
       )}
     </div>
