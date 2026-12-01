@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
 import TranslationNote from "./TranslationNote.jsx";
 import BnsBadges from "./BnsBadges.jsx";
+import MarkdownText from "./MarkdownText.jsx";
 import { authFetch } from "../api";
 import {
   isSpeechSynthesisSupported,
@@ -641,9 +642,10 @@ export default function SearchPage({
                       !clientSummaries[result.case_name]?.error &&
                       clientSummaries[result.case_name]?.summary && (
                         <>
-                          <p className="client-summary-text">
-                            {clientSummaries[result.case_name].summary}
-                          </p>
+                          <MarkdownText
+                            className="client-summary-text"
+                            text={clientSummaries[result.case_name].summary}
+                          />
                           <p className="client-summary-caption">
                             Plain-language summary - share with clients as needed.
                           </p>

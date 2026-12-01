@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
 import TranslationNote from "./TranslationNote.jsx";
+import MarkdownText from "./MarkdownText.jsx";
 import BnsBadges from "./BnsBadges.jsx";
 import { API_BASE, authFetch } from "../api";
 import {
@@ -550,7 +551,7 @@ export default function QuestionPage({ auth }) {
                   />
 
                   {/* Answer Text */}
-                  <div className="question-answer qa-chat-answer">{turn.answer}</div>
+                  <MarkdownText className="question-answer qa-chat-answer" text={turn.answer} />
                   <CachedAnswerNote response={resp} />
 
                   {/* Unverified citations */}
@@ -905,7 +906,7 @@ export default function QuestionPage({ auth }) {
                 </button>
               )}
             </div>
-            <p className="question-answer">{result.answer}</p>
+            <MarkdownText className="question-answer" text={result.answer} />
             <CachedAnswerNote response={result} />
           </section>
 
@@ -1027,7 +1028,7 @@ export default function QuestionPage({ auth }) {
               ) : (
                 <>
                   <p className="image-explain-filename">{imageResult.filename}</p>
-                  <div className="question-answer">{imageResult.explanation}</div>
+                  <MarkdownText className="question-answer" text={imageResult.explanation} />
                 </>
               )}
             </article>
