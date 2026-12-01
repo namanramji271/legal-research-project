@@ -29,6 +29,8 @@ function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchHasSearched, setSearchHasSearched] = useState(false);
+  // A case opened from the mapping page: {caseName, query}; SearchPage runs the query and highlights it.
+  const [searchFocus, setSearchFocus] = useState(null);
 
   const isLawyerOrJudge = auth?.role === "lawyer" || auth?.role === "judge";
 
@@ -60,6 +62,14 @@ function App() {
     setActivePage("search");
   }
 
+  function handleSearchCase(item) {
+    setSearchQuery(item.search_query);
+    setSearchResults([]);
+    setSearchHasSearched(false);
+    setSearchFocus({ caseName: item.case_name, query: item.search_query });
+    setActivePage("search");
+  }
+
   function handleLogout() {
     localStorage.removeItem("auth");
     setAuth(null);
@@ -70,6 +80,7 @@ function App() {
     setSearchQuery("");
     setSearchResults([]);
     setSearchHasSearched(false);
+    setSearchFocus(null);
   }
 
   if (!auth) {
@@ -121,7 +132,7 @@ function App() {
       case "dashboard":
         return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
       case "mapping":
-        return <MappingLookup auth={auth} />;
+        return <MappingLookup onSearchCase={isLawyerOrJudge ? handleSearchCase : undefined} />;
       case "search":
         return (
           <SearchPage
@@ -134,6 +145,8 @@ function App() {
             setResults={setSearchResults}
             hasSearched={searchHasSearched}
             setHasSearched={setSearchHasSearched}
+            focusCase={searchFocus}
+            onClearFocus={() => setSearchFocus(null)}
           />
         );
       case "question":
