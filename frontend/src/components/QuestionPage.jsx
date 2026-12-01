@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
 import TranslationNote from "./TranslationNote.jsx";
+import BnsBadges from "./BnsBadges.jsx";
 import { API_BASE, authFetch } from "../api";
 import {
   createSpeechRecognition,
@@ -81,6 +82,25 @@ const STUDENT_FOLLOW_UP_SUGGESTIONS = [
 
 function uniqueCaseNames(caseNames = []) {
   return [...new Set(caseNames.filter(Boolean))];
+}
+
+/** case_name -> bns_equivalents, from the /ask response's source_details. */
+function bnsByCase(sourceDetails) {
+  const map = new Map();
+  (Array.isArray(sourceDetails) ? sourceDetails : []).forEach((detail) => {
+    if (detail?.case_name) map.set(detail.case_name, detail.bns_equivalents || []);
+  });
+  return map;
+}
+
+/** A retrieved source with its BNS badge row (nothing extra when the response has no details). */
+function SourceItem({ caseName, bnsMap }) {
+  return (
+    <li className="question-source-item">
+      <span>{caseName}</span>
+      <BnsBadges equivalents={bnsMap.get(caseName)} />
+    </li>
+  );
 }
 
 export default function QuestionPage({ auth }) {
@@ -447,6 +467,7 @@ export default function QuestionPage({ auth }) {
             const retrievedSources = uniqueCaseNames(resp?.retrieved_sources);
             const unverifiedCitations = resp?.unverified_citations || [];
             const citedViaSources = resp?.cited_via_sources || [];
+            const turnBnsMap = bnsByCase(resp?.source_details);
 
             return (
               <div key={idx} className="qa-chat-turn">
@@ -536,7 +557,7 @@ export default function QuestionPage({ auth }) {
                       <h2>Retrieved sources</h2>
                       <ul className="question-list">
                         {retrievedSources.map((caseName) => (
-                          <li key={caseName}>{caseName}</li>
+                          <SourceItem key={caseName} caseName={caseName} bnsMap={turnBnsMap} />
                         ))}
                       </ul>
                     </section>
@@ -680,6 +701,7 @@ export default function QuestionPage({ auth }) {
   const retrievedSources = uniqueCaseNames(result?.retrieved_sources);
   const unverifiedCitations = result?.unverified_citations || [];
   const citedViaSources = result?.cited_via_sources || [];
+  const resultBnsMap = bnsByCase(result?.source_details);
 
   return (
     <section className="lookup-page">
@@ -892,7 +914,7 @@ export default function QuestionPage({ auth }) {
               {retrievedSources.length > 0 ? (
                 <ul className="question-list">
                   {retrievedSources.map((caseName) => (
-                    <li key={caseName}>{caseName}</li>
+                    <SourceItem key={caseName} caseName={caseName} bnsMap={resultBnsMap} />
                   ))}
                 </ul>
               ) : (
