@@ -91,11 +91,22 @@ def find_by_bns(section: str):
     return _find_by("bns_section", section)
 
 
+def mapping_table_size() -> int:
+    """Rows the /mapping endpoints serve: the CSV only (the confirmed extras are not served)."""
+    return len(load_mapping_rows()) - len(CONFIRMED_EXTRA_ROWS)
+
+
+def not_in_table_message(code: str, section: str) -> str:
+    """The 404 text the mapping page shows as a neutral note, e.g. "BNS 302 is not in this
+    tool's mapping table (18 sections covered)"."""
+    return f"{code} {section} is not in this tool's mapping table ({mapping_table_size()} sections covered)"
+
+
 @router.get("/mapping/ipc/{section}")
 def get_bns_for_ipc(section: str):
     result = find_by_ipc(section)
     if not result:
-        raise HTTPException(status_code=404, detail=f"No mapping found for IPC {section}")
+        raise HTTPException(status_code=404, detail=not_in_table_message("IPC", section))
     return result
 
 
@@ -103,7 +114,7 @@ def get_bns_for_ipc(section: str):
 def get_ipc_for_bns(section: str):
     result = find_by_bns(section)
     if not result:
-        raise HTTPException(status_code=404, detail=f"No mapping found for BNS {section}")
+        raise HTTPException(status_code=404, detail=not_in_table_message("BNS", section))
     return result
 
 
