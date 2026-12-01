@@ -3303,3 +3303,10 @@
   font-size: 0.8rem;
   color: var(--text-muted);
 }
+
+/* Citations repeated from the user's question that are not in the corpus (neutral, not a warning) */
+.qa-echoed-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
