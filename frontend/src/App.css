@@ -3297,3 +3297,9 @@
   margin: 0 0 0.875rem;
 }
 
+/* /ask answer served from the answer cache */
+.qa-cached-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
