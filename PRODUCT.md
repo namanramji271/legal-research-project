@@ -59,11 +59,11 @@ A legal research assistant for Indian criminal law during the move from the IPC 
 - **Terminology:**
   - Always label a section number with its code (IPC or BNS).
   - "Verified", "unverified", "mentioned in the retrieved judgments" (`cited_via_sources`), "cached" and "out of scope" are distinct states, and each must stay distinct in the UI.
-- **Open decision:** the product name. The app currently says "Legal Research Platform"; the brief says "Legal Research Assistant". Neither is final.
+- **Product name (provisional): LexBridge.** It is a placeholder and may change. In code it lives in one constant (`frontend/src/brand.js`, `APP_NAME`), which also sets the browser tab title, so renaming takes one line. No logo image carries the name yet.
 
 ## Brand Commitments
 
-No name, logo or visual identity has been settled. The brief sets these constraints:
+The name is provisional (LexBridge, see above). No logo or visual identity has been settled. The brief sets these constraints:
 
 - **Tone:** calm and trustworthy, like a professional legal tool, not a flashy marketing site. Modern and pleasant to use, not a bare text site.
 - **Avoid generic AI-site looks:** purple gradients, Inter everywhere, cards nested in cards, an icon tile on every heading.

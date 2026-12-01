@@ -1,6 +1,6 @@
 # Shape plan: app shell, shared components, and the demo pages
 
-Status: **confirmed direction (rev 2)**. No code. Branch `design/foundation`.
+Status: **confirmed direction (rev 3: public landing page, LexBridge provisional, D7 endpoint)**. No code. Branch `design/foundation`.
 Source of product truth: [`PRODUCT.md`](../../PRODUCT.md). Read alongside the current code in `frontend/src/`.
 
 This plan decides **structure, hierarchy, states and interaction**. It does not decide the visual world (type, palette, materials). That comes next, through `/impeccable` new-work, and gets recorded in `DESIGN.md`. Where this plan says "accent", "warning tone" or "quiet", it means a role, not a colour.
@@ -45,7 +45,27 @@ This plan decides **structure, hierarchy, states and interaction**. It does not 
 2. Show **what this tool covers**: the corpus scope, once, quietly, always reachable.
 3. Report **service state** honestly (cache and quota) without becoming a status bar people learn to ignore.
 
-### 1.2 Landing and navigation
+### 1.2 Site structure, landing and navigation
+
+**Site structure (decided, rev 3):**
+
+```
+Public (logged out)                    App (logged in)
+┌──────────────────────┐  Sign in /   ┌──────────────────────────────┐
+│ Landing page         │──Try it────▶ │ lawyer/judge → Search        │
+│ (the front door)     │              │ student/public → Ask         │
+└──────────────────────┘              │ + IPC↔BNS, Upload, How it    │
+   ├─ Sign in                         │   works (sidebar bottom)     │
+   └─ Sign up                         └──────────────────────────────┘
+```
+
+- **Landing page (§4.5)** is what a logged-out visitor sees first: what LexBridge does, the IPC→BNS problem shown interactively, the key features as visual previews, and Sign in / Try it. It replaces showing the login form first.
+- **Sign in / sign up** stay their own views, reached from the landing page.
+- **After login the app opens straight into the tool**, with no dashboard in between.
+- **Motion budget differs by surface:** the landing page (Persuade) may be bolder and more animated; the tool pages (Operate/Read) stay calm, with motion only where it explains.
+- **Name:** "LexBridge" is provisional. It comes from **one constant**, `APP_NAME` in `frontend/src/brand.js`, used for the sidebar wordmark, the landing page and the browser tab title (`document.title`; `index.html` gets the same value at build). No logo image carries the name yet.
+
+**Landing pages after login:**
 - **No Dashboard.** `activePage` starts at the role's main tool:
   - **lawyer, judge → Search**
   - **student, public → Ask** (Q&A)
@@ -193,7 +213,7 @@ One component for every "why can I trust this?" affordance: Search method, Citat
   5. "Method notes →" link to How it works, at the matching section
 - **Width:** about 22–26rem; it never covers the content it qualifies (it flips to whichever side has room).
 - **Motion:** the visual animates **once per open** (≤ 800ms). With `prefers-reduced-motion: reduce` it shows its final state instantly. No information depends on watching it.
-- **Data:** all recorded numbers live in **one frontend module** (e.g. `src/evidence.js`, moved from today's `EVAL_STATS` in `DashboardPage.jsx`, numbers unchanged, with source comments). The QA squares read `backend/eval/results/qa_check_v2_summary.json` (single source; see D7).
+- **Data:** all recorded numbers live in **one frontend module** (e.g. `src/evidence.js`, moved from today's `EVAL_STATS` in `DashboardPage.jsx`, numbers unchanged, with source comments). The QA squares are fetched from a small read-only endpoint that serves `backend/eval/results/qa_check_v2_summary.json` (D7). If the fetch fails, the popover shows the totals without the squares.
 
 ### 2.7 Translation note with evidence
 
@@ -328,10 +348,26 @@ Reached only from the sidebar-bottom link and from "Method notes →" in evidenc
 
 ---
 
+### 4.5 Landing page (public, logged out: Persuade)
+
+**First 3 seconds:** "LexBridge finds Indian criminal-law precedent and makes the IPC → BNS switch safe. I can see the problem it solves, and I can try it."
+
+The landing page is the one place where the design may be bolder and more animated. It still follows these rules: every claim is backed by the evaluation, every visual uses real project data, and with `prefers-reduced-motion` each interaction shows its end state.
+
+**Sequence**
+1. **Hero:** the headline and a subline, plus the **tracing-paper interaction**. An IPC section is set as a printed page. Hovering or dragging slides a translucent BNS sheet over it, and the section numbers rearrange (302 → 103(1)). Primary action: **Try it** (sign up), with **Sign in** next to it.
+2. **Lens:** a circular spotlight follows the cursor over IPC text and shows the BNS wording inside the circle. Keyboard and touch get a "Show BNS wording" toggle.
+3. **The collision problem**, made concrete: the translation before/after slider shows search results for "Section 103 BNS" with translation off (private defence of property, IPC 103) and on (murder, IPC 302). Real results.
+4. **Features as visual previews:** Search, Ask, IPC↔BNS mapping and citation checking, each as a framed piece of real UI. Each preview tilts slightly on hover and highlights its key element (the match meter, the trust line, the collision mark, the flagged citation).
+5. **Evidence, in plain words:** the consistency dots (4/30 → 24/30) and the citation checker on/off, each with its caveat.
+6. **Close:** what the collection covers (481 Supreme Court judgments, pre-BNS) and what it doesn't, then Sign in / Try it again.
+
+**Rules:** no stock photos, no photos of people, and no gavels, scales or marble. Visuals are made from the project's own material: statute text, section numbers, case metadata and evaluation counts. No testimonials, user counts or adoption claims (PRODUCT.md).
+
 ## 5. Constraints this plan respects
 
 - No change to legal or statute text, eval numbers, caveats, or the citation checker. Inline marking of unverified citations reads the checker's output; it doesn't re-check.
-- **API additions (approved, additive only):** `answer_kind` on `/ask` (D1) and `GET /mapping/all` (D2). Every existing field and route keeps its shape; `test_warm_demo_cache.py` still sees the same request from QuestionPage.
+- **API additions (approved, additive only):** `answer_kind` on `/ask` (D1), `GET /mapping/all` (D2) and the read-only QA summary endpoint (D7). Every existing field and route keeps its shape; `test_warm_demo_cache.py` still sees the same request from QuestionPage.
 - Plain CSS, no router, page state in `App.jsx`. New shared components (PageHeader, StatusLine, EvidencePopover, SectionChip, MatchMeter) are plain files.
 - `pytest backend/tests`, `npm run build`, `npm run lint` stay green; the new backend fields get tests.
 - WCAG AA, a full keyboard path (popovers included), and reduced-motion fallbacks carrying the same information.
@@ -346,11 +382,13 @@ Reached only from the sidebar-bottom link and from "Method notes →" in evidenc
 | D4 | Per-question QA summary committed: `backend/eval/results/qa_check_v2_summary.json` (`1f1e47f`, counts only, no question or answer text, source SHA-256 recorded) | **Done** |
 | D5 | No Dashboard; landing pages: lawyer/judge → Search, student/public → Ask; evidence in context; quiet How it works page | **Approved (rev 2)** |
 | D6 | Visual world (type, palette, materials replacing Inter and grey/slate) via `/impeccable` new-work → `DESIGN.md` | **Next step** |
-| D7 | How the frontend reads the QA summary JSON from `backend/eval/results/` | **Build-time choice**. Recommended: a Vite import with `server.fs.allow` widened to the repo root (one config line, single source of truth). Alternative: serve it from a read-only endpoint. |
+| D7 | The frontend reads the QA summary through a **small read-only endpoint** (e.g. `GET /evidence/qa-check`) that returns `backend/eval/results/qa_check_v2_summary.json` as is. Vite `fs.allow` is not widened | **Approved** |
+| D8 | Product name "LexBridge", **provisional**, in one constant (`frontend/src/brand.js` `APP_NAME`, also the tab title); no logo image yet | **Approved** |
+| D9 | Public landing page before login; after login, straight into the tool by role | **Approved (rev 3)** |
 
 ## 7. Suggested build order (after D6)
 
-1. Visual world + `DESIGN.md`.
+1. Visual world + `DESIGN.md` (three static previews in `docs/design/directions/`; pick one).
 2. Tokens + shell: sidebar, footer scope popover, How it works link, page header, service chip, role landing pages, Dashboard removed.
 3. Shared parts: status system, EvidencePopover, section chip/badge, match meter.
 4. Backend additions D1 and D2, with tests (separate `feat/` commits).
