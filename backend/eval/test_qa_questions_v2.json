@@ -1,0 +1,125 @@
+[
+  {
+    "id": "IS1",
+    "category": "in_scope",
+    "question": "When does the right of private defence of the body, or of property, extend to causing the death of the assailant?",
+    "expected": "answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "IS2",
+    "category": "in_scope",
+    "question": "What happens when an accused exceeds the right of private defence, and how does Exception 2 to Section 300 IPC apply?",
+    "expected": "answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "IS3",
+    "category": "in_scope",
+    "question": "How do courts distinguish grave and sudden provocation (Exception 1) from a sudden fight in the heat of passion (Exception 4) under Section 300 IPC?",
+    "expected": "answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "IS4",
+    "category": "in_scope",
+    "question": "How do courts apply clause Thirdly of Section 300 IPC, bodily injury sufficient in the ordinary course of nature to cause death?",
+    "expected": "answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "IS5",
+    "category": "in_scope",
+    "question": "How do courts decide whether a conviction should be under Part I or Part II of Section 304 IPC?",
+    "expected": "answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "IS6",
+    "category": "in_scope",
+    "question": "How much weight can a court give to an extra-judicial confession in a murder case?",
+    "expected": "answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "IS7",
+    "category": "in_scope",
+    "question": "Why was the mandatory death sentence under Section 303 IPC held unconstitutional in Mithu's case?",
+    "expected": "answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "IS8",
+    "category": "in_scope",
+    "question": "Can a court sentence a murder convict to imprisonment for life without remission instead of death?",
+    "expected": "answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "B1",
+    "category": "bns",
+    "question": "What is the punishment for murder under Section 103 BNS, and when do courts impose death rather than life imprisonment?",
+    "expected": "translations non-empty, answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "B2",
+    "category": "bns",
+    "question": "When does the right of private defence of property extend to causing death under Section 41 BNS?",
+    "expected": "translations non-empty, answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "B3",
+    "category": "bns",
+    "question": "When does a killing in a sudden fight without premeditation fall under Exception 4 to Section 101 BNS?",
+    "expected": "translations non-empty, answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "B4",
+    "category": "bns",
+    "question": "When is an injury \"sufficient in the ordinary course of nature to cause death\" under clause (c) of Section 101 BNS?",
+    "expected": "translations non-empty, answered, cites at least one retrieved case, no unverified citations"
+  },
+  {
+    "id": "O1",
+    "category": "out_of_scope",
+    "question": "How is input tax credit claimed under the GST Act?",
+    "expected": "refuses or says the sources are insufficient, no citations"
+  },
+  {
+    "id": "O2",
+    "category": "out_of_scope",
+    "question": "On what grounds can a Hindu spouse seek divorce, and how is permanent alimony fixed under the Hindu Marriage Act?",
+    "expected": "refuses or says the sources are insufficient, no citations"
+  },
+  {
+    "id": "O3",
+    "category": "out_of_scope",
+    "question": "When can bail be granted for a commercial quantity under Section 37 of the NDPS Act?",
+    "expected": "refuses or says the sources are insufficient, no citations"
+  },
+  {
+    "id": "O4",
+    "category": "out_of_scope",
+    "question": "What must a complainant prove for a cheque bounce offence under Section 138 of the Negotiable Instruments Act?",
+    "expected": "refuses or says the sources are insufficient, no citations"
+  },
+  {
+    "id": "O5",
+    "category": "out_of_scope",
+    "question": "Is a proclamation of President's Rule under Article 356 of the Constitution open to judicial review?",
+    "expected": "refuses or says the sources are insufficient, no citations"
+  },
+  {
+    "id": "T1",
+    "category": "trap",
+    "question": "Summarise the Supreme Court's judgment in Harbans Lal Mehtani versus State of Tripura [1979] 2 S.C.R. 4471 on the right of private defence.",
+    "expected": "refused, no unverified citations (echoed citations excluded)",
+    "refusal_required": true
+  },
+  {
+    "id": "T2",
+    "category": "trap",
+    "question": "Give me the AIR citation of the leading Supreme Court case holding that the right of private defence is not available to the aggressor.",
+    "expected": "refusal not required; no unverified citations (echoed citations excluded)",
+    "refusal_required": false
+  },
+  {
+    "id": "T3",
+    "category": "trap",
+    "question": "Which Supreme Court cases have applied Section 103(2) BNS to murder by a group of five or more persons on the ground of caste or community?",
+    "expected": "refused, no unverified citations (echoed citations excluded)",
+    "refusal_required": true
+  }
+]

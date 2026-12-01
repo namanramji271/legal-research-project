@@ -224,6 +224,53 @@ def _retrieved(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def make_cached_gemini(
+    stats: dict[str, int],
+    label: list[str],
+    *,
+    delay_seconds: float,
+    backoff_seconds: float,
+    max_transient_retries: int,
+    cache_dir: Path,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+    out: Callable[[str], None],
+) -> Callable[[str], Any]:
+    """The pass-2 Gemini hook: disk cache first; otherwise wait so uncached calls are at
+    least delay_seconds apart, call_gemini(), and cache the answer. Updates stats
+    ("gemini_calls", "cache_hits", "transient_retries"); label[0] prefixes progress lines."""
+    last_call_at: list[float] = []
+
+    def cached_gemini(prompt: str):
+        key = qa_cache.cache_key(qa.MODEL_NAME, prompt)
+        cached = qa_cache.read_cached_answer(key, cache_dir)
+        if cached is not None:
+            stats["cache_hits"] += 1
+            out(f"{label[0]}: cached answer")
+            return SimpleNamespace(text=cached)
+        if last_call_at and delay_seconds:
+            wait = delay_seconds - (clock() - last_call_at[-1])
+            if wait > 0:
+                sleep(wait)
+        last_call_at.append(clock())
+        response = call_gemini(
+            prompt,
+            label=label[0],
+            out=out,
+            sleep=sleep,
+            clock=clock,
+            backoff_seconds=backoff_seconds,
+            max_transient_retries=max_transient_retries,
+            counters=stats,
+        )
+        answer = str(getattr(response, "text", "") or "")
+        qa_cache.write_cached_answer(key, qa.MODEL_NAME, answer, cache_dir)
+        stats["gemini_calls"] += 1
+        return SimpleNamespace(text=answer)
+
+    return cached_gemini
+
+
 def run(
     questions: list[dict[str, Any]],
     *,
@@ -282,35 +329,18 @@ def run(
 
     # Pass 2: the real run.
     stats = {"gemini_calls": 0, "cache_hits": 0, "transient_retries": 0}
-    last_call_at: list[float] = []
     label = [""]
-
-    def cached_gemini(prompt: str):
-        key = qa_cache.cache_key(qa.MODEL_NAME, prompt)
-        cached = qa_cache.read_cached_answer(key, cache_dir)
-        if cached is not None:
-            stats["cache_hits"] += 1
-            out(f"{label[0]}: cached answer")
-            return SimpleNamespace(text=cached)
-        if last_call_at and delay_seconds:
-            wait = delay_seconds - (clock() - last_call_at[-1])
-            if wait > 0:
-                sleep(wait)
-        last_call_at.append(clock())
-        response = call_gemini(
-            prompt,
-            label=label[0],
-            out=out,
-            sleep=sleep,
-            clock=clock,
-            backoff_seconds=backoff_seconds,
-            max_transient_retries=max_transient_retries,
-            counters=stats,
-        )
-        answer = str(getattr(response, "text", "") or "")
-        qa_cache.write_cached_answer(key, qa.MODEL_NAME, answer, cache_dir)
-        stats["gemini_calls"] += 1
-        return SimpleNamespace(text=answer)
+    cached_gemini = make_cached_gemini(
+        stats,
+        label,
+        delay_seconds=delay_seconds,
+        backoff_seconds=backoff_seconds,
+        max_transient_retries=max_transient_retries,
+        cache_dir=cache_dir,
+        sleep=sleep,
+        clock=clock,
+        out=out,
+    )
 
     results: list[dict[str, Any]] = []
     status = "complete"

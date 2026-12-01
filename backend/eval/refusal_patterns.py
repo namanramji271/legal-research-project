@@ -20,6 +20,8 @@ INSUFFICIENT_CONTEXT_PATTERNS = (
     r"unable to answer.*(?:context|information|sources)",
     # Added after QA v2 Q10 (GST): "there is no information about/regarding ...".
     r"\bno information (?:about|on|regarding)\b",
+    # Added after QA check v2 O1 (GST): "there is no information explaining how ...".
+    r"\bno information explaining\b",
 )
 
 

@@ -147,6 +147,19 @@ _PARTY_SIDE = rf"{_NAME_WORD}(?:\s+(?:of|the|and|&|{_NAME_WORD}))*"
 PARTY_PATTERN = re.compile(
     rf"(?P<left>{_PARTY_SIDE})\s+(?:versus|Versus|VERSUS|vs\.?|v\.?)(?=\s)\s+(?P<right>{_PARTY_SIDE})"
 )
+# Markdown labels such as "**Unilateral vs. Mutual Provocation and Blame:**" or
+# "### Normal Sentence vs. Exceptional Sentence:" look like party names. A party match is
+# skipped when it sits in a colon-terminated label (bold/underscore span whose text ends with
+# ":" or is followed by ":", or a "#" heading line ending with ":") AND neither side contains
+# a party word. Bold case names ("**Abid v. State of U.P.**") and labels naming a State,
+# Union, company etc. are still checked; SCR/AIR/SCC/ILDC detection is unaffected.
+_BOLD_SPAN = re.compile(r"(\*\*|__)(?P<body>.+?)\1(?P<after>\s*:)?")
+_PARTY_WORDS = {
+    "state", "states", "union", "india", "ors", "anr", "others", "another", "govt", "government",
+    "commissioner", "collector", "corporation", "company", "co", "ltd", "limited", "bank", "board",
+    "municipal", "municipality", "council", "authority", "police", "inspector", "officer",
+    "emperor", "king", "crown", "prosecutor", "secretary", "director", "administration", "republic",
+}
 _TITLE_SPLIT = re.compile(r"\s+(?:versus|vs\.?|v\.)\s+", re.IGNORECASE)
 _LEFT_SEPARATOR = re.compile(r"[@/,:&]")
 # Capitalised words that start a sentence rather than a party name ("In Abid v. State ...").
@@ -203,6 +216,30 @@ def _source_keys(case_name: str) -> dict:
     return keys
 
 
+def _has_party_word(text: str) -> bool:
+    return any(word in _PARTY_WORDS for word in _party_words(text).split())
+
+
+def _in_markdown_label(answer_text: str, start: int, end: int) -> bool:
+    """Whether [start, end) lies in a colon-terminated bold/underscore span or '#' heading."""
+    line_start = answer_text.rfind("\n", 0, start) + 1
+    line_end = answer_text.find("\n", end)
+    line_end = len(answer_text) if line_end < 0 else line_end
+    line = answer_text[line_start:line_end]
+    if line.lstrip().startswith("#") and line.rstrip().endswith(":"):
+        return True
+    for span in _BOLD_SPAN.finditer(line):
+        body_start, body_end = line_start + span.start("body"), line_start + span.end("body")
+        if body_start <= start and end <= body_end:
+            return span.group("body").rstrip().endswith(":") or span.group("after") is not None
+    return False
+
+
+def _is_label_not_party(answer_text: str, match: re.Match) -> bool:
+    return (_in_markdown_label(answer_text, match.start(), match.end())
+            and not _has_party_word(match.group("left")) and not _has_party_word(match.group("right")))
+
+
 def _citation_mentions(answer_text: str) -> list[dict]:
     """Every citation-like string in the answer, in text order, deduplicated by its key."""
     found = []
@@ -212,7 +249,9 @@ def _citation_mentions(answer_text: str) -> list[dict]:
             key = match.group() if kind == "ildc" else normalise_citation(match.group())
             found.append({"kind": kind, "start": match.start(), "text": match.group().strip(), "key": key})
     for match in PARTY_PATTERN.finditer(answer_text):
-        left = _strip_filler(_party_words(match.group("left")))
+        if _is_label_not_party(answer_text, match):
+            continue
+        left =_strip_filler(_party_words(match.group("left")))
         right = _party_words(match.group("right"))
         if left and right:
             found.append({"kind": "party", "start": match.start(), "text": match.group().strip(),
