@@ -149,23 +149,8 @@ def surrounding_sentence(answer: str, citation: str, max_chars: int = 600) -> st
     return " ".join(answer[left:right].split())
 
 
-def _same_mention(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    if a["kind"] != b["kind"]:
-        return False
-    if a["kind"] == "party":
-        return qa._same_party(a["key"][0], b["key"][0]) and qa._same_party(a["key"][1], b["key"][1])
-    return a["key"] == b["key"]
-
-
-def is_echoed(citation: str, question: str) -> bool:
-    """Whether the citation also appears in the question: parsed with qa.py's citation
-    patterns, the same kind with the same normalised key (party names: both sides equal or
-    whole-word prefixes, leading filler words dropped)."""
-    mentions = qa._citation_mentions(citation)
-    if not mentions:
-        return False
-    in_question = qa._citation_mentions(question)
-    return any(_same_mention(m, q) for m in mentions for q in in_question)
+# The echo check lives in qa.py (/ask reports echoed_from_question); kept here by name.
+is_echoed = qa.is_echoed
 
 
 def split_unverified(
@@ -220,7 +205,10 @@ def judge(
 
 def build_record(entry: dict[str, Any], response: dict[str, Any], retrieved: list[dict[str, Any]]) -> dict[str, Any]:
     answer = str(response.get("answer") or "")
-    counted, echoed = split_unverified(answer, entry["question"], response.get("unverified_citations") or [])
+    # qa.py already separates echoed citations; split_unverified re-checks each with the same
+    # qa.is_echoed and adds the sentence (a no-op split for the current qa.py).
+    unverified = list(response.get("unverified_citations") or []) + list(response.get("echoed_from_question") or [])
+    counted, echoed = split_unverified(answer, entry["question"], unverified)
     record = {
         "id": entry["id"],
         "category": entry["category"],
