@@ -51,17 +51,17 @@ Not in the previews but part of Phase 2: the **sign in and sign up** screens in 
 
 ## App pages (`d/app.html`)
 
-### Search → Phase 3
+### Search → Phase 3 (Search done in 3a, `feat/phase3a-search`)
 
-| # | Element | What it does |
-|---|---|---|
-| S1 | Search form | One input (1.5px navy stroke, card paper) and the app button |
-| S2 | Translation note | Notice line with the BNS / IPC plate (BNS filled, IPC outlined) and the sentence "BNS 103(1) is IPC 302 … this search used IPC 302" |
-| S3 | "How translation helps" evidence popover | Claim, 30-dot visual (plays once per open), numbers 24/30 vs 4/30, caveat, "Method notes →" to How it works `#translation` |
-| S4 | Results line | Count · ranked by keyword relevance (BM25) · strength is relative to the best match; 2px navy rule under it |
-| S5 | "Why this search method?" evidence popover | nDCG@5 bars (grow 700ms once per open), 0.858 vs 0.708 on 9 questions, p = 0.22 caveat, κ = 0.82 on 81 results, "Method notes →" `#search` |
-| S6 | Result rows | Numbered index with hairlines; case name in Literata; match meter (3 steps + word) on the right; court · year · citation meta; mapping badges (IPC → BNS, "changed" flag, "no BNS mapping in this tool"); Literata snippet with matched terms tinted; "Matched on" line |
-| S7 | Result actions | Client summary, Add to case file, Compare (judge): quiet text buttons, 16px icon nudges 2px, underline grows from the left, same for all three |
+| # | Element | What it does | Real page |
+|---|---|---|---|
+| S1 | Search form | One input (1.5px navy stroke, card paper) and the app button | ✅ 3a: `components/SearchPage.jsx` |
+| S2 | Translation note | Notice line with the BNS / IPC plate (BNS filled, IPC outlined) and the sentence "BNS 103(1) is IPC 302 … this search used IPC 302" | ✅ 3a: `ResultParts.jsx` (`TranslationNotice`, `SectionPlate`) |
+| S3 | "How translation helps" evidence popover | Claim, 30-dot visual (plays once per open), numbers 24/30 vs 4/30, caveat, "Method notes →" to How it works `#translation` | ✅ 3a: `EvidenceVisuals.jsx` (`TranslationEvidence`) |
+| S4 | Results line | Count · ranked by keyword relevance (BM25) · strength is relative to the best match; 2px navy rule under it | ✅ 3a: `SearchPage.jsx` (results line) |
+| S5 | "Why this search method?" evidence popover | nDCG@5 bars (grow 700ms once per open), 0.858 vs 0.708 on 9 questions, p = 0.22 caveat, κ = 0.82 on 81 results, "Method notes →" `#search` | ✅ 3a: `EvidenceVisuals.jsx` (`SearchMethodEvidence`) |
+| S6 | Result rows | Numbered index with hairlines; case name in Literata; match meter (3 steps + word) on the right; court · year · citation meta; mapping badges (IPC → BNS, "changed" flag, "no BNS mapping in this tool"); Literata snippet with matched terms tinted; "Matched on" line | ✅ 3a: `ResultParts.jsx` (`ResultRow`, `MatchMeter`, `SectionBadges`, `Snippet`) |
+| S7 | Result actions | Client summary, Add to case file, Compare (judge): quiet text buttons, 16px icon nudges 2px, underline grows from the left, same for all three | ✅ 3a: `ResultParts.jsx` (`ResultAction`) |
 
 ### Ask → Phase 3
 
@@ -86,14 +86,14 @@ Not in the previews but part of Phase 2: the **sign in and sign up** screens in 
 
 ### Shared app pieces in the previews → Phase 3 (unless marked)
 
-| # | Element | What it does |
-|---|---|---|
-| X1 | Evidence popover component | One popover for every "why can I trust this" trigger: ⓘ + words, focus to heading, Esc / close / outside click, focus returns, one open at a time, bottom sheet below 640px. The mechanics exist from Phase 1 (`Popover.jsx`); the evidence content and visuals are Phase 3 |
-| X2 | Status lines | Caution, Notice, Info, Error, OK, each with a word (DESIGN.md) |
-| X3 | Reference chips, mapping badges, plates | IPC outlined ochre, BNS filled petrol, labels always printed |
-| X4 | Match meter | Three steps plus Strong / Moderate / Weak |
-| X5 | "Method notes →" links | Ordinary links to How it works anchors (page and anchors exist from Phase 1) |
-| X6 | Motion in the app | Bars grow, dots fill, squares settle, each once per popover open; reduced motion shows end states |
+| # | Element | What it does | Status |
+|---|---|---|---|
+| X1 | Evidence popover component | One popover for every "why can I trust this" trigger: ⓘ + words, focus to heading, Esc / close / outside click, focus returns, one open at a time, bottom sheet below 640px. The mechanics exist from Phase 1 (`Popover.jsx`); the evidence content and visuals are Phase 3 | Search done; Ask in 3b |
+| X2 | Status lines | Caution, Notice, Info, Error, OK, each with a word (DESIGN.md) | Search done; Ask in 3b |
+| X3 | Reference chips, mapping badges, plates | IPC outlined ochre, BNS filled petrol, labels always printed | ✅ 3a: `SectionChip.jsx`, `ResultParts.jsx` |
+| X4 | Match meter | Three steps plus Strong / Moderate / Weak | ✅ 3a: `ResultParts.jsx` (`MatchMeter`) |
+| X5 | "Method notes →" links | Ordinary links to How it works anchors (page and anchors exist from Phase 1) | Search done; Ask in 3b |
+| X6 | Motion in the app | Bars grow, dots fill, squares settle, each once per popover open; reduced motion shows end states | Search done; Ask in 3b |
 
 ## Planned elements that are not in the previews
 
@@ -101,12 +101,12 @@ So that nothing is left without a phase, these come from the shape plan, not the
 
 | Element | Phase |
 |---|---|
-| Empty, loading, no-results and error states for Search, Ask and IPC ↔ BNS (shape-plan 2.5) | 3 |
-| Service chip ("Cached answers in use" / "AI service busy"); the empty slot exists in PageHeader from Phase 1 | 3 |
-| "All results scored about the same" Notice; "Not in this tool" Notice on IPC ↔ BNS | 3 |
+| Empty, loading, no-results and error states for Search, Ask and IPC ↔ BNS (shape-plan 2.5) | 3 (Search ✅ 3a; Ask, IPC ↔ BNS in 3b) |
+| Service chip ("Cached answers in use" / "AI service busy"); the empty slot exists in PageHeader from Phase 1 | 3 ✅ 3a (`ServiceStatus.jsx`) |
+| "All results scored about the same" Notice; "Not in this tool" Notice on IPC ↔ BNS | 3 (Search Notice ✅ 3a; IPC ↔ BNS in 3b) |
 | Ctrl+K quick jump (shape-plan 4.6.2, D11) | 3 |
 | Citation hover / focus preview in answers (4.6.3, D12) | 3 |
 | Fixing the answer heading levels and nested cards the detector reports today | 3 |
 | Sign in / sign up restyle and their errors | 2 ✅ |
-| Upload, Compare and Counter-arguments page bodies: not in the previews; Phase 1 gave them PageHeader and tokens only. Suggested: Phase 3, alongside Search, since Compare and Counter-arguments are launched from it | 3 (proposed; to confirm) |
+| Upload, Compare and Counter-arguments page bodies: not in the previews; Phase 1 gave them PageHeader and tokens only. Done alongside Search, since Compare and Counter-arguments are launched from it | 3 ✅ 3a (`DocumentUploadPage.jsx`, `pages/ComparisonPage.jsx`, `pages/CounterArgumentsPage.jsx`) |
 | Dark mode polish (dark tokens exist, unused; the previews are light only) | after Phase 3 (not yet scheduled) |
