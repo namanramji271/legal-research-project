@@ -82,14 +82,16 @@ def test_read_questions_skips_blank_and_comment_lines(tmp_path: Path) -> None:
 
 def test_default_persona_matches_frontend_lawyer_request() -> None:
     """QuestionPage.jsx sends {n_results: QA_RESULT_LIMIT, persona: role, conversation_history: []}
-    for lawyers, with role defaulting to "lawyer"; the script must build the same prompt."""
+    for lawyers, with role defaulting to "lawyer"; the script must build the same prompt.
+    (Phase 3b: the body is built in postAsk; the single-answer ask passes role and [].)"""
     source = (REPO_DIR / "frontend" / "src" / "components" / "QuestionPage.jsx").read_text(encoding="utf-8")
     assert re.search(r'const role = auth\?\.role \|\| "lawyer";', source)
     assert re.search(r"const QA_RESULT_LIMIT = (\d+);", source).group(1) == str(warm.WEBSITE_N_RESULTS)
-    execute_ask = source[source.index("async function executeAsk"):source.index("function handleAsk")]
-    assert "n_results: QA_RESULT_LIMIT" in execute_ask
-    assert "persona: role" in execute_ask
-    assert "conversation_history: []" in execute_ask
+    post_ask = source[source.index("async function postAsk"):source.index("async function postImage")]
+    assert "n_results: QA_RESULT_LIMIT" in post_ask
+    assert re.search(r"async function postAsk\(question, persona, history", post_ask)
+    assert re.search(r"\bpersona,\s*conversation_history: history,", post_ask)
+    assert re.search(r"postAsk\(trimmed, role, \[\],", source)
     assert warm.DEFAULT_PERSONA == "lawyer"
 
 
