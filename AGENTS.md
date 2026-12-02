@@ -852,6 +852,8 @@ prevents it from being accidentally re-added.
   `mark` is the span to underline: no leading "In"/"See", cut to the matched source's respondent).
   echoed_from_question: citations matching no retrieved source and not in the retrieved text, but present in the
   current question (`qa.is_echoed`, not history); they keep `verified` true. QuestionPage shows them as a neutral line.
+- `GET /evidence/qa-check` (backend/evidence.py, D7): backend/eval/results/qa_check_v2_summary.json as is;
+  public, read-only, no Gemini (the Ask "Citations checked" popover). Tests: test_evidence_qa_check.py.
 - bns_equivalents (mapping.bns_equivalents(), CSV + confirmed extras, read-only): per IPC
   section {ipc, bns, title, changed, note}. changed is true only for a real change (currently
   IPC 103, 105, 303, 304, 304A); "Wording retained" and "substance unchanged" (300) are
