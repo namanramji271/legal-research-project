@@ -13,10 +13,10 @@ const MARKS = {
   info: null,
 };
 
-export default function StatusLine({ level = "info", word, children, as: Tag = "p", className = "", action = null }) {
+export default function StatusLine({ level = "info", word, children, as: Tag = "p", className = "", action = null, mark }) {
   return (
     <Tag className={`status-line status-${level}${className ? ` ${className}` : ""}`}>
-      {MARKS[level]}
+      {mark === undefined ? MARKS[level] : mark}
       <span className="status-text">
         {word && <strong>{word}</strong>}
         {word && children ? " " : null}
