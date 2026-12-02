@@ -73,16 +73,16 @@ Not in the previews but part of Phase 2: the **sign in and sign up** screens in 
 | Q4 | Answer | Literata, headings in the interface face, citations lightly tinted; "Show full answer" / "Show less" toggle (`aria-expanded`, keeps the button in place, never ends on an orphan heading) | ✅ 3b: `AskParts.jsx` (`AnswerText`, `CitationRef`), `utils/askText.js` |
 | Q5 | Sources | "Judgments this answer used": case name and citation per row | ✅ 3b: `AskParts.jsx` (`SourcesList`, rows are the 3a `ResultRow`) |
 
-### IPC ↔ BNS → Phase 3
+### IPC ↔ BNS → Phase 3 (done in 3c, `feat/phase3c-mapping`)
 
-| # | Element | What it does |
-|---|---|---|
-| M1 | Lookup | IPC / BNS segmented control, number field, Look up |
-| M2 | Collision warning | Caution block with a full amber border: "Section 103 means different things in the two codes", both titles, the note on how search treats it |
-| M3 | Map line | Large BNS / IPC plate and the title |
-| M4 | "Cases in this collection" | Bar chart of judgments per decision year for the section, axis, peak year |
-| M5 | "Most specific first" | Top cases, fewest IPC sections first, then most recent |
-| M6 | "What changed" law-change slider | Range moves from IPC 304 to BNS 105 text; removed words (ochre, struck) and added words (petrol tint) flip in reading order; status line; summary; India Code source line |
+| # | Element | What it does | Real page |
+|---|---|---|---|
+| M1 | Lookup | IPC / BNS segmented control, number field, Look up | ✅ 3c: `MappingParts.jsx` (`CodeToggle`), `MappingLookup.jsx` (accepts "IPC 302", "304a") |
+| M2 | Collision warning | Caution block with a full amber border: "Section 103 means different things in the two codes", both titles, the note on how search treats it | ✅ 3c: `MappingParts.jsx` (`CollisionCaution`; collisions from the API, e.g. 34 and 302) |
+| M3 | Map line | Large BNS / IPC plate and the title | ✅ 3c: `MappingParts.jsx` (`MapLine`, the 3a `SectionPlate`) |
+| M4 | "Cases in this collection" | Bar chart of judgments per decision year for the section, axis, peak year | ✅ 3c: `MappingParts.jsx` (`YearChart`; `cases.by_year` on /mapping/detail) |
+| M5 | "Most specific first" | Top cases, fewest IPC sections first, then most recent | ✅ 3c: `MappingParts.jsx` (`TopCases`; Search link for lawyer / judge) |
+| M6 | "What changed" law-change slider | Range moves from IPC 304 to BNS 105 text; removed words (ochre, struck) and added words (petrol tint) flip in reading order; status line; summary; India Code source line | ✅ 3c: `MappingParts.jsx` (`LawChange`, one change per arrow step; plus `OfficialTexts`) |
 
 ### Shared app pieces in the previews → Phase 3 (unless marked)
 
@@ -101,10 +101,10 @@ So that nothing is left without a phase, these come from the shape plan, not the
 
 | Element | Phase |
 |---|---|
-| Empty, loading, no-results and error states for Search, Ask and IPC ↔ BNS (shape-plan 2.5) | 3 (Search ✅ 3a; Ask ✅ 3b; IPC ↔ BNS not yet) |
+| Empty, loading, no-results and error states for Search, Ask and IPC ↔ BNS (shape-plan 2.5) | 3 ✅ (Search 3a; Ask 3b; IPC ↔ BNS 3c: the overview is the empty state, skeleton, Error with Try again) |
 | Service chip ("Cached answers in use" / "AI service busy"); the empty slot exists in PageHeader from Phase 1 | 3 ✅ 3a (`ServiceStatus.jsx`) |
-| "All results scored about the same" Notice; "Not in this tool" Notice on IPC ↔ BNS | 3 (Search Notice ✅ 3a; IPC ↔ BNS in 3b) |
-| Ctrl+K quick jump (shape-plan 4.6.2, D11) | 3 |
+| "All results scored about the same" Notice; "Not in this tool" Notice on IPC ↔ BNS | 3 ✅ (Search Notice 3a; IPC ↔ BNS 3c: `NotInTool`, with the covered sections below) |
+| Ctrl+K quick jump (shape-plan 4.6.2, D11) | 3 ✅ 3c: `components/QuickJump.jsx`, `quickJump.js`; sidebar "Jump to… Ctrl K" |
 | Citation hover / focus preview in answers (4.6.3, D12) | 3 ✅ 3b: `AskParts.jsx` (`CitationRef`; passage from `source_details[].passage`) |
 | Fixing the answer heading levels and nested cards the detector reports today | 3 ✅ 3b for Ask (hidden h2 "Answer", answer headings h3/h4; detector clean) |
 | Sign in / sign up restyle and their errors | 2 ✅ |
