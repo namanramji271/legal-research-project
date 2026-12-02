@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { pageTitle } from "./brand.js";
 import DashboardPage from "./DashboardPage.jsx";
 import DocumentUploadPage from "./DocumentUploadPage.jsx";
 import MappingLookup from "./components/MappingLookup.jsx";
@@ -11,6 +12,17 @@ import SignupPage from "./pages/SignupPage.jsx";
 import ComparisonPage from "./pages/ComparisonPage.jsx";
 import CounterArgumentsPage from "./pages/CounterArgumentsPage.jsx";
 import "./App.css";
+
+// Browser tab title per page (APP_NAME from brand.js).
+const PAGE_TITLES = {
+  dashboard: "",
+  mapping: "IPC ↔ BNS",
+  search: "Search",
+  question: "Ask",
+  upload: "Upload",
+  compare: "Compare",
+  "counter-arguments": "Counter-arguments",
+};
 
 
 function App() {
@@ -33,6 +45,14 @@ function App() {
   const [searchFocus, setSearchFocus] = useState(null);
 
   const isLawyerOrJudge = auth?.role === "lawyer" || auth?.role === "judge";
+
+  useEffect(() => {
+    if (!auth) {
+      document.title = pageTitle(authView === "signup" ? "Sign up" : "Sign in");
+      return;
+    }
+    document.title = pageTitle(PAGE_TITLES[activePage]);
+  }, [auth, authView, activePage]);
 
   function handleNavigate(page) {
     if ((page === "search" || page === "upload") && !isLawyerOrJudge) {
