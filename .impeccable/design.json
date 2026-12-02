@@ -1,0 +1,738 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T04:37:39+00:00",
+  "title": "Design System: LexBridge",
+  "extensions": {
+    "colorMeta": {
+      "fresh-paper": {
+        "role": "neutral",
+        "displayName": "Fresh Paper",
+        "canonical": "#f6f7f6",
+        "tonalRamp": [
+          "#52555c",
+          "#808388",
+          "#b0b1b4",
+          "#f6f7f6",
+          "#f9f9f9",
+          "#fbfbfb",
+          "#fdfdfd",
+          "#fefefe"
+        ]
+      },
+      "card-paper": {
+        "role": "neutral",
+        "displayName": "Card Paper",
+        "canonical": "#fcfcfb",
+        "tonalRamp": [
+          "#53565e",
+          "#84868a",
+          "#b4b5b8",
+          "#fcfcfb",
+          "#fdfdfc",
+          "#fefefd",
+          "#fefefe",
+          "#ffffff"
+        ]
+      },
+      "shade-paper": {
+        "role": "neutral",
+        "displayName": "Shade Paper",
+        "canonical": "#eceeed",
+        "tonalRamp": [
+          "#4e5259",
+          "#7c7e84",
+          "#a8abae",
+          "#eceeed",
+          "#f2f3f2",
+          "#f6f7f7",
+          "#fafbfa",
+          "#fdfdfd"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#d8dcdf",
+        "tonalRamp": [
+          "#484c55",
+          "#72767c",
+          "#9a9ea4",
+          "#d8dcdf",
+          "#e4e6e9",
+          "#edeff1",
+          "#f5f6f7",
+          "#fbfcfc"
+        ]
+      },
+      "navy-ink": {
+        "role": "primary",
+        "displayName": "Navy Ink",
+        "canonical": "#102043",
+        "tonalRamp": [
+          "#0c1426",
+          "#0e182e",
+          "#0e1b37",
+          "#102043",
+          "#58637b",
+          "#939baa",
+          "#c3c7d0",
+          "#e7e9ec"
+        ]
+      },
+      "slate-ink": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "#4a5266",
+        "tonalRamp": [
+          "#1e2331",
+          "#2a3040",
+          "#373e4f",
+          "#4a5266",
+          "#808694",
+          "#aeb1ba",
+          "#d2d4d9",
+          "#edeef0"
+        ]
+      },
+      "faint-grey": {
+        "role": "neutral",
+        "displayName": "Faint Grey",
+        "canonical": "#8a909c",
+        "tonalRamp": [
+          "#313641",
+          "#4a505b",
+          "#646975",
+          "#8a909c",
+          "#adb1ba",
+          "#cacdd2",
+          "#e2e3e6",
+          "#f3f4f5"
+        ]
+      },
+      "brass-accent": {
+        "role": "neutral",
+        "displayName": "Brass Accent",
+        "canonical": "#a17f2b",
+        "tonalRamp": [
+          "#38311f",
+          "#564722",
+          "#745d26",
+          "#a17f2b",
+          "#bda56b",
+          "#d5c5a0",
+          "#e8dfca",
+          "#f6f2ea"
+        ]
+      },
+      "ipc-ochre": {
+        "role": "secondary",
+        "displayName": "Ipc Ochre",
+        "canonical": "#7a5a1e",
+        "tonalRamp": [
+          "#2c261b",
+          "#42341c",
+          "#59441d",
+          "#7a5a1e",
+          "#a28c62",
+          "#c3b59a",
+          "#ded6c7",
+          "#f2eee8"
+        ]
+      },
+      "ipc-ochre-tint": {
+        "role": "secondary",
+        "displayName": "Ipc Ochre Tint",
+        "canonical": "#f1e5c9",
+        "tonalRamp": [
+          "#504f4f",
+          "#7e7a72",
+          "#aca594",
+          "#f1e5c9",
+          "#f5edd9",
+          "#f9f3e7",
+          "#fcf8f2",
+          "#fefcfa"
+        ]
+      },
+      "bns-petrol": {
+        "role": "secondary",
+        "displayName": "Bns Petrol",
+        "canonical": "#235a68",
+        "tonalRamp": [
+          "#122631",
+          "#173441",
+          "#1c4451",
+          "#235a68",
+          "#658c95",
+          "#9cb5bb",
+          "#c8d6d9",
+          "#e9eef0"
+        ]
+      },
+      "bns-petrol-tint": {
+        "role": "secondary",
+        "displayName": "Bns Petrol Tint",
+        "canonical": "#d7e7ea",
+        "tonalRamp": [
+          "#485058",
+          "#717b82",
+          "#9aa6ac",
+          "#d7e7ea",
+          "#e3eef0",
+          "#edf4f6",
+          "#f5f9fa",
+          "#fbfdfd"
+        ]
+      },
+      "caution-amber": {
+        "role": "tertiary",
+        "displayName": "Caution Amber",
+        "canonical": "#c78812",
+        "tonalRamp": [
+          "#433318",
+          "#694c16",
+          "#8f6414",
+          "#c78812",
+          "#d8ac59",
+          "#e6c994",
+          "#f1e1c4",
+          "#f9f3e7"
+        ]
+      },
+      "caution-ink": {
+        "role": "tertiary",
+        "displayName": "Caution Ink",
+        "canonical": "#7a5206",
+        "tonalRamp": [
+          "#2c2314",
+          "#423010",
+          "#593e0c",
+          "#7a5206",
+          "#a28651",
+          "#c3b18f",
+          "#ded4c1",
+          "#f2eee6"
+        ]
+      },
+      "caution-tint": {
+        "role": "tertiary",
+        "displayName": "Caution Tint",
+        "canonical": "#f9e8c3",
+        "tonalRamp": [
+          "#52504d",
+          "#827c6e",
+          "#b2a790",
+          "#f9e8c3",
+          "#fbefd5",
+          "#fcf5e4",
+          "#fef9f0",
+          "#fefdf9"
+        ]
+      },
+      "notice-ink": {
+        "role": "tertiary",
+        "displayName": "Notice Ink",
+        "canonical": "#4a5266",
+        "tonalRamp": [
+          "#1e2331",
+          "#2a3040",
+          "#373e4f",
+          "#4a5266",
+          "#808694",
+          "#aeb1ba",
+          "#d2d4d9",
+          "#edeef0"
+        ]
+      },
+      "notice-tint": {
+        "role": "tertiary",
+        "displayName": "Notice Tint",
+        "canonical": "#eceeed",
+        "tonalRamp": [
+          "#4e5259",
+          "#7c7e84",
+          "#a8abae",
+          "#eceeed",
+          "#f2f3f2",
+          "#f6f7f7",
+          "#fafbfa",
+          "#fdfdfd"
+        ]
+      },
+      "info-ink": {
+        "role": "tertiary",
+        "displayName": "Info Ink",
+        "canonical": "#4a5266",
+        "tonalRamp": [
+          "#1e2331",
+          "#2a3040",
+          "#373e4f",
+          "#4a5266",
+          "#808694",
+          "#aeb1ba",
+          "#d2d4d9",
+          "#edeef0"
+        ]
+      },
+      "error-oxblood": {
+        "role": "tertiary",
+        "displayName": "Error Oxblood",
+        "canonical": "#7c1d2b",
+        "tonalRamp": [
+          "#2d131f",
+          "#441622",
+          "#5a1926",
+          "#7c1d2b",
+          "#a3616b",
+          "#c499a0",
+          "#dec6ca",
+          "#f2e8ea"
+        ]
+      },
+      "error-tint": {
+        "role": "tertiary",
+        "displayName": "Error Tint",
+        "canonical": "#f6e0e2",
+        "tonalRamp": [
+          "#524e56",
+          "#80787e",
+          "#b0a1a6",
+          "#f6e0e2",
+          "#f9e9eb",
+          "#fbf1f2",
+          "#fdf7f8",
+          "#fefcfc"
+        ]
+      },
+      "ok-green": {
+        "role": "tertiary",
+        "displayName": "Ok Green",
+        "canonical": "#2f6b48",
+        "tonalRamp": [
+          "#162b28",
+          "#1d3d31",
+          "#244f3a",
+          "#2f6b48",
+          "#6d977f",
+          "#a1bcad",
+          "#cbdad1",
+          "#eaf0ed"
+        ]
+      },
+      "focus-blue": {
+        "role": "tertiary",
+        "displayName": "Focus Blue",
+        "canonical": "#2b5bd1",
+        "tonalRamp": [
+          "#152651",
+          "#1b3576",
+          "#21449a",
+          "#2b5bd1",
+          "#6b8cdf",
+          "#a0b5ea",
+          "#cad6f4",
+          "#eaeffa"
+        ]
+      },
+      "navy-field": {
+        "role": "primary",
+        "displayName": "Navy Field",
+        "canonical": "#102043",
+        "tonalRamp": [
+          "#0c1426",
+          "#0e182e",
+          "#0e1b37",
+          "#102043",
+          "#58637b",
+          "#939baa",
+          "#c3c7d0",
+          "#e7e9ec"
+        ]
+      },
+      "navy-field-raised": {
+        "role": "primary",
+        "displayName": "Navy Field Raised",
+        "canonical": "#172a52",
+        "tonalRamp": [
+          "#0f172b",
+          "#111c36",
+          "#132241",
+          "#172a52",
+          "#5d6a86",
+          "#979fb1",
+          "#c5cad4",
+          "#e8eaee"
+        ]
+      },
+      "on-field": {
+        "role": "neutral",
+        "displayName": "On Field",
+        "canonical": "#f1f3f6",
+        "tonalRamp": [
+          "#50535c",
+          "#7e8188",
+          "#acafb4",
+          "#f1f3f6",
+          "#f5f7f9",
+          "#f9fafb",
+          "#fcfcfd",
+          "#fefefe"
+        ]
+      },
+      "on-field-muted": {
+        "role": "neutral",
+        "displayName": "On Field Muted",
+        "canonical": "#c0cce4",
+        "tonalRamp": [
+          "#414857",
+          "#666e7f",
+          "#8a93a7",
+          "#c0cce4",
+          "#d3dbec",
+          "#e3e8f3",
+          "#eff2f8",
+          "#f9fafc"
+        ]
+      },
+      "field-ochre": {
+        "role": "secondary",
+        "displayName": "Field Ochre",
+        "canonical": "#e6c57e",
+        "tonalRamp": [
+          "#4d4638",
+          "#786a4c",
+          "#a48e60",
+          "#e6c57e",
+          "#eed6a5",
+          "#f4e5c5",
+          "#f9f0df",
+          "#fcf9f2"
+        ]
+      },
+      "field-petrol": {
+        "role": "secondary",
+        "displayName": "Field Petrol",
+        "canonical": "#8fd0dc",
+        "tonalRamp": [
+          "#334954",
+          "#4d707b",
+          "#6796a2",
+          "#8fd0dc",
+          "#b1dee6",
+          "#cdeaef",
+          "#e3f3f6",
+          "#f4fafc"
+        ]
+      },
+      "field-focus": {
+        "role": "tertiary",
+        "displayName": "Field Focus",
+        "canonical": "#b8cdfb",
+        "tonalRamp": [
+          "#3f485e",
+          "#626e8a",
+          "#8494b8",
+          "#b8cdfb",
+          "#cddcfc",
+          "#dfe8fd",
+          "#edf2fe",
+          "#f8faff"
+        ]
+      },
+      "field-sheet": {
+        "role": "primary",
+        "displayName": "Field Sheet",
+        "canonical": "#203654",
+        "tonalRamp": [
+          "#111b2b",
+          "#162237",
+          "#1a2a43",
+          "#203654",
+          "#637287",
+          "#9ba5b2",
+          "#c7cdd4",
+          "#e9ebee"
+        ]
+      },
+      "caution-on": {
+        "role": "tertiary",
+        "displayName": "Caution On",
+        "canonical": "#1a1405",
+        "tonalRamp": [
+          "#101014",
+          "#121210",
+          "#16120b",
+          "#1a1405",
+          "#5f5a50",
+          "#98958e",
+          "#c6c4c0",
+          "#e8e8e6"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-number": {
+        "displayName": "Display Number",
+        "purpose": "Giant section number in the tracing hero; once per page."
+      },
+      "display-hero": {
+        "displayName": "Display Hero",
+        "purpose": "Landing h1."
+      },
+      "headline-section": {
+        "displayName": "Section Headline",
+        "purpose": "Landing section h2s and close band."
+      },
+      "title-page": {
+        "displayName": "Page Title",
+        "purpose": "App page titles; the in-app ceiling (26px)."
+      },
+      "title-block": {
+        "displayName": "Block Title",
+        "purpose": "App block headings."
+      },
+      "body-landing": {
+        "displayName": "Landing Body",
+        "purpose": "Landing prose."
+      },
+      "body-ui": {
+        "displayName": "Interface Body",
+        "purpose": "App interface text (15px)."
+      },
+      "reading": {
+        "displayName": "Reading",
+        "purpose": "Statute, answer and question text (Literata 17.5px / 1.7)."
+      },
+      "reading-title": {
+        "displayName": "Case Name",
+        "purpose": "Case names in rows and lists."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Meta, actions, triggers, controls (13.5px)."
+      },
+      "fine": {
+        "displayName": "Fine",
+        "purpose": "Axis labels, matched terms, case meta (12.5px)."
+      },
+      "reading-showcase": {
+        "displayName": "Reading Showcase",
+        "purpose": "Landing lens statute text only."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Landing buttons, app search and look-up fields (16px, 700)."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "LexBridge wordmark and the 481 scope figure."
+      }
+    },
+    "shadows": [
+      {
+        "name": "resting",
+        "value": "0 1px 2px rgb(16 32 67 / 0.06), 0 6px 16px -10px rgb(16 32 67 / 0.22)",
+        "purpose": "Landing cards, lens and translation stages."
+      },
+      {
+        "name": "raised",
+        "value": "0 2px 4px rgb(16 32 67 / 0.06), 0 18px 32px -18px rgb(16 32 67 / 0.32)",
+        "purpose": "Hovered feature card; evidence popovers."
+      },
+      {
+        "name": "on-field",
+        "value": "0 30px 60px -36px rgb(0 0 0 / 0.7)",
+        "purpose": "Tracing stage on the navy field."
+      },
+      {
+        "name": "on-field-panel",
+        "value": "0 24px 48px -30px rgb(0 0 0 / 0.65)",
+        "purpose": "Section-box result panel on the navy field."
+      },
+      {
+        "name": "sheet-edge",
+        "value": "18px 0 30px -22px rgb(0 0 0 / 0.7)",
+        "purpose": "Leading edge of the BNS sheet."
+      },
+      {
+        "name": "handle",
+        "value": "0 4px 12px -4px rgb(16 32 67 / 0.5)",
+        "purpose": "Translation-slider grip."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Movement: lifts, nudges, underline growth, number flips."
+      },
+      {
+        "name": "colour",
+        "value": "150-180ms ease-out",
+        "purpose": "Colour and background changes."
+      },
+      {
+        "name": "small-transform",
+        "value": "220-260ms",
+        "purpose": "Icon nudge, underline, grip scale."
+      },
+      {
+        "name": "card",
+        "value": "320ms",
+        "purpose": "Feature-card lift and tilt."
+      },
+      {
+        "name": "tracing-play",
+        "value": "1600ms after 700ms, once",
+        "purpose": "Hero renumbering demo; end state under reduced motion."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all animations/transitions 1ms, no delay; tilt off",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "880px"
+      },
+      {
+        "name": "sheet",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Navy pill for the main landing action; 8px-radius in the app.",
+      "html": "<button class=\"ds-btn-primary\">Try it</button>",
+      "css": ".ds-btn-primary{background:#102043;color:#f6f7f6;border:1.5px solid #102043;border-radius:999px;padding:.75rem 1.35rem;font:700 1rem/1.2 \"Albert Sans\",\"Segoe UI\",sans-serif;cursor:pointer;transition:background-color 180ms ease-out}.ds-btn-primary:hover{background:color-mix(in oklab,#102043 86%,#a17f2b)}.ds-btn-primary:focus-visible{outline:2px solid #2b5bd1;outline-offset:3px}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary action: outlined navy pill.",
+      "html": "<button class=\"ds-btn-quiet\">Sign in</button>",
+      "css": ".ds-btn-quiet{background:transparent;color:#102043;border:1.5px solid #102043;border-radius:999px;padding:.75rem 1.35rem;font:700 1rem/1.2 \"Albert Sans\",\"Segoe UI\",sans-serif;cursor:pointer;transition:background-color 180ms ease-out}.ds-btn-quiet:hover{background:#eceeed}.ds-btn-quiet:focus-visible{outline:2px solid #2b5bd1;outline-offset:3px}"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "App text field: card paper, 1.5px navy stroke, 8px radius.",
+      "html": "<input class=\"ds-input\" value=\"BNS 103 sudden fight\" aria-label=\"Search query\">",
+      "css": ".ds-input{background:#fcfcfb;color:#102043;border:1.5px solid #102043;border-radius:8px;padding:.6rem .85rem;font:400 1rem \"Albert Sans\",\"Segoe UI\",sans-serif;caret-color:#102043}.ds-input:focus-visible{outline:2px solid #2b5bd1;outline-offset:2px}"
+    },
+    {
+      "name": "IPC → BNS Badge",
+      "kind": "chip",
+      "refersTo": "chip-ipc",
+      "description": "IPC outlined in ochre, BNS filled with petrol tint; labels always printed.",
+      "html": "<span class=\"ds-badge\"><span class=\"ds-chip ds-ipc\"><small>IPC</small> 302</span><span class=\"ds-arrow\" aria-hidden=\"true\">→</span><span class=\"ds-chip ds-bns\"><small>BNS</small> 103(1)</span></span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;gap:.35rem;font:600 .845rem \"Albert Sans\",\"Segoe UI\",sans-serif}.ds-chip{padding:.12em .42em;border-radius:4px;border:1px solid transparent;font-variant-numeric:tabular-nums}.ds-chip small{font-size:max(.74em,.7rem)}.ds-ipc{color:#7a5a1e;border-color:color-mix(in oklab,#7a5a1e 55%,transparent)}.ds-bns{color:#235a68;background:#d7e7ea;border-color:color-mix(in oklab,#235a68 30%,transparent)}.ds-arrow{color:#8a909c}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Navy field sidebar; current item filled on-field.",
+      "html": "<nav class=\"ds-side\" aria-label=\"Main\"><a href=\"#\" aria-current=\"page\">Search</a><a href=\"#\">Ask</a><a href=\"#\">IPC ↔ BNS</a></nav>",
+      "css": ".ds-side{background:#102043;padding:1rem .9rem;display:grid;gap:.15rem;width:15rem}.ds-side a{color:#f1f3f6;text-decoration:none;font:600 .94rem \"Albert Sans\",\"Segoe UI\",sans-serif;padding:.55rem .7rem;border-radius:8px;transition:background-color 160ms ease-out}.ds-side a:hover{background:#172a52}.ds-side a[aria-current=page]{background:#f1f3f6;color:#102043}.ds-side a:focus-visible{outline:2px solid #b8cdfb;outline-offset:3px}"
+    },
+    {
+      "name": "Caution Status",
+      "kind": "custom",
+      "refersTo": "status-caution",
+      "description": "Collision / unverified / declined: a word, a mark and a full amber border.",
+      "html": "<p class=\"ds-caution\"><span aria-hidden=\"true\">!</span><strong>Collision:</strong> section 103 means different things in the two codes.</p>",
+      "css": ".ds-caution{display:flex;align-items:center;gap:.55rem;margin:0;padding:.55rem .75rem;border-radius:8px;background:#f9e8c3;border:1px solid #c78812;color:#102043;font:400 .94rem/1.5 \"Albert Sans\",\"Segoe UI\",sans-serif}.ds-caution span{display:inline-grid;place-items:center;width:1.25rem;height:1.25rem;border-radius:50%;background:#c78812;color:#1a1405;font-weight:800;font-size:.8rem}"
+    },
+    {
+      "name": "Result Action",
+      "kind": "button",
+      "refersTo": "result-action",
+      "description": "Quiet text action with icon nudge and growing underline.",
+      "html": "<button class=\"ds-act\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><rect x=\"3.5\" y=\"4.5\" width=\"7\" height=\"15\" rx=\"1\"/><rect x=\"13.5\" y=\"4.5\" width=\"7\" height=\"15\" rx=\"1\"/></svg><span>Compare</span></button>",
+      "css": ".ds-act{position:relative;display:inline-flex;align-items:center;gap:.4rem;border:0;background:transparent;padding:.35rem .5rem;border-radius:6px;font:600 .845rem \"Albert Sans\",\"Segoe UI\",sans-serif;color:#4a5266;cursor:pointer;transition:color 160ms ease-out,background-color 160ms ease-out}.ds-act svg{width:1rem;height:1rem;transition:transform 220ms cubic-bezier(.16,1,.3,1)}.ds-act::after{content:\"\";position:absolute;left:.5rem;right:.5rem;bottom:.22rem;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform 260ms cubic-bezier(.16,1,.3,1)}.ds-act:hover,.ds-act:focus-visible{color:#102043;background:color-mix(in oklab,#102043 5%,transparent)}.ds-act:hover::after,.ds-act:focus-visible::after{transform:scaleX(1)}.ds-act:hover svg,.ds-act:focus-visible svg{transform:translateX(2px)}.ds-act:focus-visible{outline:2px solid #2b5bd1;outline-offset:1px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Annotated Section",
+    "overview": "LexBridge is a working tool for lawyers and judges who must read old precedent under a new code. The system treats the **section number** as the protagonist: set huge on a navy field in the hero, then quietly carried as an IPC → BNS badge on every result, answer and mapping line. Everything else is paper and ink: a crisp, cool off-white page, navy text, fine grey rules, and serif reading text that is allowed to be generous because that is where the work happens.\n\nTwo registers share one palette. The **landing** is bold: heavy Albert Sans headlines, a navy field, a tracing-paper slider that renumbers 302 → 103(1). The **app** is restrained and dense: a navy sidebar, a compact ruled page header, numbered result rows with hairlines (a law report index, not a card grid), and one modest type scale. Marginal notes borrowed from a bare act sit beside landing sections and cite, rather than label.\n\nThe system is honest by construction: every state carries a word, a shape and a level; IPC and BNS are never told apart by colour alone; nothing animates inside reading text; and every number on screen is real project data.",
+    "keyCharacteristics": [
+      "Fresh paper (#f6f7f6) and navy ink (#102043); brass only as a fine accent.",
+      "IPC = ochre, outlined. BNS = petrol, filled. Code label always shown.",
+      "Section numbers are the hero on the landing and a badge everywhere else.",
+      "Dense, ruled result index in the app; generous Literata for legal text.",
+      "One authored motion moment per surface; full reduced-motion fallbacks."
+    ],
+    "rules": [
+      {
+        "name": "The Two Codes Rule",
+        "body": "IPC is ochre and outlined; BNS is petrol and filled; the words \"IPC\" and \"BNS\" are always printed. Shape and label carry the meaning; colour only confirms it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Brand Navy Rule",
+        "body": "Navy belongs to text, headings and primary actions. No status, code or data colour may be a navy or blue that competes with it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Faint Grey Rule",
+        "body": "Faint Grey (3:1) is never used for text. Anything a reader needs is Slate Ink or darker.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fine Brass Rule",
+        "body": "Brass appears as a hairline or a tint, never as a border-plus-fill highlight. A hover never turns anything gold.",
+        "section": "colors"
+      },
+      {
+        "name": "The Earned Size Rule",
+        "body": "Display sizes appear only in the landing hero, the giant section number, landing section headings and the close. Inside the app nothing exceeds the 26px page title.",
+        "section": "typography"
+      },
+      {
+        "name": "The Reading Serif Rule",
+        "body": "Anything a lawyer reads as law or precedent (statute, judgment snippet, answer, case name) is Literata at 1.04–1.1rem with line height 1.65–1.7. Interface chrome is never Literata.",
+        "section": "typography"
+      },
+      {
+        "name": "The Numbers Align Rule",
+        "body": "Section numbers, years and counts use lining tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-At-Rest Rule",
+        "body": "App surfaces are flat with hairlines. Shadow is reserved for things that float (popovers) or for the landing's showcase surfaces.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** print \"IPC\" and \"BNS\" on every section reference, with IPC outlined in ochre and BNS filled in petrol.",
+      "**Do** keep Navy Ink (#102043) for text, headings and primary actions only.",
+      "**Do** set legal text (statute, snippet, answer, case names) in Literata at 1.04–1.1rem with 1.65–1.7 line height and a 68ch measure.",
+      "**Do** give every state a word, a shape or icon, and a level (Caution, Notice, Info, Error, OK).",
+      "**Do** use hairlines and numbered rows for dense lists; reserve cards for the landing's showcase surfaces.",
+      "**Do** show focus with a 2px Focus Blue ring, and make every slider, toggle and popover work by keyboard.",
+      "**Do** use only real project data in every visual."
+    ],
+    "donts": [
+      "**Don't** use a gold or brass border, fill or glow as a hover state.",
+      "**Don't** put a kicker or eyebrow label above a heading; marginal notes sit beside, and disappear on small screens.",
+      "**Don't** use a one-sided accent bar on a rounded box; use a full border, a tint or a leading icon.",
+      "**Don't** tell IPC and BNS apart by colour alone, and don't use red/green or any navy-like blue for them.",
+      "**Don't** use Faint Grey (#8a909c) for text.",
+      "**Don't** use display sizes inside the app; the 26px page title is the ceiling.",
+      "**Don't** nest cards; previews inside a card are flattened to rules.",
+      "**Don't** animate reading text, fade content in on scroll, or let a slider reflow its content while dragging.",
+      "**Don't** use gradient text, decorative glass, stock photos, gavels, scales or marble.",
+      "**Don't** let a click outside a slider's handle move the slider."
+    ]
+  }
+}
