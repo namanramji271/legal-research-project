@@ -25,6 +25,7 @@ import gemini
 from mapping import bns_equivalents
 from query_translation import prompt_note, translate_query
 from search import retrieve_cases
+from eval.refusal_patterns import is_insufficient_context
 
 
 
@@ -307,7 +308,7 @@ def _citation_mentions(answer_text: str) -> list[dict]:
         right = _party_words(match.group("right"))
         if left and right:
             found.append({"kind": "party", "start": match.start(), "text": match.group().strip(),
-                          "key": (left, right)})
+                          "key": (left, right), "right_end": match.end()})
     found.sort(key=lambda m: m["start"])
     unique, seen = [], set()
     for mention in found:
@@ -390,6 +391,58 @@ def classify_citations(
             unverified.append(mention["text"])
     return {"unverified_citations": unverified, "cited_via_sources": via_sources,
             "echoed_from_question": echoed}
+
+
+def citation_mentions(
+    answer_text: str,
+    known_case_names: list[str],
+    source_texts: list[str] | None = None,
+    question: str | None = None,
+) -> list[dict]:
+    """Each citation-like string in the answer, in text order, with the outcome
+    classify_citations() gives it: "source" (matches a retrieved case, named in case_name),
+    "via_sources", "echoed" or "unverified". For display (marking citations in the answer
+    text); it reads the checker's own steps and decides nothing new."""
+    sources = [(name, _source_keys(name)) for name in dict.fromkeys(known_case_names)]
+    texts = [t for t in (source_texts or []) if t]
+    found = []
+    for mention in _citation_mentions(answer_text):
+        case_name = next((name for name, keys in sources if _matches_source(mention, keys)), None)
+        if case_name:
+            status = "source"
+        elif _in_source_text(mention, texts):
+            status = "via_sources"
+        elif question and is_echoed(mention["text"], question):
+            status = "echoed"
+        else:
+            status = "unverified"
+        found.append({"text": mention["text"], "status": status, "case_name": case_name,
+                      "mark": _mark_text(answer_text, mention, dict(sources).get(case_name))})
+    return found
+
+
+def _mark_text(answer_text: str, mention: dict, source: dict | None) -> str:
+    """The part of a mention to underline in the answer: a party name without leading
+    sentence words ("In", "See"), and, when it matched a source, without the capitalised words
+    that ran on after that source's respondent ("... State of U. P. the Court" -> "... U. P.")."""
+    text = mention["text"]
+    if mention["kind"] != "party":
+        return text
+    words = text.split(" ")
+    while len(words) > 1 and words[0].lower() in _LEADING_FILLER:
+        words.pop(0)
+    if source and source.get("parties"):
+        wanted = len(source["parties"][1].split())
+        split = next((i for i, w in enumerate(words) if re.fullmatch(r"versus|vs\.?|v\.?", w, re.I)), None)
+        if split is not None:
+            kept, count = words[: split + 1], 0
+            for word in words[split + 1:]:
+                if count >= wanted:
+                    break
+                kept.append(word)
+                count += len(_party_words(word).split())
+            words = kept
+    return " ".join(words)
 
 
 def extract_cited_cases(answer_text: str, known_case_names: list[str]) -> list[str]:
@@ -492,6 +545,8 @@ def ask_question(
             "echoed_from_question": [],
             "translations": translations,
             "source_details": [],
+            "answer_kind": "declined",
+            "citation_mentions": [],
         }
 
     prompt = build_prompt(
@@ -525,15 +580,25 @@ def ask_question(
         "translations": translations,
         "source_details": source_details(chunks),
         "answer_source": "cache" if from_cache else "gemini",
+        # D1: a decline ("not enough information", "no information about ...") is a state the
+        # page shows, detected with the same patterns the QA evals use.
+        "answer_kind": "declined" if is_insufficient_context(answer_text) else "answer",
+        "citation_mentions": citation_mentions(answer_text, known_case_names, source_texts,
+                                               question=question),
     }
     if from_cache:
         result["cached_at"] = response.cached_at
     return result
 
 
+PASSAGE_MAX_CHARS = 400
+
+
 def source_details(chunks: list[dict]) -> list[dict]:
     """Per retrieved case (cited cases are among them), once, in retrieval order: its IPC
-    sections and their BNS equivalents, so the Q&A page can show the same badges as /search."""
+    sections and their BNS equivalents, so the Q&A page can show the same badges as /search,
+    plus court, year and the passage Search shows for that chunk (its snippet, at most 200
+    characters) for the citation preview."""
     details, seen = [], set()
     for chunk in chunks:
         name = chunk.get("case_name")
@@ -542,7 +607,9 @@ def source_details(chunks: list[dict]) -> list[dict]:
         seen.add(name)
         sections = list(chunk.get("ipc_sections") or [])
         details.append({"case_name": name, "ipc_sections": sections,
-                        "bns_equivalents": bns_equivalents(sections)})
+                        "bns_equivalents": bns_equivalents(sections),
+                        "court": chunk.get("court") or "", "year": chunk.get("year"),
+                        "passage": (chunk.get("snippet") or "")[:PASSAGE_MAX_CHARS]})
     return details
 
 

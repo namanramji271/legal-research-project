@@ -842,9 +842,14 @@ prevents it from being accidentally re-added.
 - QA endpoint is POST /ask (not GET — question text as a JSON body, not a
   URL query param), request body: {question: string, n_results?: number}
 - QA response shape: {answer, verified, sources_used, unverified_citations,
-  cited_via_sources, echoed_from_question, retrieved_sources, translations, source_details}
-  (source_details: [{case_name, ipc_sections, bns_equivalents}] per retrieved case; [] and no
-  retrieved_sources when nothing is retrieved)
+  cited_via_sources, echoed_from_question, retrieved_sources, translations, source_details,
+  answer_kind, citation_mentions}
+  (source_details: [{case_name, ipc_sections, bns_equivalents, court, year, passage}] per retrieved
+  case, passage = the chunk's Search snippet; [] and no retrieved_sources when nothing is retrieved)
+  answer_kind: "declined" when `eval.refusal_patterns.is_insufficient_context(answer)` or nothing was
+  retrieved, else "answer" (D1). citation_mentions: [{text, status: source|via_sources|echoed|unverified,
+  case_name, mark}] per citation in text order (`qa.citation_mentions`, the checker's own outcome;
+  `mark` is the span to underline: no leading "In"/"See", cut to the matched source's respondent).
   echoed_from_question: citations matching no retrieved source and not in the retrieved text, but present in the
   current question (`qa.is_echoed`, not history); they keep `verified` true. QuestionPage shows them as a neutral line.
 - bns_equivalents (mapping.bns_equivalents(), CSV + confirmed extras, read-only): per IPC
