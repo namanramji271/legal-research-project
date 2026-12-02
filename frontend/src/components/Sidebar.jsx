@@ -158,7 +158,7 @@ function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet
   );
 }
 
-export default function Sidebar({ activePage, onNavigate, auth, onLogout }) {
+export default function Sidebar({ activePage, onNavigate, auth, onLogout, onHome }) {
   // Pin / unpin. Width and label fade run together in CSS (no waits); reduced motion makes both instant.
   const [expanded, setExpanded] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -218,7 +218,9 @@ export default function Sidebar({ activePage, onNavigate, auth, onLogout }) {
   return (
     <>
       <header className="topbar">
-        <span className="topbar-wordmark">{APP_NAME}</span>
+        <button type="button" className="topbar-wordmark wordmark-button" onClick={onHome} title="Home page">
+          {APP_NAME}
+        </button>
         <button
           type="button"
           className="topbar-menu"
@@ -244,7 +246,17 @@ export default function Sidebar({ activePage, onNavigate, auth, onLogout }) {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="menu-sheet-head">
-              <span className="topbar-wordmark">{APP_NAME}</span>
+              <button
+                type="button"
+                className="topbar-wordmark wordmark-button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onHome();
+                }}
+                title="Home page"
+              >
+                {APP_NAME}
+              </button>
               <button
                 type="button"
                 className="menu-sheet-close"
@@ -271,9 +283,16 @@ export default function Sidebar({ activePage, onNavigate, auth, onLogout }) {
 
       <aside className={`sidebar ${expanded ? "sidebar-expanded" : "sidebar-collapsed"}`} aria-label={APP_NAME}>
         <div className="sidebar-head">
-          <span className="sidebar-wordmark sidebar-fade" aria-hidden={!expanded}>
+          <button
+            type="button"
+            className="sidebar-wordmark sidebar-fade wordmark-button"
+            onClick={onHome}
+            aria-hidden={!expanded}
+            tabIndex={expanded ? 0 : -1}
+            title="Home page"
+          >
             {APP_NAME}
-          </span>
+          </button>
           <button
             type="button"
             className="sidebar-pin"

@@ -17,6 +17,9 @@ Modes:
   --dry-run          build the prompts and report what is cached; no Gemini call, no writes.
   --from-eval-cache  copy answers from backend/eval/cache whose key matches exactly (same model
                      and identical prompt); never calls Gemini.
+  --showcase         no questions file: copy the two answers GET /landing/showcase serves (QA check
+                     v2 T1 and B1, keys from landing.cache_key_for) from backend/eval/cache into
+                     backend/cache/answers/ when missing; never calls Gemini.
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import answer_cache  # noqa: E402
+import landing  # noqa: E402
 import qa  # noqa: E402
 
 # What QuestionPage.jsx executeAsk() sends for lawyer / judge / public (student uses chat).
@@ -176,6 +180,39 @@ def warm(
     return {"status": status, "states": states}
 
 
+def warm_showcase(
+    *,
+    eval_cache_dir: Path = EVAL_CACHE_DIR,
+    out: Callable[[str], None] = print,
+) -> dict[str, Any]:
+    """Copy the landing showcase answers (T1, B1) from the eval cache into the app cache when they are
+    missing there. Keys are the exact prompts /landing/showcase reads; Gemini is never called.
+    Returns {"status": "complete" | "missing", "states": {qa_id: state}}."""
+    app_cache = answer_cache.APP_CACHE_DIR
+    out(f"Landing showcase answers; model: {qa.MODEL_NAME}; from {eval_cache_dir} to {app_cache}")
+    states: dict[str, str] = {}
+    for qa_id, question in landing.qa_questions().items():
+        key = landing.cache_key_for(question)
+        if key is None:
+            states[qa_id] = NO_SOURCES
+        elif answer_cache.read_cached_entry(key, app_cache) is not None:
+            states[qa_id] = ALREADY
+        else:
+            entry = answer_cache.read_cached_entry(key, eval_cache_dir)
+            if entry is None:
+                states[qa_id] = MISSING
+            else:
+                answer_cache.write_cached_answer(key, qa.MODEL_NAME, entry["answer"], app_cache,
+                                                 cached_at=entry["cached_at"])
+                states[qa_id] = COPIED
+        out(f"  {qa_id} ({key}): {states[qa_id]}")
+    missing = [i for i, s in states.items() if s not in HITS_ON_WEBSITE]
+    if missing:
+        out(f"Not cached: {', '.join(missing)}. The landing page shows the recorded counts for these; "
+            "recreate the eval cache with: python backend/eval/evaluate_qa_check_v2.py")
+    return {"status": "missing" if missing else "complete", "states": states}
+
+
 def _report(questions: list[str], states: list[str], persona: str, mode: str,
             out: Callable[[str], None]) -> None:
     hits = [q for q, s in zip(questions, states) if s in HITS_ON_WEBSITE]
@@ -200,7 +237,7 @@ def _report(questions: list[str], states: list[str], persona: str, mode: str,
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("questions_file", type=Path, help="text file, one question per line")
+    parser.add_argument("questions_file", type=Path, nargs="?", help="text file, one question per line")
     parser.add_argument("--persona", choices=PERSONAS, default=DEFAULT_PERSONA,
                         help=f"role the questions will be asked as on the website (default {DEFAULT_PERSONA})")
     parser.add_argument("--delay", type=float, default=DEFAULT_DELAY_SECONDS,
@@ -209,7 +246,17 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--dry-run", action="store_true", help="report only; no Gemini call, no writes")
     group.add_argument("--from-eval-cache", action="store_true",
                        help="copy exact-key matches from backend/eval/cache; never calls Gemini")
+    group.add_argument("--showcase", action="store_true",
+                       help="copy the landing showcase answers (T1, B1) from backend/eval/cache; "
+                            "no questions file; never calls Gemini")
     args = parser.parse_args(argv)
+
+    if args.showcase:
+        if args.questions_file is not None:
+            parser.error("--showcase takes no questions file")
+        return 0 if warm_showcase()["status"] == "complete" else 1
+    if args.questions_file is None:
+        parser.error("a questions file is required (or use --showcase)")
 
     questions = read_questions(args.questions_file)
     if not questions:

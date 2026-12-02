@@ -172,3 +172,60 @@ def test_main_exit_code_and_mode_flags(env, monkeypatch: pytest.MonkeyPatch, tmp
     assert seen["mode"] == "from_eval_cache" and seen["persona"] == "lawyer" and seen["questions"] == ["Q1"]
     assert warm.main([str(path), "--dry-run", "--persona", "student", "--delay", "3"]) == 0
     assert (seen["mode"], seen["persona"], seen["delay_seconds"]) == ("dry_run", "student", 3.0)
+
+
+# --- --showcase: the two answers GET /landing/showcase reads (QA check v2 T1, B1) -------------------
+
+import landing  # noqa: E402
+
+
+@pytest.fixture
+def showcase_env(env, monkeypatch: pytest.MonkeyPatch):
+    """landing retrieves CHUNK too; Gemini is forbidden (any call fails the test)."""
+    monkeypatch.setattr(landing, "retrieve_cases", lambda query, n_cases: [dict(CHUNK)])
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("--showcase must never call Gemini")
+
+    monkeypatch.setattr(qa, "_gemini_generate", forbidden)
+    monkeypatch.setattr(qa, "_call_gemini_with_retry", forbidden)
+    return env
+
+
+def test_showcase_copies_missing_t1_b1_from_eval_cache_without_gemini(showcase_env) -> None:
+    questions = landing.qa_questions()
+    keys = {qa_id: landing.cache_key_for(q) for qa_id, q in questions.items()}
+    answer_cache.write_cached_answer(keys["T1"], qa.MODEL_NAME, "T1 answer", showcase_env.eval_cache,
+                                     cached_at="2026-12-01T04:06:10+00:00")
+    answer_cache.write_cached_answer(keys["B1"], qa.MODEL_NAME, "B1 answer", showcase_env.eval_cache,
+                                     cached_at="2026-12-01T04:01:05+00:00")
+    lines: list[str] = []
+    result = warm.warm_showcase(eval_cache_dir=showcase_env.eval_cache, out=lines.append)
+    assert result == {"status": "complete", "states": {"T1": warm.COPIED, "B1": warm.COPIED}}
+    for qa_id, text in (("T1", "T1 answer"), ("B1", "B1 answer")):
+        entry = answer_cache.read_cached_entry(keys[qa_id], showcase_env.app_cache)
+        assert entry["answer"] == text
+    # Second run: already there, nothing rewritten.
+    again = warm.warm_showcase(eval_cache_dir=showcase_env.eval_cache, out=lines.append)
+    assert again["states"] == {"T1": warm.ALREADY, "B1": warm.ALREADY}
+    # The showcase endpoint now serves them, still without Gemini.
+    landing.showcase.cache_clear()
+    try:
+        assert landing.showcase()["answers"]["B1"]["answer"] == "B1 answer"
+    finally:
+        landing.showcase.cache_clear()
+
+
+def test_showcase_reports_missing_and_exits_1(showcase_env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(warm, "EVAL_CACHE_DIR", showcase_env.eval_cache)
+    monkeypatch.setattr(warm.warm_showcase, "__kwdefaults__",
+                        {"eval_cache_dir": showcase_env.eval_cache, "out": lambda _l: None})
+    assert warm.main(["--showcase"]) == 1
+    assert not showcase_env.app_cache.exists() or not any(showcase_env.app_cache.iterdir())
+
+
+def test_showcase_takes_no_questions_file(showcase_env, tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        warm.main(["--showcase", str(tmp_path / "q.txt")])
+    with pytest.raises(SystemExit):
+        warm.main([])

@@ -36,6 +36,19 @@ const PATHS = {
     </>
   ),
   back: <path d="M15 5l-7 7 7 7" />,
+  forward: <path d="M9 5l7 7-7 7" />,
+  arrow: <path d="M4 12h15m-5-5 5 5-5 5" />,
+  grip: <path d="M9 7l-5 5 5 5M15 7l5 5-5 5" />,
+  check: <path d="M5 12.5 10 17.5 19 7" />,
+  eye: (
+    <>
+      <path d="M3 12s3.5-6.5 9-6.5S21 12 21 12s-3.5 6.5-9 6.5S3 12 3 12z" />
+      <circle cx="12" cy="12" r="2.75" />
+    </>
+  ),
+  "eye-off": <path d="M4 4l16 16M10.6 6.1A9 9 0 0 1 12 5.5c5.5 0 9 6.5 9 6.5a15 15 0 0 1-2.7 3.4M6.5 7.6C4.3 9.2 3 12 3 12s3.5 6.5 9 6.5a8.6 8.6 0 0 0 4.1-1M10 10.1a2.75 2.75 0 0 0 3.9 3.9" />,
+  pause: <path d="M9 5.5v13M15 5.5v13" />,
+  play: <path d="M7.5 5.5v13l11-6.5z" />,
 };
 
 export default function Icon({ name, className = "" }) {

@@ -1,0 +1,627 @@
+/* Sign in / create account (Phase 2): the navy panel of real IPC -> BNS changes beside the form.
+   Phase 1 tokens only; scoped under .au. Below 880px the panel becomes a short strip above the form. */
+
+.au {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--f-ui);
+  font-size: var(--t-ui);
+  line-height: var(--lh-ui);
+}
+.au :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* ---- the panel ---- */
+.av {
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+  gap: 1.4rem;
+  padding: clamp(1.4rem, 3vw, 2.6rem) clamp(1.4rem, 4vw, 3.4rem);
+  background: var(--field);
+  color: var(--on-field);
+  overflow: hidden;
+  isolation: isolate;
+}
+.av :focus-visible {
+  outline-color: var(--field-focus);
+}
+.av-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.18;
+  z-index: -1;
+}
+.av-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 0;
+  background: none;
+  padding: 0.25rem 0.4rem 0.25rem 0.1rem;
+  margin-left: -0.1rem;
+  color: var(--on-field);
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--r-small);
+  transition: background-color 160ms ease-out;
+}
+.av-back:hover {
+  background: var(--field-2);
+}
+.av-back .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  transition: transform 220ms var(--ease-out);
+}
+.av-back:hover .icon {
+  transform: translateX(-2px);
+}
+.av-wordmark {
+  font-weight: 800;
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+}
+.av-claim {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(1.8rem, 3vw, 2.6rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  max-width: 16ch;
+  text-wrap: balance;
+}
+.av-stage {
+  align-self: center;
+  min-height: 15rem;
+  display: grid;
+  align-content: center;
+}
+.av-pair {
+  margin: 0;
+  padding: clamp(1.1rem, 2.4vw, 1.6rem);
+  border-radius: var(--r-card);
+  background: var(--field-2);
+  box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.7);
+  animation: av-in 420ms var(--ease-out);
+}
+@keyframes av-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.av-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.7rem;
+  margin-bottom: 0.9rem;
+}
+.av-num {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  font-weight: 800;
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.av-num small {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.av-num-ipc {
+  color: var(--field-ipc);
+}
+.av-num-bns {
+  color: var(--field-bns);
+  opacity: 0.4;
+  transition: opacity 420ms ease-out;
+}
+.av-num-bns.is-on {
+  opacity: 1;
+}
+.av-arrow {
+  width: 1.4rem;
+  height: 1.4rem;
+  color: var(--on-field-2);
+  align-self: center;
+}
+.av-title {
+  flex-basis: 100%;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--on-field-2);
+}
+.av-text {
+  margin: 0;
+  font-family: var(--f-read);
+  font-size: 1.04rem;
+  line-height: 1.7;
+  color: var(--on-field);
+  max-width: 58ch;
+}
+.av-removed,
+.av-added {
+  border-radius: var(--r-chip);
+  transition: opacity 420ms ease-out, background-color 420ms ease-out, color 420ms ease-out;
+}
+/* IPC wording: removed words marked in ochre, added words not there yet. */
+.av-text.is-ipc .av-removed {
+  color: var(--field-ipc);
+  text-decoration: underline 1.5px color-mix(in oklab, var(--field-ipc) 60%, transparent);
+  text-underline-offset: 0.22em;
+}
+.av-text.is-ipc .av-added {
+  display: none;
+}
+/* BNS wording: removed words struck and faded, added words in petrol. */
+.av-text.is-bns .av-removed {
+  color: var(--field-ipc);
+  text-decoration: line-through 1.5px;
+  opacity: 0.6;
+}
+.av-text.is-bns .av-added {
+  color: var(--field);
+  background: var(--field-bns);
+  font-weight: 600;
+  padding: 0 0.1em;
+}
+.av-wait {
+  margin: 0;
+  color: var(--on-field-2);
+}
+.av-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.4rem;
+}
+.av-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--on-field-2);
+}
+.av-key i {
+  display: inline-block;
+  width: 1.6rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  vertical-align: baseline;
+  border-radius: 2px;
+}
+.av-k-rem {
+  border-bottom: 1.5px solid var(--field-ipc);
+}
+.av-k-add {
+  background: var(--field-bns);
+}
+.av-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.av-ctl {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklab, var(--on-field) 35%, transparent);
+  background: transparent;
+  color: var(--on-field);
+  cursor: pointer;
+  transition: background-color 160ms ease-out;
+}
+.av-ctl:hover {
+  background: var(--field-2);
+}
+.av-ctl .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.av-count {
+  margin-left: 0.4rem;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--on-field-2);
+  font-variant-numeric: tabular-nums;
+}
+.av-source {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--on-field-2);
+}
+
+/* ---- the form ---- */
+.au-main {
+  display: grid;
+  align-items: center;
+  padding: clamp(1.6rem, 5vw, 4rem) clamp(1.2rem, 5vw, 4rem);
+}
+.au-panel {
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+}
+.au-switch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--paper-3);
+  margin-bottom: 1.6rem;
+}
+.au-switch-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: var(--pill);
+  background: var(--ink);
+  transition: transform 260ms var(--ease-out);
+}
+.au-switch-thumb.is-signup {
+  transform: translateX(100%);
+}
+.au-switch-btn {
+  position: relative;
+  border: 0;
+  background: none;
+  padding: 0.45rem 1.1rem;
+  border-radius: var(--pill);
+  font: inherit;
+  font-weight: 700;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: color 180ms ease-out;
+}
+.au-switch-btn[aria-pressed="true"] {
+  color: var(--paper-2);
+}
+.au-title {
+  margin: 0 0 0.4rem;
+  font-weight: 800;
+  font-size: clamp(1.7rem, 3vw, 2.1rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  animation: au-title-in 320ms var(--ease-out);
+}
+@keyframes au-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.au-lede {
+  margin: 0 0 1.4rem;
+  color: var(--ink-2);
+  max-width: 44ch;
+}
+.au-form {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 1rem;
+}
+.au-field {
+  display: grid;
+  gap: 0.3rem;
+}
+.au-label {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink);
+  padding: 0;
+}
+.au-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: var(--t-control);
+  padding: 0.7rem 0.85rem;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  color: var(--ink);
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+.au-input:hover {
+  border-color: color-mix(in oklab, var(--ink) 35%, var(--rule));
+}
+.au-input:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 22%, transparent);
+}
+.au-field.has-error .au-input {
+  border-color: var(--error);
+}
+.au-password {
+  position: relative;
+}
+.au-password .au-input {
+  padding-right: 3rem;
+}
+.au-reveal {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.au-reveal:hover {
+  color: var(--ink);
+  background: var(--paper-3);
+}
+.au-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  min-height: 1.45rem;
+  margin: 0 0 0.5rem;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+.au-msg.is-error {
+  color: var(--error);
+  font-weight: 600;
+}
+.au-msg.is-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+.au-msg .status-mark {
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.66rem;
+  margin-top: 0.05rem;
+}
+.au-msg-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+/* role cards: open and close with the mode switch (grid row 0fr -> 1fr) */
+.au-roles-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 320ms var(--ease-out), opacity 220ms ease-out;
+}
+.au-roles-wrap.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.au-roles-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.au-roles {
+  border: 0;
+  margin: 0;
+  padding: 0.1rem 0.15rem 0.9rem;
+  min-width: 0;
+}
+.au-roles legend {
+  margin-bottom: 0.45rem;
+}
+.au-role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.au-role {
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  padding: 0.8rem 0.85rem 0.75rem;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--r-card);
+  background: var(--paper-2);
+  cursor: pointer;
+  transition: border-color 180ms ease-out, box-shadow 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+.au-role:hover {
+  border-color: color-mix(in oklab, var(--ink) 40%, var(--rule));
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-1);
+}
+.au-role.is-selected {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.au-role:has(.au-role-radio:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.au-role-radio {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.au-role-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.au-role-name {
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+.au-role-tick {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--rule);
+  color: transparent;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
+}
+.au-role-tick .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  stroke-width: 2.5;
+}
+.au-role.is-selected .au-role-tick {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-2);
+}
+.au-role-meaning {
+  font-size: var(--t-sm);
+  line-height: 1.4;
+  color: var(--ink);
+}
+.au-role-opens {
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.au-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.8rem 1.2rem;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--ink);
+  color: var(--paper-2);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 160ms ease-out;
+}
+.au-submit:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ink) 86%, var(--brass));
+}
+.au-submit:disabled {
+  cursor: progress;
+  opacity: 0.85;
+}
+.au-alt {
+  margin: 1.2rem 0 0;
+  color: var(--ink-2);
+  text-align: center;
+}
+.au-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* ---- phone: the panel becomes a short strip above the form ---- */
+@media (max-width: 880px) {
+  .au {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .av {
+    position: relative;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 0.6rem 0.8rem;
+    padding: 0.8rem 1rem 0.9rem;
+  }
+  .av-top {
+    grid-column: 1;
+  }
+  .av-claim,
+  .av-key,
+  .av-source,
+  .av-text,
+  .av-title,
+  .av-count {
+    display: none;
+  }
+  .av-foot {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .av-stage {
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+  .av-pair {
+    padding: 0.6rem 0.8rem;
+    box-shadow: none;
+  }
+  .av-head {
+    margin: 0;
+    flex-wrap: nowrap;
+  }
+  .av-num {
+    font-size: 1.6rem;
+  }
+  .av-wordmark {
+    font-size: 1.15rem;
+  }
+  .av-ctl {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .au-main {
+    align-items: start;
+    padding-top: 1.4rem;
+  }
+}
+@media (max-width: 420px) {
+  .au-role-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-pair,
+  .au-title {
+    animation: none;
+  }
+  .au-role:hover {
+    transform: none;
+  }
+}

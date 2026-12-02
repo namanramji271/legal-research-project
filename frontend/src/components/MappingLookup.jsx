@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import LoadingSpinner from "./LoadingSpinner.jsx";
 import { API_BASE } from "../api.js";
 import PageHeader from "./PageHeader.jsx";
@@ -177,7 +177,7 @@ function CasesInCollection({ cases, onSearchCase }) {
   );
 }
 
-export default function MappingLookup({ onSearchCase }) {
+export default function MappingLookup({ onSearchCase, initialLookup = null }) {
   const [direction, setDirection] = useState("ipc");
   const [section, setSection] = useState("");
   const [loading, setLoading] = useState(false);
@@ -221,6 +221,14 @@ export default function MappingLookup({ onSearchCase }) {
       setLoading(false);
     }
   }
+
+  // A section opened from the landing page's "Try a section number" box: look it up once on arrival.
+  const initialDone = useRef(false);
+  useEffect(() => {
+    if (!initialLookup || initialDone.current) return;
+    initialDone.current = true;
+    lookUp(initialLookup.code === "BNS" ? "bns" : "ipc", initialLookup.section);
+  }, [initialLookup]);
 
   function handleLookup(event) {
     event.preventDefault();
