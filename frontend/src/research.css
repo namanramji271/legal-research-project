@@ -2799,8 +2799,11 @@ li.ev-sq:focus-visible {
   white-space: nowrap;
 }
 
+/* On the navy field: no paper fill (the global kbd style), light text on the field. */
 .sidebar-kbd {
   border-color: color-mix(in oklab, var(--on-field-2) 55%, transparent);
+  background: transparent;
+  color: var(--on-field-2);
 }
 
 .sidebar-jump-icon {
@@ -2810,7 +2813,7 @@ li.ev-sq:focus-visible {
 .qj-backdrop {
   position: fixed;
   inset: 0;
-  z-index: var(--z-sheet);
+  z-index: var(--z-popover); /* modal: above the sidebar too */
   display: grid;
   justify-items: center;
   align-items: start;
