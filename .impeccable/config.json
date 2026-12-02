@@ -29,6 +29,51 @@
         ],
         "createdAt": "2026-12-02T04:39:58.689Z",
         "reason": "Claude: remaining hits are the real Caution/OK status lines inside the 'citation checker, on and off' evidence card, shown as the product's actual components; feature-card previews were flattened"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "libre caslon display",
+        "files": [
+          "docs/design/directions/shared/fonts.css"
+        ],
+        "createdAt": "2026-12-02T04:54:18.374Z",
+        "reason": "Claude: font of an archived, not-chosen preview direction (A/B/C); DESIGN.md records direction D (Albert Sans + Literata), previews kept for reference"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "bodoni moda",
+        "files": [
+          "docs/design/directions/shared/fonts.css"
+        ],
+        "createdAt": "2026-12-02T04:54:18.528Z",
+        "reason": "Claude: font of an archived, not-chosen preview direction (A/B/C); DESIGN.md records direction D (Albert Sans + Literata), previews kept for reference"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "hanken grotesk",
+        "files": [
+          "docs/design/directions/shared/fonts.css"
+        ],
+        "createdAt": "2026-12-02T04:54:18.656Z",
+        "reason": "Claude: font of an archived, not-chosen preview direction (A/B/C); DESIGN.md records direction D (Albert Sans + Literata), previews kept for reference"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "schibsted grotesk",
+        "files": [
+          "docs/design/directions/shared/fonts.css"
+        ],
+        "createdAt": "2026-12-02T04:54:18.793Z",
+        "reason": "Claude: font of an archived, not-chosen preview direction (A/B/C); DESIGN.md records direction D (Albert Sans + Literata), previews kept for reference"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "source serif 4",
+        "files": [
+          "docs/design/directions/shared/fonts.css"
+        ],
+        "createdAt": "2026-12-02T04:54:18.944Z",
+        "reason": "Claude: font of an archived, not-chosen preview direction (A/B/C); DESIGN.md records direction D (Albert Sans + Literata), previews kept for reference"
       }
     ]
   }

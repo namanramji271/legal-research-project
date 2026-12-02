@@ -1070,22 +1070,22 @@
 .button-spinner {
   width: 0.875rem;
   height: 0.875rem;
-  border: 1.5px solid rgba(250, 250, 250, 0.3);
+  border: 1.5px solid color-mix(in oklab, var(--paper-2) 35%, transparent);
   border-top-color: var(--white);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   flex-shrink: 0;
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-theme="dark"] {
   .lookup-button {
     color: var(--white);
-    background: #fafafa;
-    border-color: #fafafa;
+    background: var(--paper-2);
+    border-color: var(--paper-2);
   }
 
   .button-spinner {
-    border-color: rgba(10, 10, 10, 0.2);
+    border-color: color-mix(in oklab, var(--ink) 20%, transparent);
     border-top-color: var(--black);
   }
 }
@@ -1622,13 +1622,13 @@
 }
 
 .button-spinner-dark {
-  border-color: rgba(10, 10, 10, 0.18);
+  border-color: color-mix(in oklab, var(--ink) 18%, transparent);
   border-top-color: var(--text-h);
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-theme="dark"] {
   .button-spinner-dark {
-    border-color: rgba(250, 250, 250, 0.18);
+    border-color: color-mix(in oklab, var(--paper-2) 18%, transparent);
     border-top-color: var(--text-h);
   }
 }
@@ -1929,7 +1929,7 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 2.25rem 2rem;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+  box-shadow: var(--shadow-1);
   animation: cardFadeUp 400ms ease-in-out both;
 }
 
@@ -2004,9 +2004,9 @@
   margin-top: 0.375rem;
   padding: 0.45rem 0.625rem;
   border-radius: 4px;
-  background: rgba(220, 38, 38, 0.06);
-  border: 1px solid rgba(220, 38, 38, 0.35);
-  color: #dc2626;
+  background: var(--error-tint);
+  border: 1px solid color-mix(in oklab, var(--error) 45%, transparent);
+  color: var(--error);
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.4;
@@ -2025,24 +2025,24 @@
 }
 
 .lookup-input-error {
-  border-color: #dc2626 !important;
+  border-color: var(--error) !important;
 }
 
 .lookup-input-error:focus-visible {
-  outline-color: #dc2626 !important;
+  outline-color: var(--error) !important;
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-theme="dark"] {
   .auth-field-error-box {
-    background: rgba(239, 68, 68, 0.12);
-    border-color: rgba(239, 68, 68, 0.4);
-    color: #f87171;
+    background: var(--error-tint);
+    border-color: color-mix(in oklab, var(--error) 45%, transparent);
+    color: var(--error);
   }
   .lookup-input-error {
-    border-color: #ef4444 !important;
+    border-color: var(--error) !important;
   }
   .lookup-input-error:focus-visible {
-    outline-color: #ef4444 !important;
+    outline-color: var(--error) !important;
   }
 }
 
@@ -2159,8 +2159,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow:
-    0 4px 16px rgba(0, 0, 0, 0.08),
-    0 1px 4px rgba(0, 0, 0, 0.05);
+    var(--shadow-2);
   animation: softFadeIn 300ms ease-in-out both;
 }
 
@@ -2474,8 +2473,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow:
-    0 4px 16px rgba(0, 0, 0, 0.08),
-    0 1px 4px rgba(0, 0, 0, 0.05);
+    var(--shadow-2);
   animation: softFadeIn 300ms ease-in-out both;
 }
 
@@ -2493,13 +2491,13 @@
 
 .casefile-export-error {
   font-size: 0.75rem;
-  color: #dc2626;
+  color: var(--error);
   font-weight: 500;
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-theme="dark"] {
   .casefile-export-error {
-    color: #f87171;
+    color: var(--error);
   }
 }
 
@@ -2997,7 +2995,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-1);
 }
 
 .qa-student-textarea {
@@ -3096,42 +3094,42 @@
 
 /* Active listening pulse state */
 .voice-mic-button-listening {
-  border-color: #ef4444 !important;
-  background: rgba(239, 68, 68, 0.08) !important;
-  color: #dc2626 !important;
+  border-color: var(--error) !important;
+  background: var(--error-tint) !important;
+  color: var(--error) !important;
   animation: micPulse 1.4s infinite ease-in-out;
 }
 
 @keyframes micPulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--error) 35%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--error) 0%, transparent);
   }
 }
 
 .voice-mic-pulse-text {
   font-weight: 600;
   font-size: 0.75rem;
-  color: #dc2626;
+  color: var(--error);
   letter-spacing: 0.02em;
 }
 
 .voice-input-error {
   margin: 0.5rem 0 0;
   font-size: 0.75rem;
-  color: #dc2626;
+  color: var(--error);
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-theme="dark"] {
   .voice-mic-button-listening {
-    color: #f87171 !important;
-    background: rgba(248, 113, 113, 0.12) !important;
+    color: var(--error) !important;
+    background: var(--error-tint) !important;
   }
   .voice-mic-pulse-text,
   .voice-input-error {
-    color: #f87171;
+    color: var(--error);
   }
 }
 
@@ -3479,10 +3477,9 @@
 .collision-warning {
   margin: 0 0 1.25rem;
   padding: 0.875rem 1rem;
-  border: 1px solid #b45309;
-  border-left-width: 4px;
-  border-radius: 4px;
-  background: rgba(180, 83, 9, 0.08);
+  border: 1px solid var(--caution);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--caution-tint) 70%, var(--paper-2));
   color: var(--text-h);
 }
 
@@ -3559,17 +3556,17 @@
 }
 
 .diff-removed {
-  background: rgba(220, 38, 38, 0.14);
-  color: inherit;
+  background: var(--ipc-tint);
+  color: var(--ipc);
   text-decoration: line-through;
-  text-decoration-color: rgba(220, 38, 38, 0.7);
+  text-decoration-color: color-mix(in oklab, var(--ipc) 70%, transparent);
 }
 
 .diff-added {
-  background: rgba(22, 163, 74, 0.16);
-  color: inherit;
+  background: var(--bns-tint);
+  color: var(--bns-ink);
   text-decoration: none;
-  border-bottom: 1px solid rgba(22, 163, 74, 0.7);
+  border-bottom: 1px solid color-mix(in oklab, var(--bns) 70%, transparent);
 }
 
 .section-illustrations {
@@ -3627,6 +3624,6 @@
 }
 
 .search-result-focus {
-  border-color: #b45309;
-  box-shadow: 0 0 0 2px rgba(180, 83, 9, 0.25);
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
