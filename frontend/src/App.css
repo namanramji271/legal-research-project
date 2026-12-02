@@ -3368,3 +3368,95 @@
     height: auto;
   }
 }
+
+/* ── Phase 1 readability fixes (render pass; page contents are redesigned in Phase 3) ── */
+
+/* Reading text is Literata (DESIGN.md "Reading Serif Rule"). */
+.search-snippet,
+.markdown-text,
+.section-text {
+  font-family: var(--f-read);
+  font-size: 1.04rem;
+  line-height: var(--lh-read);
+  color: var(--ink);
+}
+
+.search-snippet,
+.markdown-text {
+  max-width: 68ch;
+}
+
+.markdown-text h1,
+.markdown-text h2,
+.markdown-text h3,
+.markdown-text h4 {
+  font-family: var(--f-ui);
+}
+
+/* Citations in answers arrive as inline code: keep them in the reading face, lightly marked. */
+.markdown-text code {
+  font-family: inherit;
+  font-size: inherit;
+  padding: 0 0.15em;
+  border-radius: var(--r-chip);
+  background: var(--paper-3);
+  color: inherit;
+}
+
+/* Section references and tags: interface face with aligned figures, not a monospace costume. */
+.lookup-details dd,
+.search-sections,
+.bns-badge,
+.bns-unmapped,
+.comparison-section-tag,
+.counter-query-text {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.bns-badge,
+.bns-unmapped {
+  font-size: var(--t-xs);
+}
+
+/* No one-sided accent bars on boxes (DESIGN.md): full borders instead. */
+.ai-summary-card,
+.citation-excerpt-card,
+.citation-excerpt-quote,
+.public-disclaimer-banner,
+.qa-chat-bubble-assistant {
+  border: 1px solid var(--rule);
+}
+
+.verification-banner-verified {
+  border: 1px solid color-mix(in oklab, var(--ok) 40%, transparent);
+  background: color-mix(in oklab, var(--ok) 8%, var(--paper-2));
+}
+
+.verification-banner-unverified {
+  border: 1px solid var(--caution);
+  background: var(--caution-tint);
+}
+
+/* Result header actions wrap instead of running off a phone screen. */
+@media (max-width: 600px) {
+  .search-result-header {
+    flex-wrap: wrap;
+  }
+
+  .search-result-actions {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+}
+
+/* The sidebar scrolls, so a side popover is placed against the viewport, next to the sidebar. */
+.popover-side {
+  position: fixed;
+  left: calc(var(--sidebar-width-expanded) + 0.75rem);
+  bottom: 1rem;
+}
+
+.sidebar-collapsed .popover-side {
+  left: calc(var(--sidebar-width-collapsed) + 0.75rem);
+}
