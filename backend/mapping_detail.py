@@ -167,3 +167,44 @@ def detail(code: str, section: str) -> dict[str, Any]:
 @router.get("/mapping/detail/{code}/{section}")
 def get_mapping_detail(code: str, section: str) -> dict[str, Any]:
     return detail(code, section)
+
+
+# --- GET /mapping/all: every mapped pair, for the landing box and the number-line overview ----
+
+def all_mappings() -> dict[str, Any]:
+    """The rows /mapping/detail can open (CSV + confirmed extras) with both official titles and the
+    BNS badge's changed tag, every collision, and the stored sections no row maps (the same number in
+    the other code), so a client can say what a number means in each code without its own table."""
+    equivalents = mapping._equivalents_by_ipc()
+    extras = {row["ipc_section"] for row in mapping.CONFIRMED_EXTRA_ROWS}
+    rows, mapped = [], set()
+    for row in mapping.load_mapping_rows():
+        ipc, bns = row["ipc_section"], row["bns_section"]
+        ipc_entry, bns_entry = section_texts.get("IPC", ipc), section_texts.get("BNS", bns)
+        # A mapped sub-section (BNS 103(1)) also accounts for its parent entry (BNS 103).
+        mapped.update({("IPC", ipc.upper()), ("BNS", bns.upper()),
+                       ("BNS", section_texts.base_number(bns))})
+        rows.append({
+            "ipc_section": ipc,
+            "bns_section": bns,
+            "title": row["section_title"],
+            "ipc_title": ipc_entry["title"] if ipc_entry else None,
+            "bns_title": bns_entry["title"] if bns_entry else None,
+            "changed": equivalents.get(ipc.upper(), {}).get("changed"),
+            "confirmed_extra": ipc in extras,
+        })
+    unmapped = [{"code": e["code"], "section": e["section"], "title": e["title"]}
+                for e in section_texts.all_sections()
+                if (e["code"], e["section"].upper()) not in mapped and not e.get("extract_of")]
+    return {
+        "rows": rows,
+        "table_size": mapping.mapping_table_size(),
+        "confirmed_extras": len(mapping.CONFIRMED_EXTRA_ROWS),
+        "collisions": list(section_texts.collisions().values()),
+        "unmapped_sections": unmapped,
+    }
+
+
+@router.get("/mapping/all")
+def get_all_mappings() -> dict[str, Any]:
+    return all_mappings()
