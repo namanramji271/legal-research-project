@@ -710,7 +710,7 @@ kbd {
   font: 600 1.08rem / 1.35 var(--f-read);
   letter-spacing: 0;
   color: var(--ink);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 .result-flag {
@@ -730,9 +730,10 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
-.result-meta span + span::before {
+/* The dot trails its item, so a wrapped line never starts with a separator. */
+.result-meta > span:not(:last-child)::after {
   content: "·";
-  margin-right: 0.6rem;
+  margin-left: 0.6rem;
   color: var(--ink-2);
 }
 
@@ -829,7 +830,7 @@ kbd {
 /* Snippet: Literata, 3 lines then "Show more"; matched terms tinted brass. */
 .snippet {
   margin: 0.15rem 0 0;
-  max-width: 68ch;
+  max-width: 62ch; /* Literata: about 75 characters a line */
   font: 400 1.04rem / var(--lh-read) var(--f-read);
   color: var(--ink);
 }
@@ -1102,6 +1103,7 @@ kbd {
 .compare-table th,
 .compare-table td {
   padding: 0.75rem 0.9rem 0.85rem 0;
+  text-wrap: pretty;
   border-bottom: 1px solid var(--rule);
   text-align: left;
   vertical-align: top;
@@ -1188,6 +1190,7 @@ kbd {
 
 .compare-stack-sections dd {
   margin: 0.1rem 0 0;
+  text-wrap: pretty;
   font: 400 1.04rem / 1.65 var(--f-read);
 }
 
