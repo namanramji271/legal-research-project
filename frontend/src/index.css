@@ -140,23 +140,7 @@
   --field-2: #0e1830;
   color-scheme: dark;
 }
-
-/* Aliases for the pre-DESIGN.md names used across App.css. Pages move to the tokens above
-   in Phase 3; until then these keep every existing rule on the new palette. */
 :root {
-  --black: var(--ink);
-  --white: var(--paper-2);
-  --text: var(--ink);
-  --text-h: var(--ink);
-  --text-muted: var(--ink-2);
-  --text-disabled: var(--ink-2);
-  --bg: var(--paper);
-  --bg-subtle: var(--paper-3);
-  --bg-elevated: var(--paper-2);
-  --border: var(--rule);
-  --border-subtle: color-mix(in oklab, var(--rule) 55%, var(--paper-2));
-  --accent: var(--ink);
-  --accent-subtle: color-mix(in oklab, var(--ink) 6%, transparent);
 
   /* The root stays at the browser's 16px so every rem token matches DESIGN.md; body text is 15px. */
   font-family: var(--f-ui);
