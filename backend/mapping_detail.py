@@ -101,6 +101,8 @@ def cases_for_ipc(section: str, records=None) -> dict[str, Any] | None:
         "count": len(hits),
         "corpus_size": len(records),
         "year_range": [min(years), max(years)] if years else None,
+        # Judgments per decision year (years with none are left out), for the mapping page's chart.
+        "by_year": [{"year": y, "count": years.count(y)} for y in sorted(set(years))],
         "order_rule": CASE_ORDER_RULE,
         "top": [{
             "case_name": r["case_name"],
