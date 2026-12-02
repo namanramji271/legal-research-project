@@ -1,109 +1,84 @@
 import { useEffect, useRef, useState } from "react";
-import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
-import TranslationNote from "./TranslationNote.jsx";
-import BnsBadges from "./BnsBadges.jsx";
+import { authFetch, API_BASE } from "../api";
+import { apiError, errorState } from "../apiErrors.js";
+import { CORPUS } from "../evidence.js";
+import { reportResponses, useService } from "../serviceState.js";
+import { isSpeechSynthesisSupported, speakText, stopSpeaking } from "../utils/speech.js";
+import { splitCaseName } from "../utils/caseName.js";
+import { SearchMethodEvidence } from "./EvidenceVisuals.jsx";
+import Icon from "./Icon.jsx";
 import MarkdownText from "./MarkdownText.jsx";
-import CachedNote from "./CachedNote.jsx";
-import { authFetch } from "../api";
-import {
-  isSpeechSynthesisSupported,
-  speakText,
-  stopSpeaking,
-} from "../utils/speech.js";
 import PageHeader from "./PageHeader.jsx";
-const API_BASE = "http://localhost:8000";
-const SEARCH_RESULT_LIMIT = 15;
+import Popover from "./Popover.jsx";
+import { ResultAction, ResultRow, SkeletonRows, TranslationNotice } from "./ResultParts.jsx";
+import { ErrorNotice, SavedNote, ServiceChip } from "./ServiceStatus.jsx";
+import StatusLine from "./StatusLine.jsx";
 
+const SEARCH_RESULT_LIMIT = 15;
+const MAX_COMPARE = 3;
+
+// Empty state (shape-plan 2.5): three example queries plus a BNS one that shows off translation.
 const EXAMPLE_QUERIES = [
   "Sudden provocation reducing murder to culpable homicide",
   "Right of private defence exceeding reasonable force",
   "Common intention under Section 34",
 ];
+const BNS_EXAMPLE = "BNS 103 sudden fight";
 
-const RELEVANCE_STRENGTH = {
-  "Strong match": 3,
-  "Moderate match": 2,
-  "Weak match": 1,
-};
+const RELEVANCE_STRENGTH = { "Strong match": 3, "Moderate match": 2, "Weak match": 1 };
 
 function deduplicateByCaseName(results) {
   const seen = new Map();
   const deduped = [];
-
   for (const result of results) {
     const key = result.case_name;
     if (!key) continue;
-
     if (!seen.has(key)) {
       seen.set(key, deduped.length);
       deduped.push({ ...result });
     } else {
       const idx = seen.get(key);
-      const existingStrength =
-        RELEVANCE_STRENGTH[deduped[idx].relevance_label] ?? 0;
-      const incomingStrength =
-        RELEVANCE_STRENGTH[result.relevance_label] ?? 0;
-      if (incomingStrength > existingStrength) {
+      if ((RELEVANCE_STRENGTH[result.relevance_label] ?? 0) > (RELEVANCE_STRENGTH[deduped[idx].relevance_label] ?? 0)) {
         deduped[idx] = { ...result };
       }
     }
   }
-
   return deduped;
 }
 
-function getMethodBadgeText(methods) {
-  if (!Array.isArray(methods) || methods.length === 0) {
-    return null;
-  }
-  const hasDense = methods.includes("dense");
-  const hasBm25 = methods.includes("bm25");
-  if (hasDense && hasBm25) {
-    return "Matched by keyword + semantic search";
-  }
-  if (hasBm25) {
-    return "Matched by keyword search";
-  }
-  if (hasDense) {
-    return "Matched by semantic search";
-  }
-  return null;
+/** Single-key shortcuts act only when focus is not in a text field (or a popover). */
+function isTypingTarget(target) {
+  if (!(target instanceof Element)) return false;
+  if (target.closest("[role='dialog']")) return true;
+  return target.isContentEditable || Boolean(target.closest("input, textarea, select"));
 }
 
-function HighlightedSnippet({ text, terms }) {
-  if (!text) return null;
-  if (!terms || !Array.isArray(terms) || terms.length === 0) {
-    return <p className="search-snippet">{text}</p>;
-  }
+const SHORTCUTS = [
+  ["/", "Focus the search field"],
+  ["↑ ↓", "Move between results"],
+  ["Enter", "Show more or less of a result's text"],
+  ["c", "Add or remove the result from Compare (judges)"],
+];
 
-  const validTerms = terms.filter(Boolean);
-  if (validTerms.length === 0) {
-    return <p className="search-snippet">{text}</p>;
-  }
+function sectionFromQuery(query) {
+  const match = /section\s+(\S+)\s+IPC\s*$/i.exec(query || "");
+  return match ? match[1] : null;
+}
 
-  const escaped = [...validTerms]
-    .sort((a, b) => b.length - a.length)
-    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+const ICONS = {
+  person: <path d="M16 7.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM5 20a7 7 0 0 1 14 0" />,
+  file: <path d="M8 12h8M8 16h5M6.5 3.5h7l5 5v11a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  check: <path d="M5 12.5 10 17.5 19 7" />,
+  speaker: <path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />,
+  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />,
+};
 
-  const regex = new RegExp(`(${escaped.join("|")})`, "gi");
-  const parts = text.split(regex);
-
+function ActionIcon({ name }) {
   return (
-    <p className="search-snippet">
-      {parts.map((part, index) => {
-        if (!part) return null;
-        const isMatch = validTerms.some(
-          (t) => t.toLowerCase() === part.toLowerCase()
-        );
-        return isMatch ? (
-          <mark key={index} className="term-highlight">
-            {part}
-          </mark>
-        ) : (
-          part
-        );
-      })}
-    </p>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {ICONS[name]}
+    </svg>
   );
 }
 
@@ -111,6 +86,8 @@ export default function SearchPage({
   auth,
   onCompare,
   onFindCounterArguments,
+  onNavigate,
+  onOpenSection,
   query: queryProp,
   setQuery: setQueryProp,
   results: resultsProp,
@@ -123,7 +100,6 @@ export default function SearchPage({
   const [localQuery, setLocalQuery] = useState("");
   const [localResults, setLocalResults] = useState([]);
   const [localHasSearched, setLocalHasSearched] = useState(false);
-
   const query = queryProp !== undefined ? queryProp : localQuery;
   const setQuery = setQueryProp || setLocalQuery;
   const results = resultsProp !== undefined ? resultsProp : localResults;
@@ -131,28 +107,38 @@ export default function SearchPage({
   const hasSearched = hasSearchedProp !== undefined ? hasSearchedProp : localHasSearched;
   const setHasSearched = setHasSearchedProp || setLocalHasSearched;
 
+  const report = useService();
   const [loading, setLoading] = useState(false);
+  const [lastQuery, setLastQuery] = useState("");
   const [translations, setTranslations] = useState([]);
-  const translateRequest = useRef(0);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
+  const [inputHint, setInputHint] = useState("");
   const [selectedCases, setSelectedCases] = useState([]);
   const [caseFileCases, setCaseFileCases] = useState([]);
   const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState("");
+  const [exportError, setExportError] = useState(null);
   const [clientSummaries, setClientSummaries] = useState({}); // { [case_name]: { loading, error, summary, expanded } }
   const [activeSpeakingCase, setActiveSpeakingCase] = useState(null);
+  const [expandedRows, setExpandedRows] = useState({});
   // Filter only: results stay in relevance (BM25) order, and labels follow that score.
   const [strongOnly, setStrongOnly] = useState(false);
 
+  const inputRef = useRef(null);
+  const listRef = useRef(null);
+  const requestRef = useRef(0);
+  const abortRef = useRef(null);
+
   const isJudge = auth?.role === "judge";
-  const canExport = auth?.role === "lawyer" || auth?.role === "judge";
-  const canViewClientSummary = auth?.role === "lawyer" || auth?.role === "judge";
-  const MAX_COMPARE = 3;
+  const isLawyerOrJudge = auth?.role === "lawyer" || auth?.role === "judge";
 
   useEffect(() => {
+    if (!focusCase) inputRef.current?.focus({ preventScroll: true });
     return () => {
       stopSpeaking();
+      abortRef.current?.abort();
     };
+    // Focus once on load; the focused-case flow moves focus to its row instead.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // A case opened from the mapping page: run its query once, then highlight it in the results.
@@ -166,125 +152,124 @@ export default function SearchPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusCase]);
 
+  // Scroll to and focus the opened case once its results are in.
+  useEffect(() => {
+    if (!focusCase || loading || !hasSearched) return;
+    const row = listRef.current?.querySelector(`[data-case="${CSS.escape(focusCase.caseName)}"]`);
+    if (row) {
+      row.scrollIntoView({ block: "center", behavior: "smooth" });
+      row.focus({ preventScroll: true });
+    }
+  }, [focusCase, loading, hasSearched]);
+
+  // Keyboard (shape-plan 4.1): "/" focuses search, ↑/↓ move between results, "c" toggles Compare.
+  // Never while typing in a field or inside a popover.
+  useEffect(() => {
+    function onKey(event) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
+      if (event.key === "/") {
+        event.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+        return;
+      }
+      const list = listRef.current;
+      if (!list) return;
+      const rows = [...list.querySelectorAll(":scope > .result-row")];
+      const current = event.target instanceof Element ? event.target.closest(".result-row") : null;
+      const index = current ? rows.indexOf(current) : -1;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (index === -1 && !list.contains(event.target)) return;
+        event.preventDefault();
+        const next = event.key === "ArrowDown" ? Math.min(rows.length - 1, index + 1) : Math.max(0, index - 1);
+        rows[next]?.focus();
+        rows[next]?.scrollIntoView({ block: "nearest" });
+      } else if ((event.key === "c" || event.key === "C") && isJudge && current) {
+        event.preventDefault();
+        toggleCaseSelection(current.dataset.case);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
   function handleTogglePlayClientSummary(caseName, summaryText) {
     if (!isSpeechSynthesisSupported()) return;
-
     if (activeSpeakingCase === caseName) {
       stopSpeaking();
       setActiveSpeakingCase(null);
     } else {
       setActiveSpeakingCase(caseName);
-      speakText(
-        summaryText,
-        () => setActiveSpeakingCase(caseName),
-        () => setActiveSpeakingCase(null)
-      );
+      speakText(summaryText, () => setActiveSpeakingCase(caseName), () => setActiveSpeakingCase(null));
     }
   }
 
-  async function toggleClientSummary(caseName) {
-    const current = clientSummaries[caseName];
+  function patchSummary(caseName, patch) {
+    setClientSummaries((prev) => ({ ...prev, [caseName]: { ...prev[caseName], ...patch } }));
+  }
 
-    // If already expanded, toggle collapse
-    if (current?.expanded) {
-      setClientSummaries((prev) => ({
-        ...prev,
-        [caseName]: { ...prev[caseName], expanded: false },
-      }));
-      return;
-    }
-
-    // If already has summary, re-expand without refetching
-    if (current?.summary) {
-      setClientSummaries((prev) => ({
-        ...prev,
-        [caseName]: { ...prev[caseName], expanded: true },
-      }));
-      return;
-    }
-
-    // Fetch from backend
-    setClientSummaries((prev) => ({
-      ...prev,
-      [caseName]: { loading: true, error: "", summary: "", expanded: true },
-    }));
-
+  async function fetchClientSummary(caseName) {
+    patchSummary(caseName, { loading: true, error: null, summary: "", expanded: true });
     try {
       const res = await authFetch(`${API_BASE}/documents/client-summary`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ case_name: caseName }),
       });
-
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.detail || `Failed to fetch client summary (${res.status})`);
-      }
-
+      if (!res.ok) throw await apiError(res, "Client summary failed");
       const data = await res.json();
-      setClientSummaries((prev) => ({
-        ...prev,
-        [caseName]: {
-          loading: false,
-          error: "",
-          summary: data.client_summary || "",
-          answer_source: data.answer_source,
-          cached_at: data.cached_at,
-          expanded: true,
-        },
-      }));
+      reportResponses(report, data);
+      patchSummary(caseName, {
+        loading: false,
+        summary: data.client_summary || "",
+        answer_source: data.answer_source,
+        cached_at: data.cached_at,
+      });
     } catch (err) {
-      setClientSummaries((prev) => ({
-        ...prev,
-        [caseName]: {
-          loading: false,
-          error: err.message || "Failed to load client summary.",
-          summary: "",
-          expanded: true,
-        },
-      }));
+      const state = errorState(err, "Failed to load client summary.");
+      if (state.busy) report("busy");
+      patchSummary(caseName, { loading: false, error: state });
+    }
+  }
+
+  function toggleClientSummary(caseName) {
+    const current = clientSummaries[caseName];
+    if (current?.expanded) {
+      if (activeSpeakingCase === caseName) {
+        stopSpeaking();
+        setActiveSpeakingCase(null);
+      }
+      patchSummary(caseName, { expanded: false });
+    } else if (current?.summary) {
+      patchSummary(caseName, { expanded: true });
+    } else {
+      fetchClientSummary(caseName);
     }
   }
 
   function toggleCaseSelection(caseName) {
     setSelectedCases((prev) => {
-      if (prev.includes(caseName)) {
-        return prev.filter((n) => n !== caseName);
-      }
-      if (prev.length >= MAX_COMPARE) {
-        return prev; // cap at 3
-      }
+      if (prev.includes(caseName)) return prev.filter((n) => n !== caseName);
+      if (prev.length >= MAX_COMPARE) return prev;
       return [...prev, caseName];
     });
   }
 
   function toggleCaseFileSelection(caseName) {
-    setCaseFileCases((prev) => {
-      if (prev.includes(caseName)) {
-        return prev.filter((n) => n !== caseName);
-      }
-      return [...prev, caseName];
-    });
+    setCaseFileCases((prev) => (prev.includes(caseName) ? prev.filter((n) => n !== caseName) : [...prev, caseName]));
   }
 
   async function handleExportCaseFile() {
     if (caseFileCases.length === 0 || exporting) return;
     setExporting(true);
-    setExportError("");
-
+    setExportError(null);
     try {
       const response = await authFetch(`${API_BASE}/documents/export-case-file`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ case_names: caseFileCases }),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        const detail = errorData?.detail || `Export failed (${response.status})`;
-        throw new Error(detail);
-      }
-
+      if (!response.ok) throw await apiError(response, "Export failed");
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -295,7 +280,9 @@ export default function SearchPage({
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      setExportError(err.message || "Failed to export case file.");
+      const state = errorState(err, "Failed to export case file.");
+      if (state.busy) report("busy");
+      setExportError(state);
     } finally {
       setExporting(false);
     }
@@ -304,50 +291,47 @@ export default function SearchPage({
   async function executeSearch(searchQuery) {
     const trimmed = searchQuery.trim();
     if (!trimmed) {
-      setError("Enter a search query.");
-      setResults([]);
-      setHasSearched(false);
+      setInputHint("Type a few words, a case name or a section number to search.");
+      inputRef.current?.focus();
       return;
     }
+    // Loading never blocks the input: a new search replaces the one in flight.
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const requestId = ++requestRef.current;
 
+    setInputHint("");
     setLoading(true);
-    setError("");
+    setError(null);
+    setLastQuery(trimmed);
     setResults([]);
     setTranslations([]);
-
-    const params = new URLSearchParams({
-      q: trimmed,
-      n_results: String(SEARCH_RESULT_LIMIT),
-    });
+    setExpandedRows({});
+    setStrongOnly(false);
 
     // BNS -> IPC translation note, fetched alongside the search; a failure here never blocks results.
-    // Only the latest search's reply is shown.
-    const requestId = ++translateRequest.current;
-    authFetch(`${API_BASE}/translate?${new URLSearchParams({ q: trimmed })}`)
+    authFetch(`${API_BASE}/translate?${new URLSearchParams({ q: trimmed })}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
-        if (requestId === translateRequest.current) {
-          setTranslations(Array.isArray(body?.translations) ? body.translations : []);
-        }
+        if (requestId === requestRef.current) setTranslations(Array.isArray(body?.translations) ? body.translations : []);
       })
-      .catch(() => {
-        if (requestId === translateRequest.current) setTranslations([]);
-      });
+      .catch(() => {});
 
     try {
-      const response = await authFetch(`${API_BASE}/search?${params}`);
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.detail || `Search failed (${response.status})`);
-      }
+      const params = new URLSearchParams({ q: trimmed, n_results: String(SEARCH_RESULT_LIMIT) });
+      const response = await authFetch(`${API_BASE}/search?${params}`, { signal: controller.signal });
+      if (!response.ok) throw await apiError(response, "Search failed");
       const data = await response.json();
+      if (requestId !== requestRef.current) return;
       setResults(deduplicateByCaseName(Array.isArray(data) ? data : []));
       setHasSearched(true);
     } catch (err) {
-      setError(err.message || "Something went wrong.");
+      if (err?.name === "AbortError" || requestId !== requestRef.current) return;
+      setError(errorState(err));
       setHasSearched(false);
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
   }
 
@@ -357,440 +341,340 @@ export default function SearchPage({
     executeSearch(query);
   }
 
-  function handleChipClick(exampleQuery) {
+  function runExample(example) {
     if (focusCase) onClearFocus?.();
-    setQuery(exampleQuery);
-    executeSearch(exampleQuery);
+    setQuery(example);
+    executeSearch(example);
   }
 
   const strongCount = results.filter((r) => r.relevance_label === "Strong match").length;
-  const visibleResults = strongOnly
-    ? results.filter((r) => r.relevance_label === "Strong match")
-    : results;
+  const visibleResults = strongOnly ? results.filter((r) => r.relevance_label === "Strong match") : results;
+  const allStrong = results.length > 1 && strongCount === results.length;
+  const showEmpty = !loading && !error && !hasSearched;
+  const showResults = !loading && !error && hasSearched;
+  const focusSection = sectionFromQuery(focusCase?.query);
+  const dockOpen = (isLawyerOrJudge && caseFileCases.length >= 1) || (isJudge && selectedCases.length >= 1);
 
   return (
-    <section className="lookup-page">
-      <PageHeader
-        title="Search judgments"
-        purpose="Search murder, culpable homicide, and private-defence judgments by natural language."
-      />
+    <section className={`work search-page${dockOpen ? " has-dock" : ""}`}>
+      <PageHeader title="Search judgments" purpose="Find precedent by facts, issues or section numbers." aside={<ServiceChip />} />
 
-      <form className="lookup-form" onSubmit={handleSearch}>
-        <div className="form-card lookup-controls">
-          <label className="lookup-field lookup-field-grow">
-            <span className="lookup-label">Query</span>
-            <input
-              className="lookup-input"
-              type="text"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="e.g. sudden provocation reducing murder to culpable homicide"
-            />
-          </label>
-
-          <button className="lookup-button" type="submit" disabled={loading}>
-            {loading ? (
-              <>
-                <span className="button-spinner" aria-hidden="true" />
-                Searching…
-              </>
-            ) : (
-              "Search"
-            )}
-          </button>
-        </div>
-
-        {!loading && results.length === 0 && (
-          <div className="query-chips-group">
-            <span className="query-chips-label">Suggested queries</span>
-            <div className="query-chips">
-              {EXAMPLE_QUERIES.map((example) => (
-                <button
-                  key={example}
-                  type="button"
-                  className="query-chip"
-                  onClick={() => handleChipClick(example)}
-                >
-                  {example}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+      <form className="search-form" role="search" onSubmit={handleSearch}>
+        <label className="visually-hidden" htmlFor="search-query">
+          Search query
+        </label>
+        <input
+          id="search-query"
+          ref={inputRef}
+          className="search-input"
+          type="search"
+          value={query}
+          autoComplete="off"
+          aria-describedby={inputHint ? "search-hint" : undefined}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            if (inputHint) setInputHint("");
+          }}
+          placeholder="e.g. sudden provocation reducing murder to culpable homicide"
+        />
+        <button className="btn-app" type="submit" aria-busy={loading}>
+          {loading ? "Searching…" : "Search"}
+        </button>
       </form>
-
-      {loading && (
-        <>
-          <LoadingSpinner label="Searching judgment corpus…" />
-          <ResultSkeletonList count={3} />
-        </>
-      )}
-
-      {error && <p className="lookup-message lookup-error">{error}</p>}
-
-      {!error && <TranslationNote translations={translations} action="this search used" />}
-
-      {!loading && !error && hasSearched && focusCase && (
-        <p className="page-note" role="note">
-          {results.some((r) => r.case_name === focusCase.caseName)
-            ? `Opened from the IPC–BNS mapping page: ${focusCase.caseName} is highlighted below.`
-            : `${focusCase.caseName} is not among the top ${results.length} results for this query (search ranks the judgment text, not case titles).`}
+      {inputHint && (
+        <p id="search-hint" className="search-hint">
+          {inputHint}
         </p>
       )}
 
-      {!loading && !error && hasSearched && results.length === 0 && (
-        <p className="lookup-message">No matching judgments found.</p>
-      )}
-
-      {!loading && results.length > 0 && (
-        <div className="search-results-toolbar">
-          <label className="strong-only-toggle">
-            <input
-              type="checkbox"
-              checked={strongOnly}
-              onChange={(event) => setStrongOnly(event.target.checked)}
-            />
-            Show strong matches only ({strongCount})
-          </label>
-          {strongOnly && strongCount < results.length && (
-            <span className="search-results-count">
-              Showing {strongCount} of {results.length}
-            </span>
-          )}
+      {showEmpty && (
+        <div className="search-empty">
+          <p className="search-empty-label">Try an example</p>
+          <ul className="example-list">
+            {EXAMPLE_QUERIES.map((example) => (
+              <li key={example}>
+                <button type="button" className="example-query" onClick={() => runExample(example)}>
+                  {example}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="search-empty-bns">
+            Or try a BNS section, e.g.{" "}
+            <button type="button" className="example-query example-query-inline" onClick={() => runExample(BNS_EXAMPLE)}>
+              {BNS_EXAMPLE}
+            </button>
+            . The judgments predate BNS, so BNS numbers are searched as their IPC numbers.
+          </p>
         </div>
       )}
 
-      {!loading && results.length > 0 && (
-        <ul className="search-results">
-          {visibleResults.map((result, index) => {
-            const methodBadge = getMethodBadgeText(result.matched_methods);
-            const relevanceClass =
-              result.relevance_label === "Strong match"
-                ? "relevance-badge-strong"
-                : result.relevance_label === "Moderate match"
-                ? "relevance-badge-moderate"
-                : "relevance-badge-weak";
+      {!error && <TranslationNotice translations={translations} onNavigate={onNavigate} />}
 
-            const isSelected = selectedCases.includes(result.case_name);
-            const isAtCap = selectedCases.length >= MAX_COMPARE && !isSelected;
-            const isInCaseFile = caseFileCases.includes(result.case_name);
+      {loading && (
+        <div className="search-loading">
+          <p className="wait-line" role="status">
+            Searching {CORPUS.judgments} judgments…
+          </p>
+          <SkeletonRows count={3} />
+        </div>
+      )}
 
-            return (
-              <li
-                key={result.case_name}
-                className={`search-result search-result-enter${
-                  isSelected ? " search-result-selected" : ""
-                }${isInCaseFile ? " search-result-in-casefile" : ""}${
-                  focusCase?.caseName === result.case_name ? " search-result-focus" : ""
-                }`}
-                style={{ animationDelay: `${index * 75}ms` }}
-              >
-                <div className="search-result-header">
-                  <div className="search-result-heading-group">
-                    <h2>{result.case_name}</h2>
-                    <div className="match-badges">
-                      {result.relevance_label && (
-                        <span className={`relevance-badge ${relevanceClass}`}>
-                          {result.relevance_label}
-                        </span>
-                      )}
-                      {methodBadge && (
-                        <span className="method-badge">{methodBadge}</span>
-                      )}
-                    </div>
+      {error && (
+        <ErrorNotice error={error} what="Search" onRetry={() => executeSearch(lastQuery || query)} />
+      )}
+
+      {showResults && focusCase && (
+        <StatusLine level="info">
+          {results.some((r) => r.case_name === focusCase.caseName)
+            ? `Opened from IPC ↔ BNS: ${splitCaseName(focusCase.caseName).title} is highlighted below.`
+            : `${splitCaseName(focusCase.caseName).title} is not among the top ${results.length} results for this query (search ranks the judgment text, not case titles).`}
+        </StatusLine>
+      )}
+
+      {showResults && results.length === 0 && (
+        <div className="no-results" role="status">
+          <p className="no-results-title">No judgment in the collection uses these words.</p>
+          <ul>
+            <li>Check the spelling, or use fewer, plainer words.</li>
+            <li>Try the IPC section number, e.g. &ldquo;IPC 304 sudden fight&rdquo;.</li>
+            <li>
+              The collection covers {CORPUS.judgments} {CORPUS.court} judgments on {CORPUS.sections}.{" "}
+              {onNavigate && (
+                <button type="button" className="text-link" onClick={() => onNavigate("how-it-works")}>
+                  What this collection covers
+                </button>
+              )}
+            </li>
+          </ul>
+        </div>
+      )}
+
+      {showResults && results.length > 0 && (
+        <>
+          <div className="results-line">
+            <p>
+              {results.length} {results.length === 1 ? "judgment" : "judgments"} · ranked by keyword relevance (BM25) ·
+              strength is relative to the best match
+            </p>
+            <Popover
+              title="Keyword search did at least as well"
+              triggerClassName="info-trigger"
+              mountOnOpen
+              triggerContent={
+                <>
+                  <Icon name="info" />
+                  Why this search method?
+                </>
+              }
+            >
+              <SearchMethodEvidence onNavigate={onNavigate} />
+            </Popover>
+          </div>
+          <div className="results-tools">
+            <button
+              type="button"
+              className="filter-toggle"
+              aria-pressed={strongOnly}
+              onClick={() => setStrongOnly((value) => !value)}
+            >
+              <span className="filter-box" aria-hidden="true">
+                {strongOnly && <Icon name="check" />}
+              </span>
+              Strong matches only ({strongCount})
+            </button>
+            {strongOnly && strongCount < results.length && (
+              <span className="results-count" role="status">
+                Showing {strongCount} of {results.length}
+              </span>
+            )}
+            <Popover
+              title="What the match labels mean"
+              triggerClassName="info-trigger info-trigger-quiet"
+              triggerContent={
+                <>
+                  <Icon name="info" />
+                  What the match labels mean
+                </>
+              }
+            >
+              <p>
+                <strong>Strong</strong>: scored at least 85% of the best match for this query. <strong>Moderate</strong>:
+                at least 60%. <strong>Weak</strong>: below that.
+              </p>
+              <p>
+                The labels compare these results with each other, not with a fixed standard. The first result is always
+                Strong, even for a query the collection doesn&apos;t cover.
+              </p>
+              <p className="ev-caveat">They are a reading aid, not a tested measure of relevance.</p>
+            </Popover>
+            <Popover
+              title="Keyboard shortcuts"
+              triggerClassName="info-trigger info-trigger-quiet"
+              triggerContent={
+                <>
+                  <Icon name="info" />
+                  Keyboard shortcuts
+                </>
+              }
+            >
+              <p>These work when the cursor is not in a text field.</p>
+              <dl className="shortcut-list">
+                {SHORTCUTS.filter(([key]) => key !== "c" || isJudge).map(([key, text]) => (
+                  <div key={key}>
+                    <dt>
+                      <kbd>{key}</kbd>
+                    </dt>
+                    <dd>{text}</dd>
                   </div>
+                ))}
+              </dl>
+            </Popover>
+          </div>
 
-                  {(canExport || isJudge) && (
-                    <div className="search-result-actions">
-                      {canViewClientSummary && (
-                        <button
-                          type="button"
-                          className={`client-summary-toggle${
-                            clientSummaries[result.case_name]?.expanded ? " client-summary-toggle-active" : ""
-                          }`}
-                          onClick={() => toggleClientSummary(result.case_name)}
-                          title={
-                            clientSummaries[result.case_name]?.expanded
-                              ? "Hide client summary"
-                              : "View plain-language summary for clients"
-                          }
-                          aria-expanded={Boolean(clientSummaries[result.case_name]?.expanded)}
+          {allStrong && (
+            <StatusLine level="notice" word="All results scored about the same.">
+              This query may not match the collection well.
+            </StatusLine>
+          )}
+
+          <h2 className="visually-hidden">Results</h2>
+          <ol className="result-list" ref={listRef}>
+            {visibleResults.map((result) => {
+              const name = result.case_name;
+              const isSelected = selectedCases.includes(name);
+              const isAtCap = selectedCases.length >= MAX_COMPARE && !isSelected;
+              const isInCaseFile = caseFileCases.includes(name);
+              const summary = clientSummaries[name];
+              const isFocus = focusCase?.caseName === name;
+              return (
+                <ResultRow
+                  key={name}
+                  result={result}
+                  meter={result.relevance_label}
+                  className={`${isSelected ? "is-selected" : ""}${isFocus ? " is-focus" : ""}`}
+                  flag={isFocus ? `Opened from IPC ↔ BNS${focusSection ? `: IPC ${focusSection}` : ""}` : null}
+                  expanded={Boolean(expandedRows[name])}
+                  onToggleExpand={() => setExpandedRows((prev) => ({ ...prev, [name]: !prev[name] }))}
+                  onOpenSection={onOpenSection}
+                  actions={
+                    isLawyerOrJudge && (
+                      <>
+                        <ResultAction
+                          icon={<ActionIcon name="person" />}
+                          aria-expanded={Boolean(summary?.expanded)}
+                          onClick={() => toggleClientSummary(name)}
                         >
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                            <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                          Client summary
-                        </button>
-                      )}
-                      {canExport && (
-                        <button
-                          type="button"
-                          className={`casefile-toggle${
-                            isInCaseFile ? " casefile-toggle-active" : ""
-                          }`}
-                          onClick={() => toggleCaseFileSelection(result.case_name)}
-                          title={
-                            isInCaseFile
-                              ? "Remove from case file"
-                              : "Add to case file"
-                          }
+                          {summary?.expanded ? "Hide client summary" : "Client summary"}
+                        </ResultAction>
+                        <ResultAction
+                          icon={<ActionIcon name={isInCaseFile ? "check" : "file"} />}
                           aria-pressed={isInCaseFile}
+                          onClick={() => toggleCaseFileSelection(name)}
                         >
-                          {isInCaseFile ? (
-                            <>
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.5"
-                                aria-hidden="true"
-                              >
-                                <path
-                                  d="M5 13l4 4L19 7"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                />
-                              </svg>
-                              In case file
-                            </>
-                          ) : (
-                            <>
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.5"
-                                aria-hidden="true"
-                              >
-                                <path
-                                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                />
-                              </svg>
-                              Add to case file
-                            </>
-                          )}
-                        </button>
+                          {isInCaseFile ? "In case file" : "Add to case file"}
+                        </ResultAction>
+                        {isJudge && (
+                          <ResultAction
+                            icon={<ActionIcon name={isSelected ? "check" : "plus"} />}
+                            aria-pressed={isSelected}
+                            disabled={isAtCap}
+                            title={isAtCap ? `Compare takes at most ${MAX_COMPARE} cases` : undefined}
+                            onClick={() => toggleCaseSelection(name)}
+                          >
+                            {isSelected ? "In Compare" : "Compare"}
+                          </ResultAction>
+                        )}
+                      </>
+                    )
+                  }
+                >
+                  {summary?.expanded && (
+                    <div className="inline-region" role="region" aria-label={`Client summary: ${splitCaseName(name).title}`}>
+                      <div className="inline-region-head">
+                        <h4>Client summary</h4>
+                        {isSpeechSynthesisSupported() && summary.summary && (
+                          <ResultAction
+                            icon={<ActionIcon name={activeSpeakingCase === name ? "stop" : "speaker"} />}
+                            aria-pressed={activeSpeakingCase === name}
+                            onClick={() => handleTogglePlayClientSummary(name, summary.summary)}
+                          >
+                            {activeSpeakingCase === name ? "Stop reading" : "Read aloud for client"}
+                          </ResultAction>
+                        )}
+                      </div>
+                      {summary.loading && (
+                        <p className="wait-line" role="status">
+                          Writing a plain-language summary…
+                        </p>
                       )}
-                      {isJudge && (
-                        <button
-                          type="button"
-                          className={`compare-toggle${isSelected ? " compare-toggle-active" : ""}${isAtCap ? " compare-toggle-disabled" : ""}`}
-                          disabled={isAtCap}
-                          onClick={() => toggleCaseSelection(result.case_name)}
-                          title={
-                            isSelected
-                              ? "Remove from comparison"
-                              : isAtCap
-                              ? "Maximum 3 cases selected"
-                              : "Add to comparison"
-                          }
-                          aria-pressed={isSelected}
-                        >
-                          {isSelected ? (
-                            <>
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                                <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-                              </svg>
-                              Added
-                            </>
-                          ) : (
-                            <>
-                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                                <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-                              </svg>
-                              Compare
-                            </>
-                          )}
-                        </button>
+                      {summary.error && (
+                        <ErrorNotice error={summary.error} what="The summary" onRetry={() => fetchClientSummary(name)} />
+                      )}
+                      {!summary.loading && !summary.error && summary.summary && (
+                        <>
+                          <SavedNote response={summary} what="summary" />
+                          <MarkdownText className="inline-region-text" text={summary.summary} />
+                          <StatusLine level="info">Plain-language summary, written by AI. Check it before sharing.</StatusLine>
+                        </>
                       )}
                     </div>
                   )}
-                </div>
-                <p className="search-meta">
-                  {result.court}
-                  {result.year ? ` · ${result.year}` : ""}
-                </p>
-                {result.bns_equivalents?.length > 0 ? (
-                  <BnsBadges equivalents={result.bns_equivalents} />
-                ) : (
-                  result.ipc_sections?.length > 0 && (
-                    <p className="search-sections">
-                      IPC: {result.ipc_sections.join(", ")}
-                    </p>
-                  )
-                )}
-                <HighlightedSnippet
-                  text={result.snippet}
-                  terms={result.matched_terms}
-                />
-
-                {/* Inline accordion for Client summary */}
-                {clientSummaries[result.case_name]?.expanded && (
-                  <div className="client-summary-panel" role="region" aria-label="Client summary">
-                    <div className="client-summary-header">
-                      <span className="client-summary-badge">Client summary</span>
-
-                      {/* Voice output for lawyer to play summary out loud during client consultation */}
-                      {isSpeechSynthesisSupported() && clientSummaries[result.case_name]?.summary && (
-                        <button
-                          type="button"
-                          className={`qa-speak-button client-summary-speak-button${
-                            activeSpeakingCase === result.case_name ? " qa-speak-button-active" : ""
-                          }`}
-                          onClick={() =>
-                            handleTogglePlayClientSummary(
-                              result.case_name,
-                              clientSummaries[result.case_name].summary
-                            )
-                          }
-                          title={
-                            activeSpeakingCase === result.case_name
-                              ? "Stop audio playback"
-                              : "Play plain-language summary out loud for client"
-                          }
-                          aria-label={
-                            activeSpeakingCase === result.case_name
-                              ? "Stop audio playback"
-                              : "Play plain-language summary out loud for client"
-                          }
-                        >
-                          {activeSpeakingCase === result.case_name ? (
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                              <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
-                            </svg>
-                          ) : (
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                              <path d="M11 5L6 9H2v6h4l5 4V5z" strokeLinejoin="round" />
-                              <path d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" strokeLinecap="round" />
-                            </svg>
-                          )}
-                          <span>
-                            {activeSpeakingCase === result.case_name ? "Stop" : "Play for client"}
-                          </span>
-                        </button>
-                      )}
-                    </div>
-
-                    {clientSummaries[result.case_name]?.loading && (
-                      <div className="client-summary-loading">
-                        <span className="button-spinner" aria-hidden="true" />
-                        Generating plain-language summary…
-                      </div>
-                    )}
-
-                    {clientSummaries[result.case_name]?.error && (
-                      <p className="lookup-message lookup-error client-summary-error">
-                        {clientSummaries[result.case_name].error}
-                      </p>
-                    )}
-
-                    {!clientSummaries[result.case_name]?.loading &&
-                      !clientSummaries[result.case_name]?.error &&
-                      clientSummaries[result.case_name]?.summary && (
-                        <>
-                          <MarkdownText
-                            className="client-summary-text"
-                            text={clientSummaries[result.case_name].summary}
-                          />
-                          <CachedNote response={clientSummaries[result.case_name]} what="Summary" />
-                          <p className="client-summary-caption">
-                            Plain-language summary - share with clients as needed.
-                          </p>
-                        </>
-                      )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                </ResultRow>
+              );
+            })}
+          </ol>
+        </>
       )}
 
-      {/* Fixed bottom action bars — lawyer & judge, always in view together */}
-      {((canExport && caseFileCases.length >= 1) || (isJudge && selectedCases.length >= 2)) && (
-        <div className="search-action-dock">
-          {/* Compare bar sits on top if active */}
-          {isJudge && selectedCases.length >= 2 && (
-            <div className="compare-action-bar" role="region" aria-label="Case comparison">
-              <span className="compare-action-label">
-                {selectedCases.length} case{selectedCases.length > 1 ? "s" : ""} selected
-              </span>
-              <div className="compare-action-buttons">
-                <button
-                  type="button"
-                  className="lookup-button lookup-button-sm"
-                  onClick={() => onCompare(selectedCases)}
-                >
-                  Compare {selectedCases.length} selected
+      {dockOpen && (
+        <div className="selection-dock" role="region" aria-label="Selected cases">
+          {isJudge && selectedCases.length >= 1 && (
+            <div className="dock-row">
+              <p className="dock-label" aria-live="polite">
+                Compare: {selectedCases.length} of {MAX_COMPARE} selected
+                {selectedCases.length < 2 && <span className="dock-hint"> · pick at least 2</span>}
+              </p>
+              <div className="dock-actions">
+                <button type="button" className="btn-app btn-sm" disabled={selectedCases.length < 2} onClick={() => onCompare(selectedCases)}>
+                  Compare {selectedCases.length}
                 </button>
-                <button
-                  type="button"
-                  className="lookup-button lookup-button-outline lookup-button-sm"
-                  onClick={() => setSelectedCases([])}
-                >
+                <button type="button" className="btn-quiet btn-sm" onClick={() => setSelectedCases([])}>
                   Clear
                 </button>
               </div>
             </div>
           )}
-
-          {/* Case file export bar */}
-          {canExport && caseFileCases.length >= 1 && (
-            <div
-              className="casefile-action-bar"
-              role="region"
-              aria-label="Case file export"
-            >
-              <div className="casefile-action-left">
-                <span className="casefile-action-label">
-                  {caseFileCases.length} case{caseFileCases.length > 1 ? "s" : ""} selected for export
-                </span>
-                {exportError && (
-                  <span className="casefile-export-error">{exportError}</span>
-                )}
-              </div>
-              <div className="casefile-action-buttons">
+          {isLawyerOrJudge && caseFileCases.length >= 1 && (
+            <div className="dock-row">
+              <p className="dock-label" aria-live="polite">
+                Case file: {caseFileCases.length} {caseFileCases.length === 1 ? "case" : "cases"}
+              </p>
+              <div className="dock-actions">
                 <button
                   type="button"
-                  className="lookup-button lookup-button-outline lookup-button-sm casefile-counter-button"
+                  className="btn-quiet btn-sm"
                   disabled={exporting}
-                  onClick={() => onFindCounterArguments && onFindCounterArguments(caseFileCases)}
-                  title="Find opposing precedents for selected cases"
+                  onClick={() => onFindCounterArguments?.(caseFileCases)}
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                    <path d="M7 16V4m0 0L3 8m4-4l4 4m6 4v12m0 0l4-4m-4 4l-4-4" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
                   Find counter-arguments
                 </button>
-                <button
-                  type="button"
-                  className="lookup-button lookup-button-sm casefile-export-button"
-                  disabled={exporting}
-                  onClick={handleExportCaseFile}
-                >
-                  {exporting ? (
-                    <>
-                      <span className="button-spinner" aria-hidden="true" />
-                      Generating file…
-                    </>
-                  ) : (
-                    `Export ${caseFileCases.length} case${caseFileCases.length > 1 ? "s" : ""}`
-                  )}
+                <button type="button" className="btn-app btn-sm" disabled={exporting} aria-busy={exporting} onClick={handleExportCaseFile}>
+                  {exporting ? "Preparing file…" : `Export ${caseFileCases.length} (.docx)`}
                 </button>
                 <button
                   type="button"
-                  className="lookup-button lookup-button-outline lookup-button-sm"
+                  className="btn-quiet btn-sm"
                   disabled={exporting}
                   onClick={() => {
                     setCaseFileCases([]);
-                    setExportError("");
+                    setExportError(null);
                   }}
                 >
                   Clear
                 </button>
               </div>
+              {exportError && <ErrorNotice error={exportError} what="The export" onRetry={handleExportCaseFile} />}
             </div>
           )}
         </div>
