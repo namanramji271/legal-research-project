@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { pageTitle } from "./brand.js";
-import DashboardPage from "./DashboardPage.jsx";
 import DocumentUploadPage from "./DocumentUploadPage.jsx";
 import MappingLookup from "./components/MappingLookup.jsx";
 import QuestionPage from "./components/QuestionPage.jsx";
@@ -13,9 +12,14 @@ import ComparisonPage from "./pages/ComparisonPage.jsx";
 import CounterArgumentsPage from "./pages/CounterArgumentsPage.jsx";
 import "./App.css";
 
+/** Where a role starts after login, and where it goes when sent away from a page it can't use
+ * (shape-plan 1.2): lawyer and judge land on Search, student and public on Ask. */
+function landingPageFor(role) {
+  return role === "lawyer" || role === "judge" ? "search" : "question";
+}
+
 // Browser tab title per page (APP_NAME from brand.js).
 const PAGE_TITLES = {
-  dashboard: "",
   mapping: "IPC ↔ BNS",
   search: "Search",
   question: "Ask",
@@ -35,7 +39,7 @@ function App() {
     }
   });
   const [authView, setAuthView] = useState("login");
-  const [activePage, setActivePage] = useState("dashboard");
+  const [activePage, setActivePage] = useState(() => landingPageFor(auth?.role));
   const [compareNames, setCompareNames] = useState([]);
   const [counterArgumentNames, setCounterArgumentNames] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -56,7 +60,7 @@ function App() {
 
   function handleNavigate(page) {
     if ((page === "search" || page === "upload") && !isLawyerOrJudge) {
-      setActivePage("dashboard");
+      setActivePage(landingPageFor(auth?.role));
       return;
     }
     setActivePage(page);
@@ -90,10 +94,15 @@ function App() {
     setActivePage("search");
   }
 
+  // Each login opens the tool at that role's landing page (no dashboard in between).
+  function handleLogin(data) {
+    setAuth(data);
+    setActivePage(landingPageFor(data?.role));
+  }
+
   function handleLogout() {
     localStorage.removeItem("auth");
     setAuth(null);
-    setActivePage("dashboard");
     setAuthView("login");
     setCompareNames([]);
     setCounterArgumentNames([]);
@@ -106,26 +115,28 @@ function App() {
   if (!auth) {
     return authView === "signup" ? (
       <SignupPage
-        onLogin={(data) => setAuth(data)}
+        onLogin={handleLogin}
         onSwitchToLogin={() => setAuthView("login")}
       />
     ) : (
       <LoginPage
-        onLogin={(data) => setAuth(data)}
+        onLogin={handleLogin}
         onSwitchToSignup={() => setAuthView("signup")}
       />
     );
   }
 
-  function renderPage() {
-    if ((activePage === "search" || activePage === "upload") && !isLawyerOrJudge) {
-      return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+  const landingPage = landingPageFor(auth?.role);
+
+  function renderPage(page) {
+    if ((page === "search" || page === "upload") && !isLawyerOrJudge) {
+      return renderPage(landingPage);
     }
 
-    if (activePage === "compare") {
+    if (page === "compare") {
       // Only judges can reach compare page
       if (auth?.role !== "judge" || compareNames.length < 2) {
-        return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+        return renderPage(landingPage);
       }
       return (
         <ComparisonPage
@@ -135,10 +146,10 @@ function App() {
       );
     }
 
-    if (activePage === "counter-arguments") {
+    if (page === "counter-arguments") {
       // Lawyer and judge can reach counter-arguments page
       if (!isLawyerOrJudge || counterArgumentNames.length < 1) {
-        return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+        return renderPage(landingPage);
       }
       return (
         <CounterArgumentsPage
@@ -148,9 +159,7 @@ function App() {
       );
     }
 
-    switch (activePage) {
-      case "dashboard":
-        return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+    switch (page) {
       case "mapping":
         return <MappingLookup onSearchCase={isLawyerOrJudge ? handleSearchCase : undefined} />;
       case "search":
@@ -174,7 +183,7 @@ function App() {
       case "upload":
         return <DocumentUploadPage auth={auth} />;
       default:
-        return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+        return page === landingPage ? null : renderPage(landingPage);
     }
   }
 
@@ -187,10 +196,8 @@ function App() {
         onLogout={handleLogout}
       />
       <div className="app-content">
-        <main className={`app-main${activePage === "dashboard" ? " app-main-dashboard" : ""}`}>
-          <div key={activePage} className="page-fade">
-            <ErrorBoundary key={activePage}>{renderPage()}</ErrorBoundary>
-          </div>
+        <main className="app-main">
+          <ErrorBoundary key={activePage}>{renderPage(activePage)}</ErrorBoundary>
         </main>
       </div>
     </div>
