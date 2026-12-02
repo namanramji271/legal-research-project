@@ -1,127 +1,163 @@
-import { useEffect, useState } from "react";
-import LoadingSpinner from "../components/LoadingSpinner.jsx";
-import CaseSummary from "../components/CaseSummary.jsx";
-import CachedNote from "../components/CachedNote.jsx";
-import CitationCheck from "../components/CitationCheck.jsx";
-import BnsBadges from "../components/BnsBadges.jsx";
+import { useCallback, useEffect, useState } from "react";
 import { API_BASE, authFetch } from "../api";
-import {
-  isSpeechSynthesisSupported,
-  speakText,
-  stopSpeaking,
-} from "../utils/speech.js";
+import { apiError, errorState } from "../apiErrors.js";
+import { reportResponses, useService } from "../serviceState.js";
+import CaseSummary, { SummaryBody } from "../components/CaseSummary.jsx";
+import CitationCheck from "../components/CitationCheck.jsx";
 import PageHeader from "../components/PageHeader.jsx";
-/**
- * Renders the Sentencing & Evidentiary Patterns panel when is_relevant=true.
- * Highlights themes shared by 2+ of the currently-compared cases.
- */
-function ThemeStatsPanel({ stats, caseNames }) {
-  const {
-    total_labeled_cases,
-    untagged_case_count,
-    theme_counts,
-    selected_case_themes,
-  } = stats;
+import { ResultAction, SectionBadges } from "../components/ResultParts.jsx";
+import { ErrorNotice, SavedNote, ServiceChip } from "../components/ServiceStatus.jsx";
+import StatusLine from "../components/StatusLine.jsx";
+import { splitCaseName } from "../utils/caseName.js";
+import { isSpeechSynthesisSupported, speakText, stopSpeaking } from "../utils/speech.js";
 
-  // Build a set of themes that appear in 2+ of the selected cases
-  const sharedThemes = new Set();
-  if (selected_case_themes) {
-    const themeCaseCount = {};
-    for (const caseName of caseNames) {
-      const themes = selected_case_themes[caseName] ?? [];
-      for (const theme of themes) {
-        themeCaseCount[theme] = (themeCaseCount[theme] ?? 0) + 1;
-      }
-    }
-    for (const [theme, count] of Object.entries(themeCaseCount)) {
-      if (count >= 2) sharedThemes.add(theme);
+const NOT_STATED = "Not stated in the summary";
+
+/**
+ * Rows of the comparison: the section labels the backend actually returned in `summary_sections`
+ * (documents.py CASE_SUMMARY_LABELS: Facts, Issue, Held, Sections applied, Outcome), in the order
+ * they first appear. A case without that label gets "Not stated in the summary".
+ */
+function sectionLabels(results) {
+  const labels = [];
+  for (const item of results) {
+    for (const section of item.summary_sections || []) {
+      if (section?.label && !labels.includes(section.label)) labels.push(section.label);
     }
   }
+  return labels;
+}
 
-  const themeEntries = Object.entries(theme_counts ?? {}).sort(
-    ([, a], [, b]) => b - a
-  );
+function sectionBody(item, label) {
+  const found = (item.summary_sections || []).find((s) => s.label === label);
+  const body = found?.body?.trim();
+  return body || null;
+}
 
-  if (themeEntries.length === 0) return null;
+function hasSections(item) {
+  return Array.isArray(item.summary_sections) && item.summary_sections.length > 0;
+}
 
+const SPEAKER = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+  </svg>
+);
+const STOP = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true" focusable="false">
+    <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />
+  </svg>
+);
+const COPY = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <rect x="8.5" y="8.5" width="11" height="11" rx="1.5" />
+    <path d="M15.5 8.5v-3a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3" />
+  </svg>
+);
+
+/** The case at the head of a column: name, court · year · citation, badges, read aloud. */
+function CaseHead({ item, speaking, onListen, onOpenSection }) {
+  const { title, cite } = splitCaseName(item.case_name);
   return (
-    <section className="theme-stats-panel" aria-label="Sentencing & Evidentiary Patterns">
-      <div className="theme-stats-header">
-        <h2 className="theme-stats-title">Sentencing &amp; Evidentiary Patterns</h2>
-        <p className="theme-stats-subtitle">
-          Based on {total_labeled_cases} labeled IPC 302 judgments (v1 corpus, 48 ILDC cases)
-        </p>
-      </div>
+    <div className="compare-head">
+      <h2 className="compare-case" title={item.case_name}>
+        {title}
+      </h2>
+      <p className="result-meta">
+        {item.court && <span>{item.court}</span>}
+        {item.year && <span>{item.year}</span>}
+        {cite && <span>{cite}</span>}
+      </p>
+      <SectionBadges equivalents={item.bns_equivalents} ipcSections={item.ipc_sections} onOpenSection={onOpenSection} />
+      {isSpeechSynthesisSupported() && item.summary && (
+        <ResultAction icon={speaking ? STOP : SPEAKER} aria-pressed={speaking} onClick={onListen}>
+          {speaking ? "Stop reading" : "Read summary aloud"}
+        </ResultAction>
+      )}
+    </div>
+  );
+}
 
-      <ul className="theme-stats-list">
-        {themeEntries.map(([theme, count]) => {
-          const pct = Math.round((count / total_labeled_cases) * 100);
-          const isShared = sharedThemes.has(theme);
-          return (
-            <li
-              key={theme}
-              className={`theme-stats-row${isShared ? " theme-stats-row-shared" : ""}`}
-            >
-              <span className="theme-stats-name">{theme}</span>
-              <span className="theme-stats-count">
-                {count} of {total_labeled_cases} ({pct}%)
-              </span>
-              {isShared && (
-                <span className="theme-stats-shared-tag" aria-label="Shared by selected cases">
-                  Shared
-                </span>
-              )}
-            </li>
-          );
-        })}
+/** Saved note, truncation note and the citation check for one case's summary. */
+function CaseChecks({ item }) {
+  return (
+    <>
+      <SavedNote response={item} what="summary" />
+      <CitationCheck check={item} sourceLabel="Quoted inside this judgment" notFoundText="Not found in this judgment's text." />
+      {item.source_truncated && (
+        <StatusLine level="info">Summary based on the first 20,000 characters of the judgment.</StatusLine>
+      )}
+      {!item.summary && <StatusLine level="info">No summary available.</StatusLine>}
+    </>
+  );
+}
+
+/** Sentencing & evidentiary patterns (v1 labels, IPC 302 only): a flat ruled list. */
+function ThemeStats({ stats, caseNames }) {
+  const { total_labeled_cases: total, untagged_case_count: untagged, theme_counts: counts, selected_case_themes: selected } = stats;
+  const perTheme = {};
+  for (const name of caseNames) for (const theme of selected?.[name] ?? []) perTheme[theme] = (perTheme[theme] ?? 0) + 1;
+  const entries = Object.entries(counts ?? {}).sort(([, a], [, b]) => b - a);
+  if (entries.length === 0) return null;
+  return (
+    <section className="compare-block" aria-labelledby="themes-h">
+      <h2 id="themes-h" className="block-title">
+        Sentencing and evidentiary patterns
+      </h2>
+      <StatusLine level="info">
+        Across {total} labelled IPC 302 judgments from the earlier v1 collection (48 ILDC cases), not the 481 used for
+        search.
+      </StatusLine>
+      <ul className="theme-list">
+        {entries.map(([theme, count]) => (
+          <li key={theme} className={perTheme[theme] >= 2 ? "is-shared" : ""}>
+            <span className="theme-name">{theme}</span>
+            <span className="theme-count">
+              {count} of {total} ({Math.round((count / total) * 100)}%)
+            </span>
+            {perTheme[theme] >= 2 && <span className="theme-shared">Shared by {perTheme[theme]} selected cases</span>}
+          </li>
+        ))}
       </ul>
-
-      {untagged_case_count > 0 && (
-        <p className="theme-stats-footnote">
-          {untagged_case_count} labeled case{untagged_case_count > 1 ? "s" : ""} did not strongly match any theme.
+      {untagged > 0 && (
+        <p className="fine-note">
+          {untagged} labelled {untagged === 1 ? "case" : "cases"} did not strongly match any theme.
         </p>
       )}
     </section>
   );
 }
 
-export default function ComparisonPage({ caseNames, onBack }) {
+export default function ComparisonPage({ caseNames, onBack, onOpenSection }) {
+  const report = useService();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [results, setResults] = useState([]);
   const [themeStats, setThemeStats] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   const [excerptLoading, setExcerptLoading] = useState(false);
-  const [excerptError, setExcerptError] = useState("");
-  const [excerpt, setExcerpt] = useState(null); // { excerpt, verified, unverified_citations, ... }
+  const [excerptError, setExcerptError] = useState(null);
+  const [excerpt, setExcerpt] = useState(null);
   const [copied, setCopied] = useState(false);
-  const [activeSpeakingCase, setActiveSpeakingCase] = useState(null);
+  const [speaking, setSpeaking] = useState(null);
 
-  useEffect(() => {
-    return () => {
-      stopSpeaking();
-    };
-  }, []);
+  useEffect(() => () => stopSpeaking(), []);
 
-  function handleToggleListenSummary(caseName, summaryText) {
+  function toggleListen(item) {
     if (!isSpeechSynthesisSupported()) return;
-
-    if (activeSpeakingCase === caseName) {
+    if (speaking === item.case_name) {
       stopSpeaking();
-      setActiveSpeakingCase(null);
+      setSpeaking(null);
     } else {
-      setActiveSpeakingCase(caseName);
-      speakText(
-        summaryText,
-        () => setActiveSpeakingCase(caseName),
-        () => setActiveSpeakingCase(null)
-      );
+      setSpeaking(item.case_name);
+      speakText(item.summary, () => setSpeaking(item.case_name), () => setSpeaking(null));
     }
   }
 
   async function handleGenerateExcerpt() {
     setExcerptLoading(true);
-    setExcerptError("");
+    setExcerptError(null);
     setExcerpt(null);
     try {
       const res = await authFetch(`${API_BASE}/judgments/citation-excerpt`, {
@@ -129,14 +165,14 @@ export default function ComparisonPage({ caseNames, onBack }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ case_names: caseNames }),
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.detail || `Failed to generate citation excerpt (${res.status})`);
-      }
+      if (!res.ok) throw await apiError(res, "Citation excerpt failed");
       const data = await res.json();
+      reportResponses(report, data);
       setExcerpt(data?.excerpt ? data : null);
     } catch (err) {
-      setExcerptError(err.message || "Failed to generate citation excerpt.");
+      const state = errorState(err, "Failed to write the citation excerpt.");
+      if (state.busy) report("busy");
+      setExcerptError(state);
     } finally {
       setExcerptLoading(false);
     }
@@ -149,261 +185,217 @@ export default function ComparisonPage({ caseNames, onBack }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // fallback if clipboard API is blocked
+      // Clipboard blocked: the text stays selectable on the page.
     }
   }
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function fetchAll() {
+  const fetchAll = useCallback(
+    async (isCancelled) => {
       setLoading(true);
-      setError("");
+      setError(null);
       setResults([]);
       setThemeStats(null);
-
       const body = JSON.stringify({ case_names: caseNames });
-
+      const post = (path) =>
+        authFetch(`${API_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body });
       try {
-        const [compareRes, themeRes] = await Promise.all([
-          authFetch(`${API_BASE}/judgments/compare`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body,
-          }),
-          authFetch(`${API_BASE}/judgments/theme-stats`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body,
-          }),
-        ]);
-
-        if (!compareRes.ok) {
-          const errBody = await compareRes.json().catch(() => null);
-          const detail = errBody?.detail;
-          throw new Error(
-            typeof detail === "string"
-              ? detail
-              : `Comparison failed (${compareRes.status})`,
-          );
-        }
-
+        const [compareRes, themeRes] = await Promise.all([post("/judgments/compare"), post("/judgments/theme-stats")]);
+        if (!compareRes.ok) throw await apiError(compareRes, "Comparison failed");
         const data = await compareRes.json();
-        if (!cancelled) {
-          setResults(Array.isArray(data.results) ? data.results : []);
-        }
-
-        // theme-stats is best-effort — don't fail the page if it errors
+        if (isCancelled()) return;
+        const items = Array.isArray(data.results) ? data.results : [];
+        reportResponses(report, items);
+        setResults(items);
+        // Theme stats are best-effort: they never fail the page.
         if (themeRes.ok) {
           const themeData = await themeRes.json().catch(() => null);
-          if (!cancelled && themeData?.is_relevant) {
-            setThemeStats(themeData);
-          }
+          if (!isCancelled() && themeData?.is_relevant) setThemeStats(themeData);
         }
       } catch (err) {
-        if (!cancelled) {
-          setError(err.message || "Something went wrong.");
-        }
+        if (isCancelled()) return;
+        const state = errorState(err, "The comparison could not be loaded.");
+        if (state.busy) report("busy");
+        setError(state);
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (!isCancelled()) setLoading(false);
       }
-    }
+    },
+    [caseNames, report]
+  );
 
-    fetchAll();
+  useEffect(() => {
+    let cancelled = false;
+    fetchAll(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [caseNames]);
+  }, [fetchAll, attempt]);
+
+  const labels = sectionLabels(results);
+  const unsectioned = results.filter((item) => !hasSections(item) && item.summary);
+  const cols = results.length || caseNames.length;
 
   return (
-    <section className="lookup-page comparison-page">
+    <section className="work compare-page">
       <PageHeader
-        title="Case comparison"
-        titleExtra={
-          <span className="comparison-count-badge">
-            {caseNames.length} cases
-          </span>
-        }
-        purpose="Side-by-side summary of facts, legal questions, holdings, and reasoning for each selected judgment."
+        title="Compare judgments"
+        purpose={`${caseNames.length} judgments side by side: facts, issue, holding, sections and outcome.`}
         back={{ label: "Back to results", onClick: onBack }}
+        aside={<ServiceChip />}
       />
 
-      {/* Citation excerpt generator — judge only */}
-      <div className="citation-excerpt-section">
-        <div className="citation-excerpt-controls">
-          <button
-            type="button"
-            className="lookup-button lookup-button-outline lookup-button-sm citation-excerpt-button"
-            disabled={excerptLoading}
-            onClick={handleGenerateExcerpt}
-          >
-            {excerptLoading ? (
-              <>
-                <span className="button-spinner" aria-hidden="true" />
-                Generating excerpt…
-              </>
-            ) : (
-              <>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                  <path d="M7 8h10M7 12h7m-7 4h10M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Generate citation excerpt
-              </>
-            )}
-          </button>
-        </div>
-
-        {excerptError && (
-          <p className="lookup-message lookup-error citation-excerpt-error">{excerptError}</p>
-        )}
-
-        {excerpt && (
-          <div className="citation-excerpt-card" role="region" aria-label="Citation excerpt">
-            <div className="citation-excerpt-header">
-              <span className="citation-excerpt-badge">Citation excerpt</span>
-              <button
-                type="button"
-                className="lookup-button lookup-button-outline lookup-button-sm citation-copy-button"
-                onClick={handleCopyExcerpt}
-              >
-                {copied ? (
-                  <>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                      <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                      <path d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    Copy to clipboard
-                  </>
-                )}
-              </button>
-            </div>
-            <blockquote className="citation-excerpt-quote">
-              <p>{excerpt.excerpt}</p>
-            </blockquote>
-            <CachedNote response={excerpt} what="Excerpt" />
-            <CitationCheck check={excerpt} sourceLabel="Mentioned in the case summaries" />
-            <p className="citation-excerpt-caption">
-              Citation assembly only - does not represent a legal finding or decision.
-            </p>
-          </div>
-        )}
-      </div>
-
       {loading && (
-        <LoadingSpinner label="Generating comparison summaries…" />
+        <div role="status">
+          <p className="wait-line">
+            Summarising {caseNames.length} judgments… saved summaries open at once; new ones can take up to a minute.
+          </p>
+          <div className="compare-skeleton" style={{ "--cols": cols }} aria-hidden="true">
+            {Array.from({ length: cols * 4 }, (_, i) => (
+              <span key={i} className="skeleton-bar" />
+            ))}
+          </div>
+        </div>
       )}
 
       {error && (
-        <div className="comparison-error-state">
-          <p className="lookup-message lookup-error">{error}</p>
-          <button
-            type="button"
-            className="lookup-button lookup-button-outline lookup-button-sm"
-            onClick={onBack}
-          >
-            Back to search
-          </button>
-        </div>
+        <ErrorNotice
+          error={error}
+          what="The comparison"
+          onRetry={() => setAttempt((n) => n + 1)}
+          extra={
+            <button type="button" className="btn-quiet btn-sm" onClick={onBack}>
+              Back to results
+            </button>
+          }
+        />
       )}
 
       {!loading && !error && results.length > 0 && (
         <>
-          <div
-            className="comparison-grid"
-            style={{ "--col-count": results.length }}
-          >
-            {results.map((item, index) => (
-              <article
-                key={item.case_name}
-                className="comparison-column search-result-enter"
-                style={{ animationDelay: `${index * 80}ms` }}
-              >
-                {/* Column header */}
-                <header className="comparison-column-header">
-                  <div className="comparison-column-title-row">
-                    <h2 className="comparison-case-name">{item.case_name}</h2>
-                    {isSpeechSynthesisSupported() && item.summary && (
-                      <button
-                        type="button"
-                        className={`qa-speak-button comparison-speak-button${
-                          activeSpeakingCase === item.case_name ? " qa-speak-button-active" : ""
-                        }`}
-                        onClick={() =>
-                          handleToggleListenSummary(item.case_name, item.summary)
-                        }
-                        title={
-                          activeSpeakingCase === item.case_name
-                            ? "Stop listening"
-                            : "Listen to case summary while reviewing"
-                        }
-                        aria-label={
-                          activeSpeakingCase === item.case_name
-                            ? "Stop listening"
-                            : "Listen to case summary while reviewing"
-                        }
-                      >
-                        {activeSpeakingCase === item.case_name ? (
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                            <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
-                          </svg>
-                        ) : (
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                            <path d="M11 5L6 9H2v6h4l5 4V5z" strokeLinejoin="round" />
-                            <path d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" strokeLinecap="round" />
-                          </svg>
-                        )}
-                        <span>
-                          {activeSpeakingCase === item.case_name ? "Stop" : "Listen while reviewing"}
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                  <p className="search-meta">
-                    {item.court}
-                    {item.year ? ` · ${item.year}` : ""}
-                  </p>
-                  {item.bns_equivalents?.length > 0 ? (
-                    <BnsBadges equivalents={item.bns_equivalents} />
-                  ) : item.ipc_sections?.length > 0 && (
-                    <div className="comparison-section-tags">
-                      {item.ipc_sections.map((sec) => (
-                        <span key={sec} className="comparison-section-tag">
-                          IPC {sec}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </header>
+          {/* Laptop and wider: one row per summary section, one column per case, so each point lines up. */}
+          <div className="compare-table-wrap">
+            <table className="compare-table" style={{ "--cols": results.length }}>
+              <caption className="visually-hidden">Summaries of the selected judgments, section by section</caption>
+              <thead>
+                <tr>
+                  <td className="compare-corner" />
+                  {results.map((item) => (
+                    <th key={item.case_name} scope="col">
+                      <CaseHead
+                        item={item}
+                        speaking={speaking === item.case_name}
+                        onListen={() => toggleListen(item)}
+                        onOpenSection={onOpenSection}
+                      />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {labels.map((label) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    {results.map((item) => {
+                      const body = sectionBody(item, label);
+                      return (
+                        <td key={item.case_name} className={body ? "" : "is-missing"}>
+                          {body || NOT_STATED}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+                {unsectioned.length > 0 && (
+                  <tr>
+                    <th scope="row">Summary (not in sections)</th>
+                    {results.map((item) => (
+                      <td key={item.case_name} className={hasSections(item) ? "is-missing" : ""}>
+                        {hasSections(item) ? "See the rows above" : <SummaryBody text={item.summary} />}
+                      </td>
+                    ))}
+                  </tr>
+                )}
+                <tr className="compare-checks">
+                  <th scope="row">Checks</th>
+                  {results.map((item) => (
+                    <td key={item.case_name}>
+                      <CaseChecks item={item} />
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
-                {/* Summary body */}
-                <div className="comparison-summary-body">
-                  {item.summary ? (
-                    <>
-                      <CaseSummary data={item} />
-                      <CachedNote response={item} what="Summary" />
-                      <CitationCheck check={item} sourceLabel="Mentioned in this judgment" />
-                    </>
-                  ) : (
-                    <p className="summary-body-text comparison-no-summary">
-                      No summary available.
-                    </p>
-                  )}
-                </div>
+          {/* Phones and narrow windows: one block per case, same content. */}
+          <div className="compare-stack">
+            {results.map((item) => (
+              <article key={item.case_name} className="compare-stack-case">
+                <CaseHead
+                  item={item}
+                  speaking={speaking === item.case_name}
+                  onListen={() => toggleListen(item)}
+                  onOpenSection={onOpenSection}
+                />
+                {hasSections(item) ? (
+                  <dl className="compare-stack-sections">
+                    {labels.map((label) => {
+                      const body = sectionBody(item, label);
+                      return (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd className={body ? "" : "is-missing"}>{body || NOT_STATED}</dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                ) : (
+                  item.summary && <CaseSummary data={item} />
+                )}
+                <CaseChecks item={item} />
               </article>
             ))}
           </div>
 
-          {themeStats && (
-            <ThemeStatsPanel stats={themeStats} caseNames={caseNames} />
-          )}
+          <section className="compare-block" aria-labelledby="excerpt-h">
+            <h2 id="excerpt-h" className="block-title">
+              Citation excerpt
+            </h2>
+            <p className="block-lede">
+              A citable paragraph drawn from these judgments: citations and phrasing only, no reasoning or outcome. The
+              decision stays yours.
+            </p>
+            {!excerpt && (
+              <button type="button" className="btn-quiet" disabled={excerptLoading} aria-busy={excerptLoading} onClick={handleGenerateExcerpt}>
+                {excerptLoading ? "Writing the excerpt…" : "Write a citation excerpt"}
+              </button>
+            )}
+            {excerptError && <ErrorNotice error={excerptError} what="The excerpt" onRetry={handleGenerateExcerpt} />}
+            {excerpt && (
+              <div className="inline-region" role="region" aria-label="Citation excerpt">
+                <SavedNote response={excerpt} what="excerpt" />
+                <blockquote className="excerpt-quote">
+                  <p>{excerpt.excerpt}</p>
+                </blockquote>
+                <CitationCheck
+                  check={excerpt}
+                  sourceLabel="Quoted inside the compared judgments"
+                  notFoundText="Not found among the compared cases or their summaries."
+                />
+                <div className="inline-region-actions">
+                  <ResultAction icon={COPY} onClick={handleCopyExcerpt}>
+                    {copied ? "Copied" : "Copy excerpt"}
+                  </ResultAction>
+                  <span className="visually-hidden" role="status">
+                    {copied ? "Excerpt copied to the clipboard" : ""}
+                  </span>
+                </div>
+                <StatusLine level="info">Citation assembly only. It is not a legal finding or decision.</StatusLine>
+              </div>
+            )}
+          </section>
+
+          {themeStats && <ThemeStats stats={themeStats} caseNames={caseNames} />}
         </>
       )}
     </section>
