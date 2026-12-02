@@ -96,6 +96,7 @@ export default function SearchPage({
   setHasSearched: setHasSearchedProp,
   focusCase = null,
   onClearFocus,
+  runRequest = null,
 }) {
   const [localQuery, setLocalQuery] = useState("");
   const [localResults, setLocalResults] = useState([]);
@@ -151,6 +152,17 @@ export default function SearchPage({
     // executeSearch is recreated every render; the run is keyed on the focusCase object.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusCase]);
+
+  // A query handed over from Ctrl+K ({ query }): put it in the field and run it once.
+  const runDone = useRef(null);
+  useEffect(() => {
+    if (!runRequest?.query || runDone.current === runRequest) return;
+    runDone.current = runRequest;
+    setQuery(runRequest.query);
+    executeSearch(runRequest.query);
+    // executeSearch is recreated every render; the run is keyed on the runRequest object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runRequest]);
 
   // Scroll to and focus the opened case once its results are in.
   useEffect(() => {

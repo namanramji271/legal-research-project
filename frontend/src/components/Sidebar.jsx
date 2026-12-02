@@ -22,6 +22,31 @@ function navGroupsFor(role) {
   return groups.filter((group) => group.items.length > 0);
 }
 
+/** "Ctrl K", or "⌘K" on macOS (shape-plan 4.6.2: the shortcut is shown on the button). */
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
+const SHORTCUT = IS_MAC ? "⌘K" : "Ctrl K";
+
+function JumpButton({ expanded, onJump }) {
+  return (
+    <button
+      type="button"
+      className={expanded ? "sidebar-jump" : "sidebar-icon-button sidebar-jump-icon"}
+      onClick={onJump}
+      aria-keyshortcuts={IS_MAC ? "Meta+K" : "Control+K"}
+      aria-label={expanded ? undefined : `Jump to… (${SHORTCUT})`}
+      title={expanded ? undefined : `Jump to… (${SHORTCUT})`}
+    >
+      <Icon name="search" />
+      {expanded && (
+        <>
+          <span className="sidebar-jump-text">Jump to…</span>
+          <kbd className="sidebar-kbd">{SHORTCUT}</kbd>
+        </>
+      )}
+    </button>
+  );
+}
+
 /** Compare and Counter-arguments are flows launched from Search: Search stays highlighted. */
 function navIdFor(page) {
   return page === "compare" || page === "counter-arguments" ? "search" : page;
@@ -56,7 +81,7 @@ function ScopeDetails({ onHowItWorks }) {
   );
 }
 
-function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet }) {
+function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet, onJump }) {
   const current = navIdFor(activePage);
   const role = auth?.role;
   const roleWord = ROLE_WORDS[role] || role || "";
@@ -64,6 +89,7 @@ function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet
 
   return (
     <>
+      {onJump && <JumpButton expanded={expanded} onJump={onJump} />}
       <nav className="sidebar-nav" aria-label="Main">
         {navGroupsFor(role).map((group) => (
           <div className="sidebar-group" key={group.label} role="group" aria-labelledby={`nav-${group.label}${suffix}`}>
@@ -158,7 +184,7 @@ function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet
   );
 }
 
-export default function Sidebar({ activePage, onNavigate, auth, onLogout, onHome }) {
+export default function Sidebar({ activePage, onNavigate, auth, onLogout, onHome, onJump }) {
   // Pin / unpin. Width and label fade run together in CSS (no waits); reduced motion makes both instant.
   const [expanded, setExpanded] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -276,6 +302,14 @@ export default function Sidebar({ activePage, onNavigate, auth, onLogout, onHome
               onLogout={logoutFromSheet}
               expanded
               inSheet
+              onJump={
+                onJump
+                  ? () => {
+                      setMenuOpen(false);
+                      onJump();
+                    }
+                  : undefined
+              }
             />
           </div>
         </div>
@@ -311,6 +345,7 @@ export default function Sidebar({ activePage, onNavigate, auth, onLogout, onHome
           onLogout={onLogout}
           expanded={expanded}
           inSheet={false}
+          onJump={onJump}
         />
       </aside>
     </>

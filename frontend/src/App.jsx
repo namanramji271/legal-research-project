@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import QuickJump from "./components/QuickJump.jsx";
 import { pageTitle } from "./brand.js";
 import DocumentUploadPage from "./DocumentUploadPage.jsx";
 import MappingLookup from "./components/MappingLookup.jsx";
@@ -59,6 +60,9 @@ function App() {
   // A case opened from the mapping page: {caseName, query}; SearchPage runs the query and highlights it.
   const [searchFocus, setSearchFocus] = useState(null);
   const [howItWorksAnchor, setHowItWorksAnchor] = useState("");
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const [askPrefill, setAskPrefill] = useState(null);
+  const [searchRun, setSearchRun] = useState(null);
 
   const isLawyerOrJudge = auth?.role === "lawyer" || auth?.role === "judge";
 
@@ -85,6 +89,37 @@ function App() {
       return;
     }
     setActivePage(page);
+  }
+
+  // Ctrl+K (⌘K on macOS) opens the quick jump from every app page, fields included: it is a
+  // modifier chord, so it never takes a typed character.
+  useEffect(() => {
+    if (!auth || landingOpen) return undefined;
+    function onKey(event) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setJumpOpen((open) => !open);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [auth, landingOpen]);
+
+  // Where a quick-jump option goes. Every destination is one the role can open (quickJump.js);
+  // a question is only filled into Ask, never sent.
+  function handleJump(action) {
+    if (action.type === "section") {
+      handleOpenSection({ code: action.code, section: action.section });
+    } else if (action.type === "ask") {
+      setAskPrefill({ text: action.text });
+      setActivePage("question");
+    } else if (action.type === "search" && isLawyerOrJudge) {
+      setSearchFocus(null);
+      setSearchRun({ query: action.query });
+      setActivePage("search");
+    } else if (action.type === "page") {
+      handleNavigate(action.page);
+    }
   }
 
   function handleCompare(caseNames) {
@@ -255,10 +290,18 @@ function App() {
             setHasSearched={setSearchHasSearched}
             focusCase={searchFocus}
             onClearFocus={() => setSearchFocus(null)}
+            runRequest={searchRun}
           />
         );
       case "question":
-        return <QuestionPage auth={auth} onNavigate={handleNavigate} onOpenSection={handleOpenSection} />;
+        return (
+          <QuestionPage
+            auth={auth}
+            onNavigate={handleNavigate}
+            onOpenSection={handleOpenSection}
+            prefill={askPrefill}
+          />
+        );
       case "upload":
         return <DocumentUploadPage auth={auth} onOpenSection={handleOpenSection} />;
       case "how-it-works":
@@ -277,6 +320,7 @@ function App() {
           auth={auth}
           onLogout={handleLogout}
           onHome={() => setLandingOpen(true)}
+          onJump={() => setJumpOpen(true)}
         />
         <div className="app-content">
           <main className={`app-main${activePage === "compare" ? " app-main-wide" : ""}`}>
@@ -284,6 +328,7 @@ function App() {
           </main>
         </div>
       </div>
+      {jumpOpen && <QuickJump role={auth?.role} onClose={() => setJumpOpen(false)} onGo={handleJump} />}
     </ServiceProvider>
   );
 }

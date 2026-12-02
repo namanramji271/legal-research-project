@@ -457,8 +457,24 @@
 }
 
 .popover-side {
-  left: calc(100% + 1.1rem);
-  bottom: 0;
+  position: fixed;
+  left: calc(var(--sidebar-width-expanded) + 0.75rem);
+  bottom: 1rem;
+}
+
+.sidebar-collapsed .popover-side {
+  left: calc(var(--sidebar-width-collapsed) + 0.75rem);
+}
+
+/* Inside the phone menu sheet (640-767px) the scope details open in the flow, full width;
+   below 640px they are a bottom sheet like every popover. */
+@media (min-width: 640px) {
+  .popover-inline {
+    position: static;
+    width: auto;
+    margin-top: 0.5rem;
+    box-shadow: none;
+  }
 }
 
 .popover-panel :focus-visible {
@@ -602,131 +618,15 @@
 .lookup-lead {
   max-width: 36rem;
   margin: 0 0 2rem;
-  color: var(--text);
+  color: var(--ink);
   font-size: 0.9375rem;
   line-height: 1.65;
 }
 
-.lookup-form {
-  margin-bottom: 2rem;
-}
-
 /* ── Suggested query chips ─────────────────────────────────── */
 
-.query-chips-group {
-  margin-top: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  animation: softFadeIn 350ms ease-in-out both;
-}
-
-.query-chips-label {
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-
-.query-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.query-chip {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  font: inherit;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--text);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 9999px;
-  padding: 0.375rem 0.875rem;
-  cursor: pointer;
-  text-align: left;
-  transition:
-    border-color var(--transition),
-    color var(--transition),
-    background var(--transition);
-}
-
-.query-chip:hover {
-  border-color: var(--accent);
-  color: var(--text-h);
-  background: var(--accent-subtle);
-}
-
-.query-chip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.form-card {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 1.375rem;
-  transition: border-color var(--transition);
-}
-
-.form-card:focus-within {
-  border-color: var(--text-muted);
-}
-
-.lookup-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: end;
-}
-
-.lookup-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  min-width: 140px;
-}
-
-.lookup-field-grow {
-  flex: 1 1 240px;
-}
-
-.lookup-label {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--text-muted);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.lookup-input,
-.lookup-select {
-  font: inherit;
-  font-size: 0.9375rem;
-  color: var(--text-h);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0.5625rem 0.75rem;
-  transition:
-    border-color var(--transition),
-    opacity var(--transition);
-}
-
-.lookup-input:hover,
-.lookup-select:hover {
-  border-color: var(--text-muted);
-}
-
-.lookup-input:focus-visible,
-.lookup-select:focus-visible,
 .lookup-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -740,9 +640,9 @@
   font: inherit;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--white);
-  background: var(--black);
-  border: 1px solid var(--black);
+  color: var(--paper-2);
+  background: var(--ink);
+  border: 1px solid var(--ink);
   border-radius: 4px;
   padding: 0.5625rem 1.125rem;
   cursor: pointer;
@@ -758,28 +658,11 @@
   cursor: wait;
 }
 
-.lookup-button-sm {
-  font-size: 0.8125rem;
-  padding: 0.375rem 0.75rem;
-}
-
-.lookup-button-outline {
-  color: var(--text-h);
-  background: transparent;
-  border-color: var(--border);
-}
-
-.lookup-button-outline:hover:not(:disabled) {
-  background: var(--bg-subtle);
-  border-color: var(--text-muted);
-  opacity: 1;
-}
-
 .button-spinner {
   width: 0.875rem;
   height: 0.875rem;
   border: 1.5px solid color-mix(in oklab, var(--paper-2) 35%, transparent);
-  border-top-color: var(--white);
+  border-top-color: var(--paper-2);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   flex-shrink: 0;
@@ -787,227 +670,23 @@
 
 :root[data-theme="dark"] {
   .lookup-button {
-    color: var(--white);
+    color: var(--paper-2);
     background: var(--paper-2);
     border-color: var(--paper-2);
   }
 
   .button-spinner {
     border-color: color-mix(in oklab, var(--ink) 20%, transparent);
-    border-top-color: var(--black);
+    border-top-color: var(--ink);
   }
 }
 
 /* ── Loading & skeleton ────────────────────────────────────── */
 
-.loading-panel {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 0;
-}
-
-.loading-spinner {
-  width: 1.125rem;
-  height: 1.125rem;
-  border: 1.5px solid var(--border);
-  border-top-color: var(--text-h);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-  flex-shrink: 0;
-}
-
-.loading-label {
-  font-size: 0.875rem;
-  color: var(--text-muted);
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
-}
-
-.skeleton-results {
-  pointer-events: none;
-}
-
-.skeleton-card {
-  padding: 1.125rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  background: var(--bg-elevated);
-}
-
-.skeleton-line {
-  height: 0.75rem;
-  border-radius: 3px;
-  background: var(--bg-subtle);
-  margin-bottom: 0.5rem;
-  animation: skeletonPulse 1.6s ease-in-out infinite;
-}
-
-.skeleton-line-title {
-  width: 60%;
-  height: 0.875rem;
-}
-
-.skeleton-line-meta {
-  width: 35%;
-}
-
-.skeleton-line-body {
-  width: 100%;
-}
-
-.skeleton-line-short {
-  width: 75%;
-  margin-bottom: 0;
-}
-
-@keyframes skeletonPulse {
-  0%,
-  100% {
-    opacity: 0.5;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-/* ── Messages ──────────────────────────────────────────────── */
-
-.lookup-message {
-  margin: 0 0 1rem;
-  padding: 0.75rem 0.875rem;
-  font-size: 0.875rem;
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-elevated);
-}
-
-.lookup-error {
-  color: var(--text-h);
-  border-color: var(--text-muted);
-}
-
-/* ── Mapping result ────────────────────────────────────────── */
-
-.lookup-result {
-  padding: 1.375rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-elevated);
-  transition: border-color var(--transition);
-}
-
-.lookup-result-enter {
-  animation: softFadeIn 400ms ease-in-out both;
-}
-
-.lookup-result h2 {
-  margin-top: 0;
-}
-
-.lookup-details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 0.75rem;
-  margin: 0 0 1rem;
-}
-
-.lookup-details div {
-  padding: 0.75rem 0.875rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-}
-
-.lookup-details dt {
-  margin: 0 0 0.25rem;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.lookup-details dd {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-h);
-}
-
-.lookup-notes {
-  margin: 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border-subtle);
-  color: var(--text);
-  line-height: 1.65;
-  font-size: 0.875rem;
-}
-
-/* ── Search / judgment cards ───────────────────────────────── */
-
-.search-results {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-/* BNS equivalents of a judgment's IPC sections (BnsBadges.jsx) */
-
-.bns-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  max-width: 100%;
-  padding: 0.1875rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: var(--bg-subtle);
-  color: var(--text-h);
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.bns-badge-changed {
-  border-color: var(--accent);
-}
-
-@keyframes softFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* ── Outline button variant (secondary action) ─────────────── */
-
-.lookup-button-outline {
-  color: var(--text-h);
-  background: transparent;
-  border-color: var(--border);
-}
-
-.lookup-button-outline:hover:not(:disabled) {
-  border-color: var(--text-muted);
-  opacity: 1;
-  background: var(--bg-subtle);
-}
-
-.lookup-button-sm {
-  font-size: 0.8125rem;
-  padding: 0.4375rem 0.875rem;
 }
 
 /* ── AI Summary card ───────────────────────────────────────── */
@@ -1022,7 +701,7 @@
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.65;
-  color: var(--text);
+  color: var(--ink);
 }
 
 .summary-section {
@@ -1035,148 +714,13 @@
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: var(--text-h);
+  color: var(--ink);
 }
 
 .summary-section-body {
   font-size: 0.875rem;
   line-height: 1.65;
-  color: var(--text);
-}
-
-/* ── Auth Layout ───────────────────────────────────────────── */
-
-.auth-wrapper {
-  min-height: 100svh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 1.5rem;
-  background: var(--bg);
-}
-
-.auth-card {
-  width: 100%;
-  max-width: 26rem;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 2.25rem 2rem;
-  box-shadow: var(--shadow-1);
-  animation: cardFadeUp 400ms ease-in-out both;
-}
-
-.auth-header {
-  margin-bottom: 1.5rem;
-}
-
-.auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  margin-bottom: 1rem;
-  color: var(--text-h);
-}
-
-.auth-header h1 {
-  font-size: 1.5rem;
-  margin: 0 0 0.5rem;
-  color: var(--text-h);
-}
-
-.auth-lead {
-  font-size: 0.875rem;
-  color: var(--text-muted);
-  line-height: 1.5;
-  margin: 0;
-}
-
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.125rem;
-}
-
-.auth-submit-btn {
-  width: 100%;
-  margin-top: 0.5rem;
-  justify-content: center;
-}
-
-.auth-footer {
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--border-subtle);
-  font-size: 0.875rem;
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.auth-link-button {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--text-h);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-  transition: opacity var(--transition);
-}
-
-.auth-link-button:hover {
-  opacity: 0.75;
-}
-
-/* ── Auth field errors ─────────────────────────────────────── */
-
-.auth-field-error-box {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.45rem;
-  margin-top: 0.375rem;
-  padding: 0.45rem 0.625rem;
-  border-radius: 4px;
-  background: var(--error-tint);
-  border: 1px solid color-mix(in oklab, var(--error) 45%, transparent);
-  color: var(--error);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.auth-general-error {
-  margin-top: 0;
-  margin-bottom: 1rem;
-}
-
-.auth-error-icon {
-  width: 0.875rem;
-  height: 0.875rem;
-  flex-shrink: 0;
-  margin-top: 0.125rem;
-}
-
-.lookup-input-error {
-  border-color: var(--error) !important;
-}
-
-.lookup-input-error:focus-visible {
-  outline-color: var(--error) !important;
-}
-
-:root[data-theme="dark"] {
-  .auth-field-error-box {
-    background: var(--error-tint);
-    border-color: color-mix(in oklab, var(--error) 45%, transparent);
-    color: var(--error);
-  }
-  .lookup-input-error {
-    border-color: var(--error) !important;
-  }
-  .lookup-input-error:focus-visible {
-    outline-color: var(--error) !important;
-  }
+  color: var(--ink);
 }
 
 /* ErrorBoundary fallback */
@@ -1184,7 +728,7 @@
   margin: 0 0 1rem;
   font-family: var(--mono);
   font-size: 0.8125rem;
-  color: var(--text-muted);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
@@ -1192,6 +736,11 @@
 .markdown-text {
   white-space: normal;
   overflow-wrap: anywhere;
+  font-family: var(--f-read);
+  font-size: 1.04rem;
+  line-height: var(--lh-read);
+  color: var(--ink);
+  max-width: 68ch;
 }
 
 .markdown-text > :first-child {
@@ -1223,7 +772,7 @@
 
 .markdown-text strong {
   font-weight: 600;
-  color: var(--text-h);
+  color: var(--ink);
 }
 
 .markdown-text h3,
@@ -1231,7 +780,7 @@
 .markdown-text h5,
 .markdown-text h6 {
   margin: 1.1em 0 0.4em;
-  color: var(--text-h);
+  color: var(--ink);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -1249,18 +798,27 @@
   font-size: 0.9375rem;
 }
 
+.markdown-text h1,
+.markdown-text h2,
+.markdown-text h3,
+.markdown-text h4 {
+  font-family: var(--f-ui);
+}
+
 .markdown-text blockquote {
   margin: 0 0 0.75em;
   padding-left: 0.875rem;
-  border-left: 3px solid var(--border-subtle);
-  color: var(--text-muted);
+  border-left: 3px solid color-mix(in oklab, var(--rule) 55%, var(--paper-2));
+  color: var(--ink-2);
 }
 
 .markdown-text code {
-  font-size: 0.875em;
-  padding: 0.1em 0.3em;
-  border-radius: 4px;
-  background: var(--border-subtle);
+  font-family: inherit;
+  font-size: inherit;
+  padding: 0 0.15em;
+  border-radius: var(--r-chip);
+  background: var(--paper-3);
+  color: inherit;
 }
 
 .markdown-text pre {
@@ -1268,7 +826,7 @@
   padding: 0.75rem;
   overflow-x: auto;
   border-radius: 6px;
-  background: var(--border-subtle);
+  background: color-mix(in oklab, var(--rule) 55%, var(--paper-2));
 }
 
 .markdown-text pre code {
@@ -1284,7 +842,7 @@
 .markdown-text hr {
   margin: 1em 0;
   border: 0;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid color-mix(in oklab, var(--rule) 55%, var(--paper-2));
 }
 
 /* Fixed-section judgment summaries (CaseSummary.jsx): bold labels, plain bodies */
@@ -1295,157 +853,7 @@
 .case-summary-truncated {
   margin: 0;
   font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-/* ── Mapping page: collisions, official texts side by side, cases ── */
-.collision-warning {
-  margin: 0 0 1.25rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--caution);
-  border-radius: var(--radius);
-  background: color-mix(in oklab, var(--caution-tint) 70%, var(--paper-2));
-  color: var(--text-h);
-}
-
-.collision-warning ul {
-  margin: 0.375rem 0 0.75rem;
-  padding-left: 1.25rem;
-  line-height: 1.6;
-}
-
-.collision-title {
-  margin: 0;
-  font-weight: 600;
-}
-
-.collision-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.mapping-change {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.625rem;
-  margin: 0 0 0.75rem;
-}
-
-.mapping-summary {
-  flex: 1 1 20rem;
-  margin: 0;
-  line-height: 1.6;
-  color: var(--text-h);
-}
-
-.mapping-caption {
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-}
-
-.diff-legend {
-  margin: 1rem 0 0.5rem;
-}
-
-.section-compare {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: 1rem;
-  margin: 0 0 1.25rem;
-}
-
-.section-column {
-  min-width: 0;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-}
-
-.section-column h3 {
-  margin: 0 0 0.5rem;
-  font-size: 0.9375rem;
-}
-
-.section-text {
-  line-height: 1.7;
-  color: var(--text-h);
-}
-
-.section-meta {
-  margin: 0.5rem 0 0;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.diff-removed {
-  background: var(--ipc-tint);
-  color: var(--ipc);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in oklab, var(--ipc) 70%, transparent);
-}
-
-.diff-added {
-  background: var(--bns-tint);
-  color: var(--bns-ink);
-  text-decoration: none;
-  border-bottom: 1px solid color-mix(in oklab, var(--bns) 70%, transparent);
-}
-
-.section-illustrations {
-  margin-top: 0.75rem;
-  font-size: 0.875rem;
-}
-
-.section-illustrations summary {
-  cursor: pointer;
-  color: var(--accent);
-}
-
-.section-illustrations ul {
-  margin: 0.375rem 0 0;
-  padding-left: 1.25rem;
-  line-height: 1.6;
-}
-
-.section-illustration-after {
-  margin: 0.5rem 0 0;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.mapping-cases {
-  padding-top: 1rem;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.mapping-cases h3 {
-  margin: 0 0 0.375rem;
-  font-size: 0.9375rem;
-}
-
-.mapping-case-list {
-  margin: 0.5rem 0;
-  padding-left: 1.25rem;
-  line-height: 1.7;
-}
-
-.mapping-case-link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-align: left;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.mapping-case-meta {
-  font-size: 0.8125rem;
-  color: var(--text-muted);
+  color: var(--ink-2);
 }
 
 /* ── Visually hidden (screen readers only) ─────────────────── */
@@ -1500,6 +908,12 @@
 
 .how-section code {
   font-size: 0.8em;
+}
+
+/* Long file paths in reading text wrap instead of widening the page on phones. */
+.how-section code,
+.how-footer p {
+  overflow-wrap: anywhere;
 }
 
 .how-pipeline {
@@ -1616,77 +1030,6 @@
     right: auto;
     width: 2px;
     height: auto;
-  }
-}
-
-/* ── Phase 1 readability fixes (render pass; page contents are redesigned in Phase 3) ── */
-
-/* Reading text is Literata (DESIGN.md "Reading Serif Rule"). */
-.markdown-text,
-.section-text {
-  font-family: var(--f-read);
-  font-size: 1.04rem;
-  line-height: var(--lh-read);
-  color: var(--ink);
-}
-
-.markdown-text {
-  max-width: 68ch;
-}
-
-.markdown-text h1,
-.markdown-text h2,
-.markdown-text h3,
-.markdown-text h4 {
-  font-family: var(--f-ui);
-}
-
-/* Citations in answers arrive as inline code: keep them in the reading face, lightly marked. */
-.markdown-text code {
-  font-family: inherit;
-  font-size: inherit;
-  padding: 0 0.15em;
-  border-radius: var(--r-chip);
-  background: var(--paper-3);
-  color: inherit;
-}
-
-/* Section references and tags: interface face with aligned figures, not a monospace costume. */
-.lookup-details dd,
-.bns-badge {
-  font-family: var(--f-ui);
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-.bns-badge {
-  font-size: var(--t-xs);
-}
-
-/* The sidebar scrolls, so a side popover is placed against the viewport, next to the sidebar. */
-.popover-side {
-  position: fixed;
-  left: calc(var(--sidebar-width-expanded) + 0.75rem);
-  bottom: 1rem;
-}
-
-.sidebar-collapsed .popover-side {
-  left: calc(var(--sidebar-width-collapsed) + 0.75rem);
-}
-
-/* Long file paths in reading text wrap instead of widening the page on phones. */
-.how-section code,
-.how-footer p {
-  overflow-wrap: anywhere;
-}
-
-/* Inside the phone menu sheet (640-767px) the scope details open in the flow, full width;
-   below 640px they are a bottom sheet like every popover. */
-@media (min-width: 640px) {
-  .popover-inline {
-    position: static;
-    width: auto;
-    margin-top: 0.5rem;
-    box-shadow: none;
   }
 }
 

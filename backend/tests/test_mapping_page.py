@@ -124,8 +124,22 @@ def test_cases_fewest_sections_first_then_most_recent():
 
 def test_cases_none_found():
     assert mapping_detail.cases_for_ipc("304A", RECORDS) == {
-        "ipc_section": "304A", "count": 0, "corpus_size": 5, "year_range": None,
+        "ipc_section": "304A", "count": 0, "corpus_size": 5, "year_range": None, "by_year": [],
         "order_rule": mapping_detail.CASE_ORDER_RULE, "top": []}
+
+
+def test_cases_by_year_counts_add_up_and_are_sorted():
+    cases = mapping_detail.cases_for_ipc("302", RECORDS)
+    assert cases["by_year"] == [{"year": 1985, "count": 1}, {"year": 1990, "count": 1}, {"year": 1999, "count": 2}]
+    assert sum(y["count"] for y in cases["by_year"]) == cases["count"]
+    years = [y["year"] for y in cases["by_year"]]
+    assert years == sorted(years)
+
+
+def test_cases_by_year_leaves_out_judgments_without_a_year():
+    records = RECORDS + ({"case_name": "K v L", "title": "K versus L", "year": None, "ipc_sections": ["302"]},)
+    cases = mapping_detail.cases_for_ipc("302", records)
+    assert cases["count"] == 5 and sum(y["count"] for y in cases["by_year"]) == 4
 
 
 def test_cases_unavailable_without_corpus(monkeypatch):
