@@ -1,5 +1,5 @@
-import { useState } from "react";
-import DashboardPage from "./DashboardPage.jsx";
+import { useEffect, useState } from "react";
+import { pageTitle } from "./brand.js";
 import DocumentUploadPage from "./DocumentUploadPage.jsx";
 import MappingLookup from "./components/MappingLookup.jsx";
 import QuestionPage from "./components/QuestionPage.jsx";
@@ -10,7 +10,25 @@ import LoginPage from "./pages/LoginPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
 import ComparisonPage from "./pages/ComparisonPage.jsx";
 import CounterArgumentsPage from "./pages/CounterArgumentsPage.jsx";
+import HowItWorksPage from "./pages/HowItWorksPage.jsx";
 import "./App.css";
+
+/** Where a role starts after login, and where it goes when sent away from a page it can't use
+ * (shape-plan 1.2): lawyer and judge land on Search, student and public on Ask. */
+function landingPageFor(role) {
+  return role === "lawyer" || role === "judge" ? "search" : "question";
+}
+
+// Browser tab title per page (APP_NAME from brand.js).
+const PAGE_TITLES = {
+  mapping: "IPC ↔ BNS",
+  search: "Search",
+  question: "Ask",
+  upload: "Upload",
+  compare: "Compare",
+  "counter-arguments": "Counter-arguments",
+  "how-it-works": "How it works",
+};
 
 
 function App() {
@@ -23,7 +41,7 @@ function App() {
     }
   });
   const [authView, setAuthView] = useState("login");
-  const [activePage, setActivePage] = useState("dashboard");
+  const [activePage, setActivePage] = useState(() => landingPageFor(auth?.role));
   const [compareNames, setCompareNames] = useState([]);
   const [counterArgumentNames, setCounterArgumentNames] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -31,12 +49,24 @@ function App() {
   const [searchHasSearched, setSearchHasSearched] = useState(false);
   // A case opened from the mapping page: {caseName, query}; SearchPage runs the query and highlights it.
   const [searchFocus, setSearchFocus] = useState(null);
+  const [howItWorksAnchor, setHowItWorksAnchor] = useState("");
 
   const isLawyerOrJudge = auth?.role === "lawyer" || auth?.role === "judge";
 
-  function handleNavigate(page) {
+  useEffect(() => {
+    if (!auth) {
+      document.title = pageTitle(authView === "signup" ? "Sign up" : "Sign in");
+      return;
+    }
+    document.title = pageTitle(PAGE_TITLES[activePage]);
+  }, [auth, authView, activePage]);
+
+  function handleNavigate(target) {
+    // "how-it-works#search" opens How it works at that method note.
+    const [page, anchor = ""] = target.split("#");
+    setHowItWorksAnchor(anchor);
     if ((page === "search" || page === "upload") && !isLawyerOrJudge) {
-      setActivePage("dashboard");
+      setActivePage(landingPageFor(auth?.role));
       return;
     }
     setActivePage(page);
@@ -70,10 +100,15 @@ function App() {
     setActivePage("search");
   }
 
+  // Each login opens the tool at that role's landing page (no dashboard in between).
+  function handleLogin(data) {
+    setAuth(data);
+    setActivePage(landingPageFor(data?.role));
+  }
+
   function handleLogout() {
     localStorage.removeItem("auth");
     setAuth(null);
-    setActivePage("dashboard");
     setAuthView("login");
     setCompareNames([]);
     setCounterArgumentNames([]);
@@ -86,26 +121,28 @@ function App() {
   if (!auth) {
     return authView === "signup" ? (
       <SignupPage
-        onLogin={(data) => setAuth(data)}
+        onLogin={handleLogin}
         onSwitchToLogin={() => setAuthView("login")}
       />
     ) : (
       <LoginPage
-        onLogin={(data) => setAuth(data)}
+        onLogin={handleLogin}
         onSwitchToSignup={() => setAuthView("signup")}
       />
     );
   }
 
-  function renderPage() {
-    if ((activePage === "search" || activePage === "upload") && !isLawyerOrJudge) {
-      return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+  const landingPage = landingPageFor(auth?.role);
+
+  function renderPage(page) {
+    if ((page === "search" || page === "upload") && !isLawyerOrJudge) {
+      return renderPage(landingPage);
     }
 
-    if (activePage === "compare") {
+    if (page === "compare") {
       // Only judges can reach compare page
       if (auth?.role !== "judge" || compareNames.length < 2) {
-        return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+        return renderPage(landingPage);
       }
       return (
         <ComparisonPage
@@ -115,10 +152,10 @@ function App() {
       );
     }
 
-    if (activePage === "counter-arguments") {
+    if (page === "counter-arguments") {
       // Lawyer and judge can reach counter-arguments page
       if (!isLawyerOrJudge || counterArgumentNames.length < 1) {
-        return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+        return renderPage(landingPage);
       }
       return (
         <CounterArgumentsPage
@@ -128,9 +165,7 @@ function App() {
       );
     }
 
-    switch (activePage) {
-      case "dashboard":
-        return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+    switch (page) {
       case "mapping":
         return <MappingLookup onSearchCase={isLawyerOrJudge ? handleSearchCase : undefined} />;
       case "search":
@@ -153,8 +188,10 @@ function App() {
         return <QuestionPage auth={auth} />;
       case "upload":
         return <DocumentUploadPage auth={auth} />;
+      case "how-it-works":
+        return <HowItWorksPage anchor={howItWorksAnchor} />;
       default:
-        return <DashboardPage onNavigate={handleNavigate} auth={auth} />;
+        return page === landingPage ? null : renderPage(landingPage);
     }
   }
 
@@ -167,10 +204,8 @@ function App() {
         onLogout={handleLogout}
       />
       <div className="app-content">
-        <main className={`app-main${activePage === "dashboard" ? " app-main-dashboard" : ""}`}>
-          <div key={activePage} className="page-fade">
-            <ErrorBoundary key={activePage}>{renderPage()}</ErrorBoundary>
-          </div>
+        <main className="app-main">
+          <ErrorBoundary key={activePage}>{renderPage(activePage)}</ErrorBoundary>
         </main>
       </div>
     </div>

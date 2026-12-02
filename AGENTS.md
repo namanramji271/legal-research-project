@@ -371,6 +371,7 @@ error path and browser console error-checking (should be confirmed
 before treating this as fully verified).
 
 ## Frontend redesign — complete
+Superseded by DESIGN.md (direction D) and "Phase 1 foundation" below: the Dashboard, Inter and the monochrome palette are gone.
 Goal: original frontend was functional but visually plain ("basic vibe-coded"
 look) — redesigned for a modern, minimal, professional look suitable for
 project review/demo/conference presentation. Built entirely in Cursor
@@ -492,6 +493,7 @@ Fix if revisited: tighten the prompt in summarize_legal_text() to
 explicitly forbid preamble/introductory sentences.
 
 ## Dashboard restructure — complete
+Superseded: DashboardPage.jsx was removed in Phase 1; its numbers live in frontend/src/evidence.js and the How it works page.
 Context: Phase 1 academic review is complete; going forward the
 Dashboard's primary audience is resume/portfolio viewers and future
 conference reviewers, not an evaluator checking the live site against a
@@ -983,3 +985,10 @@ prevents it from being accidentally re-added.
 - `backend/section_texts.py`: `get()`, `word_diff()` (difflib on words; brackets, quote style and case are not changes), `collisions()` (numbers on either side of the mapping that both codes use with different titles; computed, not typed). Query translation behaviour is unchanged.
 - `GET /mapping/detail/{code}/{section}` (`backend/mapping_detail.py`): mapping row (CSV + confirmed extras; BNS N also matches N(1)), both texts + diff, summary from `backend/reference/mapping_summaries.json` (hand-written, with `based_on`), the BnsBadges `changed` tag, collision, and cases: corpus v2 judgments listing the IPC section in `ipc_sections` (count, year range, top 5 ordered fewest IPC sections first, then most recent). Its 404 counts 20 sections (CSV + extras); `/mapping/ipc|bns` are unchanged. MappingLookup.jsx shows all of it; lawyers/judges can click a case to run Search with "<title> section N IPC" (Search highlights it, or says it is not in the top results: title queries found the case in the top 15 for 77 of 85 top cases). Tests: `backend/tests/test_mapping_page.py`.
 - qa.py: a party side no longer ends on "and" ("State of Punjab v. Surjit Singh and another" -> "State of Punjab v. Surjit Singh"). Over corpus v2 chunks 42 of 5755 party matches change, each only losing the "and"; 481-name self-check and QA check v2 cache-only re-score unchanged.
+
+## Phase 1 foundation (feat/phase1-foundation, 2026-12-02)
+- Visual system: DESIGN.md (direction D, "Fresh paper"; previews in docs/design/directions/d/). Tokens in `frontend/src/index.css`; the old names App.css uses (`--text`, `--accent`, `--bg-*`, ...) are aliases until Phase 3 moves each page over. Light mode only: dark tokens sit under `:root[data-theme="dark"]`, which nothing sets (no toggle yet; the OS setting no longer switches the app). Root font stays 16px so rem tokens match DESIGN.md; body text is 15px.
+- Fonts: Albert Sans and Literata self-hosted in `frontend/src/assets/fonts/` (SIL OFL, `OFL.txt`); no Google Fonts requests.
+- Name: `frontend/src/brand.js` `APP_NAME = "LexBridge"` (provisional) for the sidebar, `document.title` and index.html's `<title>` (filled at build by a hook in vite.config.js).
+- Shell (shape-plan 1.3): `Sidebar.jsx` (navy, grouped by job and ordered by role, scope popover, How it works link, pin/unpin, phone top bar + menu sheet), `Popover.jsx` (non-modal, keyboard accessible), `PageHeader.jsx` on every page. After login: lawyer/judge land on Search, student/public on Ask; a role sent away from a page it can't use goes to its own landing page. No Dashboard, no page-fade.
+- How it works (`pages/HowItWorksPage.jsx`, anchors #search #translation #answers #mapping, deep link `onNavigate("how-it-works#search")`): pipeline text checked against qa.py / search.py / query_translation.py. Recorded numbers only in `frontend/src/evidence.js`, with sources.

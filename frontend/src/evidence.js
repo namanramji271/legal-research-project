@@ -1,0 +1,67 @@
+// Recorded project numbers shown in the UI, in ONE place (shape-plan 2.6). Do not change a number
+// without changing its source; every value below says where it comes from. These were the
+// Dashboard's EVAL_STATS / V1_STATS / EVAL_FOOTNOTE (removed in Phase 1), moved here unchanged.
+
+// Corpus v2: backend corpus metadata (481 judgments; 5,156 chunks in the BM25/dense index),
+// filtered from ILDC / NyayaAnumana to IPC 299-304 and 96-106, Supreme Court, all pre-BNS.
+export const CORPUS = {
+  judgments: 481,
+  passages: "5,156",
+  court: "Supreme Court",
+  sections: "IPC 299–304, 96–106",
+  sourceDatasets: "ILDC / NyayaAnumana",
+};
+
+// Search method: nDCG@5 on the gold v2 set (backend/eval/gold_v2/; hand-judged grades).
+export const SEARCH_EVAL = {
+  metric: "nDCG@5",
+  bm25: "0.858", // BM25 + stopwords, the production retriever (RETRIEVER=bm25)
+  bgeM3: "0.708", // BGE-M3 dense embeddings
+  questions: 9,
+  p: "0.22", // difference not statistically significant
+  source: "backend/eval/gold_v2/",
+};
+
+// Grader agreement on the gold v2 judgments: Cohen's kappa over doubly judged results.
+export const ANNOTATION = { kappa: "0.82", results: 81, annotators: 2 };
+
+// BNS <-> IPC consistency: 30 questions asked in BNS wording and in IPC wording; a question counts
+// when both return identical top-5 results (BM25 + stopwords).
+export const CONSISTENCY = { withTranslation: 24, withoutTranslation: 4, total: 30 };
+
+// QA check v2 (production /ask path): backend/eval/results/qa_check_v2_summary.json
+// (generated 2026-12-01, gemini-3.6-flash, cache-only re-score).
+export const QA_CHECK = {
+  questions: 20,
+  categories: [
+    { label: "in scope", count: 8 },
+    { label: "BNS-worded", count: 4 },
+    { label: "out of scope", count: 5 },
+    { label: "trap", count: 3 },
+  ],
+  passed: 20,
+  passedStrict: 18,
+  trapsPassedStrict: 3,
+  traps: 3,
+  fabricatedCitations: 0, // unverified_citations_total
+  outOfScopeStrict: 3, // out-of-scope questions passing the first run's stricter rule (of 5)
+  model: "gemini-3.6-flash",
+  source: "backend/eval/results/qa_check_v2_summary.json",
+};
+
+// IPC <-> BNS mapping: rows in backend/data/ipc_bns_mapping.csv plus the confirmed extras in
+// backend/mapping.py (CONFIRMED_EXTRA_ROWS: IPC 34 -> BNS 3(5), IPC 149 -> BNS 190).
+export const MAPPING = { tableRows: 18, confirmedExtras: 2 };
+
+// v1 baseline (48 ILDC cases), kept for reference.
+export const V1 = {
+  judgments: 48,
+  chunks: 533,
+  mrr: "0.733", // BM25 retrieval evaluation (not MiniLM's 0.595 or Hybrid's 0.645)
+  qaQuestions: 13,
+  qaOutOfScope: 4,
+  fabricatedCitations: 0,
+};
+
+export const EVAL_FOOTNOTE =
+  "Evaluated December 2026 on corpus v2; details in backend/eval/gold_v2/ and the QA check report.";

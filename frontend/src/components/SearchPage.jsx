@@ -10,7 +10,7 @@ import {
   speakText,
   stopSpeaking,
 } from "../utils/speech.js";
-
+import PageHeader from "./PageHeader.jsx";
 const API_BASE = "http://localhost:8000";
 const SEARCH_RESULT_LIMIT = 15;
 
@@ -370,15 +370,10 @@ export default function SearchPage({
 
   return (
     <section className="lookup-page">
-      <h1>Judgment search</h1>
-      <p className="lookup-lead">
-        Search murder, culpable homicide, and private-defence judgments by
-        natural language.
-      </p>
-
-      <p className="corpus-scope-note">
-        Corpus scope: 481 Supreme Court judgments (pre-BNS) · Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
-      </p>
+      <PageHeader
+        title="Search judgments"
+        purpose="Search murder, culpable homicide, and private-defence judgments by natural language."
+      />
 
       <form className="lookup-form" onSubmit={handleSearch}>
         <div className="form-card lookup-controls">
@@ -436,7 +431,7 @@ export default function SearchPage({
       {!error && <TranslationNote translations={translations} action="this search used" />}
 
       {!loading && !error && hasSearched && focusCase && (
-        <p className="corpus-scope-note" role="note">
+        <p className="page-note" role="note">
           {results.some((r) => r.case_name === focusCase.caseName)
             ? `Opened from the IPC–BNS mapping page: ${focusCase.caseName} is highlighted below.`
             : `${focusCase.caseName} is not among the top ${results.length} results for this query (search ranks the judgment text, not case titles).`}

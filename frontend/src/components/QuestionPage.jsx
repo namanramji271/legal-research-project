@@ -12,7 +12,7 @@ import {
   speakText,
   stopSpeaking,
 } from "../utils/speech.js";
-
+import PageHeader from "./PageHeader.jsx";
 function VerifiedIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -426,27 +426,21 @@ export default function QuestionPage({ auth }) {
   if (isStudent) {
     return (
       <section className="lookup-page qa-student-page">
-        <div className="qa-student-header">
-          <div>
-            <h1>Student Legal Assistant</h1>
-            <p className="lookup-lead">
-              Interactive legal tutor with contextual multi-turn conversation and practical explanations.
-            </p>
-          </div>
-          {conversationHistory.length > 0 && (
-            <button
-              type="button"
-              className="lookup-button lookup-button-outline lookup-button-sm qa-clear-button"
-              onClick={handleClearConversation}
-            >
-              Clear conversation
-            </button>
-          )}
-        </div>
-
-        <p className="corpus-scope-note">
-          Corpus scope: 481 Supreme Court judgments (pre-BNS) · Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
-        </p>
+        <PageHeader
+          title="Ask a question"
+          purpose="Interactive legal tutor with contextual multi-turn conversation and practical explanations."
+          aside={
+            conversationHistory.length > 0 && (
+              <button
+                type="button"
+                className="lookup-button lookup-button-outline lookup-button-sm qa-clear-button"
+                onClick={handleClearConversation}
+              >
+                Clear conversation
+              </button>
+            )
+          }
+        />
 
         {/* Chat Thread Container */}
         <div className="qa-chat-thread" role="log" aria-live="polite">
@@ -736,16 +730,14 @@ export default function QuestionPage({ auth }) {
         </div>
       )}
 
-      <h1>Ask a question</h1>
-      <p className="lookup-lead">
-        {isPublic
-          ? "Ask questions about legal concepts in plain language. Answers explain principles without complex jargon."
-          : "Ask about the judgment corpus. Answers are grounded in retrieved cases and checked against the cases supplied as context."}
-      </p>
-
-      <p className="corpus-scope-note">
-        Corpus scope: 481 Supreme Court judgments (pre-BNS) · Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
-      </p>
+      <PageHeader
+        title="Ask a question"
+        purpose={
+          isPublic
+            ? "Ask questions about legal concepts in plain language. Answers explain principles without complex jargon."
+            : "Ask about the judgment corpus. Answers are grounded in retrieved cases and checked against the cases supplied as context."
+        }
+      />
 
       <form className="lookup-form" onSubmit={handleAsk}>
         <div className="form-card question-controls">

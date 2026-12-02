@@ -10,7 +10,7 @@ import {
   speakText,
   stopSpeaking,
 } from "../utils/speech.js";
-
+import PageHeader from "../components/PageHeader.jsx";
 /**
  * Renders the Sentencing & Evidentiary Patterns panel when is_relevant=true.
  * Highlights themes shared by 2+ of the currently-compared cases.
@@ -219,37 +219,16 @@ export default function ComparisonPage({ caseNames, onBack }) {
 
   return (
     <section className="lookup-page comparison-page">
-      <div className="comparison-top-bar">
-        <button
-          type="button"
-          className="comparison-back-button"
-          onClick={onBack}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-            className="comparison-back-icon"
-          >
-            <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Back to search
-        </button>
-
-        <h1 className="comparison-title">
-          Case comparison
+      <PageHeader
+        title="Case comparison"
+        titleExtra={
           <span className="comparison-count-badge">
             {caseNames.length} cases
           </span>
-        </h1>
-      </div>
-
-      <p className="lookup-lead comparison-lead">
-        Side-by-side summary of facts, legal questions, holdings, and reasoning
-        for each selected judgment.
-      </p>
+        }
+        purpose="Side-by-side summary of facts, legal questions, holdings, and reasoning for each selected judgment."
+        back={{ label: "Back to results", onClick: onBack }}
+      />
 
       {/* Citation excerpt generator — judge only */}
       <div className="citation-excerpt-section">
