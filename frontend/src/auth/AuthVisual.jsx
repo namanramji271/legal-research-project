@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { APP_NAME } from "../brand.js";
 import Icon from "../components/Icon.jsx";
+import { opText } from "../diffText.js";
 import { AUTH_PAIRS, useDetailPairs } from "../landing/useLandingData.js";
 import { prefersReducedMotion } from "../landing/motion.js";
 
@@ -19,12 +20,24 @@ const TURN_MS = 1700;
 function TurningText({ ops, phase }) {
   return (
     <p className={`av-text is-${phase}`}>
-      {ops.map((o, i) => (
-        <span key={i} className={o.op === "equal" ? undefined : `av-${o.op}`}>
-          {i > 0 ? " " : ""}
-          {o.text}
-        </span>
-      ))}
+      {ops.map((o, i) => {
+        // Shared words show each side's own punctuation; a clause label only on its side.
+        if (o.op === "removed" || o.op === "added") {
+          return (
+            <span key={i} className={`av-${o.op}`}>
+              {i > 0 ? " " : ""}
+              {o.text}
+            </span>
+          );
+        }
+        const own = opText(o, phase);
+        return own ? (
+          <span key={i}>
+            {i > 0 ? " " : ""}
+            {own}
+          </span>
+        ) : null;
+      })}
     </p>
   );
 }

@@ -137,7 +137,7 @@ export function WhatChanged({ summary, notes }) {
  */
 export function LawChange({ result }) {
   const { mapping, diff, diff_stats: stats } = result;
-  const changes = useMemo(() => (diff || []).filter((op) => op.op !== "equal").length, [diff]);
+  const changes = useMemo(() => (diff || []).filter((op) => op.op === "removed" || op.op === "added").length, [diff]);
   const [step, setStep] = useState(0);
   const sliderId = useId();
   const ipc = `IPC ${mapping.ipc_section}`;

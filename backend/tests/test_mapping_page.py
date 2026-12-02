@@ -18,6 +18,7 @@ for path in (BACKEND_DIR, BACKEND_DIR / "scripts"):
 import fetch_section_texts as fetch  # noqa: E402
 import mapping  # noqa: E402
 import mapping_detail  # noqa: E402
+import mapping
 import section_texts  # noqa: E402
 
 ROWS = mapping.load_mapping_rows()
@@ -61,8 +62,9 @@ def test_every_pair_has_a_summary_with_its_basis(row):
 
 def test_word_diff_marks_added_and_removed_words():
     ops = section_texts.word_diff("house-breaking by night continues", "house-breaking after sunset continues")
-    assert ops == [{"op": "equal", "text": "house-breaking"}, {"op": "removed", "text": "by night"},
-                   {"op": "added", "text": "after sunset"}, {"op": "equal", "text": "continues"}]
+    assert ops == [{"op": "equal", "text": "house-breaking", "old_text": "house-breaking"},
+                   {"op": "removed", "text": "by night"}, {"op": "added", "text": "after sunset"},
+                   {"op": "equal", "text": "continues", "old_text": "continues"}]
     assert section_texts.diff_stats(ops) == {"equal": 2, "removed": 2, "added": 2}
 
 
@@ -73,7 +75,51 @@ def test_word_diff_ignores_amendment_brackets_quotes_and_case():
 
 def test_word_diff_keeps_paragraph_breaks():
     ops = section_texts.word_diff("a b\nc", "a b\nc d")
-    assert ops[0] == {"op": "equal", "text": "a b\nc"} and ops[-1] == {"op": "added", "text": "d"}
+    assert ops[0] == {"op": "equal", "text": "a b\nc", "old_text": "a b\nc"}
+    assert ops[-1] == {"op": "added", "text": "d"}
+
+
+def test_ipc_302_and_bns_103_1_differ_only_in_punctuation_and_the_clause_label():
+    # The stored texts: "death, or [imprisonment for life], ... fine." vs "(1) ... death or
+    # imprisonment for life, ... fine..". Nothing may read as removed: not "death,", not "fine.".
+    ipc, bns = section_texts.get("IPC", "302")["text"], section_texts.get("BNS", "103(1)")["text"]
+    ops = section_texts.word_diff(ipc, bns)
+    assert {op["op"] for op in ops} == {"label", "equal"}
+    assert ops[0] == {"op": "label", "side": "new", "text": "(1)"}
+    assert section_texts.diff_stats(ops) == {"equal": 19, "removed": 0, "added": 0}
+    # Each side still reads exactly as stored, punctuation and brackets included.
+    assert section_texts.side_text(ops, "old") == ipc
+    assert section_texts.side_text(ops, "new") == bns
+
+
+def test_punctuation_alone_is_never_a_change():
+    ops = section_texts.word_diff("with death, or fine.", "with death or fine.. —")
+    assert [op["op"] for op in ops] == ["equal"]
+    assert ops[0]["old_text"] == "with death, or fine." and ops[0]["text"] == "with death or fine.. —"
+
+
+def test_punctuation_inside_a_word_still_counts():
+    ops = section_texts.word_diff("under section 3(4) applies", "under section 3(5) applies")
+    assert {"op": "removed", "text": "3(4)"} in ops and {"op": "added", "text": "3(5)"} in ops
+
+
+def test_a_real_word_change_beside_punctuation_is_still_found():
+    ipc, bns = section_texts.get("IPC", "304")["text"], section_texts.get("BNS", "105")["text"]
+    stats = section_texts.diff_stats(section_texts.word_diff(ipc, bns))
+    assert stats["removed"] > 0 and stats["added"] > 0
+
+
+def test_a_leading_clause_label_on_both_sides_is_equal_text():
+    ops = section_texts.word_diff("(1) Whoever does it", "(1) Whoever does it")
+    assert [op["op"] for op in ops] == ["equal"]
+
+
+def test_every_mapped_pair_rebuilds_both_official_texts():
+    for row in mapping.load_mapping_rows():
+        ipc, bns = section_texts.get("IPC", row["ipc_section"]), section_texts.get("BNS", row["bns_section"])
+        ops = section_texts.word_diff(ipc["text"], bns["text"])
+        assert section_texts.side_text(ops, "old") == ipc["text"], row
+        assert section_texts.side_text(ops, "new") == bns["text"], row
 
 
 def test_identical_official_texts_have_no_changes():
@@ -160,7 +206,7 @@ def test_detail_ipc_302(corpus):
     assert result["changed"] is False  # the BnsBadges override for 302
     assert result["collision"]["BNS"]["title"].startswith("Uttering words")
     assert result["ipc_text"]["section"] == "302" and result["bns_text"]["section"] == "103(1)"
-    assert {op["op"] for op in result["diff"]} <= {"equal", "added", "removed"}
+    assert {op["op"] for op in result["diff"]} <= {"equal", "added", "removed", "label"}
     assert result["summary"]["bns"] == "103(1)"
     assert result["cases"]["count"] == 4
     assert result["not_in_table"] is None

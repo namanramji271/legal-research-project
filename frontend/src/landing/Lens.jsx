@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { opText } from "../diffText.js";
 
 /** One side of a word diff from /mapping/detail: shared words, plus this side's own words marked and
  * the other side's words kept as invisible "ghosts" (an insertion or deletion mark, not a hole). */
@@ -6,13 +7,15 @@ function DiffLayer({ ops, side }) {
   return (
     <p className="lp-statute">
       {ops.map((o, i) => {
-        const shown = o.op === "equal" || (side === "ipc" ? o.op === "removed" : o.op === "added");
-        const cls = o.op === "equal" ? "" : `lp-lens-${o.op}${shown ? "" : " is-ghost"}`;
+        const own = opText(o, side);
+        const shown = own !== "";
+        const marked = o.op === "removed" || o.op === "added";
+        const cls = marked ? `lp-lens-${o.op}${shown ? "" : " is-ghost"}` : shown ? "" : "is-ghost";
         return (
           <span key={i}>
             {i > 0 ? " " : ""}
-            <span className={cls} aria-hidden={shown ? undefined : "true"}>
-              {o.text}
+            <span className={cls || undefined} aria-hidden={shown ? undefined : "true"}>
+              {shown ? own : o.text}
             </span>
           </span>
         );
