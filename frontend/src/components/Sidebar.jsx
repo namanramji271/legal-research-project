@@ -12,11 +12,6 @@ const NAV = {
 };
 const ROLE_WORDS = { lawyer: "Lawyer", judge: "Judge", student: "Student", public: "Public" };
 
-// Collapse choreography (CSS durations match): labels fade, then the width moves (and the reverse).
-const LABEL_FADE_MS = 120;
-const WIDTH_MS = 240;
-const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
 /** Nav groups for a role, in the role's order (shape-plan 1.3). Empty groups are dropped. */
 function navGroupsFor(role) {
   const lawyerOrJudge = role === "lawyer" || role === "judge";
@@ -99,11 +94,11 @@ function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet
         <Popover
           title="What this collection covers"
           placement={inSheet ? "inline" : "side"}
-          triggerClassName={expanded ? "sidebar-scope" : "sidebar-scope sidebar-scope-icon"}
+          triggerClassName={expanded ? "sidebar-scope" : "sidebar-icon-button"}
           triggerLabel={expanded ? undefined : `Collection: ${CORPUS.judgments} ${CORPUS.court} judgments. Details`}
           triggerContent={
             expanded ? (
-              <span className="sidebar-scope-text sidebar-fade">
+              <span className="sidebar-scope-text">
                 <strong>{CORPUS.judgments}</strong>
                 <span>
                   {CORPUS.court} judgments · {CORPUS.sections} · pre-BNS
@@ -119,38 +114,43 @@ function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet
 
         <a
           href="#how-it-works"
-          className="sidebar-quiet-link"
+          className={expanded ? "sidebar-quiet-link" : "sidebar-icon-button"}
           aria-current={activePage === "how-it-works" ? "page" : undefined}
+          aria-label={!expanded ? "How it works" : undefined}
           title={!expanded ? "How it works" : undefined}
           onClick={(event) => {
             event.preventDefault();
             onNavigate("how-it-works");
           }}
         >
-          {!expanded && <Icon name="book" />}
-          <span className="sidebar-label sidebar-fade">How it works</span>
+          {expanded ? "How it works" : <Icon name="book" />}
         </a>
 
         <div className="sidebar-user">
           {expanded ? (
-            <p className="sidebar-user-text sidebar-fade">
+            <p className="sidebar-user-text">
               <span className="sidebar-username">{auth?.username || "User"}</span>
               <span className="sidebar-user-role">{roleWord}</span>
             </p>
           ) : (
-            <span className="sidebar-user-initial" title={`${auth?.username || "User"} · ${roleWord}`} aria-hidden="true">
-              {(auth?.username || "U").charAt(0).toUpperCase()}
-            </span>
+            <>
+              <span className="sidebar-user-initial" title={`${auth?.username || "User"} · ${roleWord}`} aria-hidden="true">
+                {(auth?.username || "U").charAt(0).toUpperCase()}
+              </span>
+              <span className="visually-hidden">
+                {auth?.username || "User"}, {roleWord}
+              </span>
+            </>
           )}
           <button
             type="button"
-            className="sidebar-logout"
+            className={expanded ? "sidebar-logout" : "sidebar-icon-button"}
             onClick={onLogout}
             title={!expanded ? "Log out" : undefined}
             aria-label={!expanded ? "Log out" : undefined}
           >
             <Icon name="logout" />
-            {expanded && <span className="sidebar-fade">Log out</span>}
+            {expanded && <span>Log out</span>}
           </button>
         </div>
       </div>
@@ -159,27 +159,11 @@ function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet
 }
 
 export default function Sidebar({ activePage, onNavigate, auth, onLogout }) {
-  // `expanded` drives the width and which markup is shown; `labelsShown` drives the label fade.
+  // Pin / unpin. Width and label fade run together in CSS (no waits); reduced motion makes both instant.
   const [expanded, setExpanded] = useState(true);
-  const [labelsShown, setLabelsShown] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
-  const timerRef = useRef(null);
   const menuButtonRef = useRef(null);
   const sheetRef = useRef(null);
-
-  useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  function togglePinned() {
-    clearTimeout(timerRef.current);
-    const instant = reducedMotion();
-    if (expanded) {
-      setLabelsShown(false); // labels fade out first, then the width shrinks
-      timerRef.current = setTimeout(() => setExpanded(false), instant ? 0 : LABEL_FADE_MS);
-    } else {
-      setExpanded(true); // the width grows first, then the labels fade in
-      timerRef.current = setTimeout(() => setLabelsShown(true), instant ? 0 : WIDTH_MS);
-    }
-  }
 
   // Phone menu sheet: modal while open. Focus moves in, Tab stays inside, Esc closes and returns focus.
   useEffect(() => {
@@ -285,11 +269,7 @@ export default function Sidebar({ activePage, onNavigate, auth, onLogout }) {
         </div>
       )}
 
-      <aside
-        className={`sidebar ${expanded ? "sidebar-expanded" : "sidebar-collapsed"}`}
-        data-labels={labelsShown && expanded ? "shown" : "hidden"}
-        aria-label={APP_NAME}
-      >
+      <aside className={`sidebar ${expanded ? "sidebar-expanded" : "sidebar-collapsed"}`} aria-label={APP_NAME}>
         <div className="sidebar-head">
           <span className="sidebar-wordmark sidebar-fade" aria-hidden={!expanded}>
             {APP_NAME}
@@ -297,7 +277,7 @@ export default function Sidebar({ activePage, onNavigate, auth, onLogout }) {
           <button
             type="button"
             className="sidebar-pin"
-            onClick={togglePinned}
+            onClick={() => setExpanded((value) => !value)}
             aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
             aria-expanded={expanded}
             title={expanded ? "Collapse sidebar" : "Expand sidebar"}

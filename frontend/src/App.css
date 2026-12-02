@@ -36,24 +36,82 @@
   color: var(--on-field);
   /* Own layer above page content and the search dock, so its popover is never painted under them. */
   z-index: var(--z-sidebar);
-  transition: width 240ms var(--ease-out);
+  /* Width and label fade start together (no waits). Nothing spills sideways; only the nav scrolls,
+     so the head and the footer stay pinned on short screens. */
+  transition: width 180ms ease-out;
+  overflow: hidden;
+}
+
+.sidebar-collapsed {
+  width: var(--sidebar-width-collapsed);
+}
+
+/* Labels fade in over 120ms; fading out takes 80ms, so they are gone before the edge reaches them. */
+.sidebar-fade {
+  transition: opacity 120ms ease-out;
+}
+
+.sidebar-collapsed .sidebar-fade {
+  opacity: 0;
+  transition-duration: 80ms;
+}
+
+/* Nav, groups and links shrink with the sidebar: the unwrapped labels must not set their width,
+   or a collapsed link's highlight would be cut off at the edge. */
+.sidebar-nav,
+.sidebar-group,
+.sidebar-link,
+.sidebar-label,
+.sidebar-group-label {
+  min-width: 0;
+}
+
+.sidebar-nav,
+.sidebar-group {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.sidebar-link,
+.sidebar-label,
+.sidebar-group-label {
+  overflow: hidden;
+}
+
+.sidebar .sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--field-2) transparent;
 }
 
-/* Collapsing: labels fade out (120ms), then the width shrinks; expanding reverses it (Sidebar.jsx). */
-.sidebar-collapsed {
-  width: var(--sidebar-width-collapsed);
+/* Collapsed icon buttons: one size and style (scope, How it works, Log out, pin). */
+.sidebar-icon-button,
+.sidebar-pin {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--on-field-2);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
 }
 
-.sidebar-fade {
-  transition: opacity 120ms ease-out;
-}
-
-.sidebar[data-labels="hidden"] .sidebar-fade {
-  opacity: 0;
+.sidebar-icon-button:hover,
+.sidebar-icon-button[aria-expanded="true"],
+.sidebar-icon-button[aria-current="page"],
+.sidebar-pin:hover {
+  background: var(--field-2);
+  color: var(--on-field);
 }
 
 .icon {
@@ -80,8 +138,8 @@
 }
 
 .sidebar-collapsed .sidebar-head {
-  justify-content: flex-start;
-  padding: 0 0 0 0.2rem;
+  justify-content: center;
+  padding: 0;
 }
 
 .sidebar-collapsed .sidebar-wordmark {
@@ -95,19 +153,6 @@
   font-size: 1.2rem;
   letter-spacing: -0.03em;
   color: var(--on-field);
-}
-
-.sidebar-pin {
-  display: inline-grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--on-field-2);
-  cursor: pointer;
-  transition: background-color var(--transition), color var(--transition);
 }
 
 .sidebar-pin:hover {
@@ -162,6 +207,7 @@
 }
 
 .sidebar-footer {
+  flex: none;
   margin-top: auto;
   display: grid;
   gap: 0.75rem;
@@ -207,14 +253,6 @@
   color: var(--on-field-2);
 }
 
-.sidebar-scope-icon {
-  place-items: center;
-  width: 2.75rem;
-  height: 2.5rem;
-  padding: 0;
-  margin: 0 auto;
-}
-
 .sidebar-quiet-link {
   display: flex;
   align-items: center;
@@ -232,10 +270,6 @@
   text-decoration-color: currentColor;
 }
 
-.sidebar-collapsed .sidebar-quiet-link {
-  padding: 0.5rem 0.7rem;
-}
-
 .sidebar-user {
   display: flex;
   align-items: center;
@@ -245,9 +279,19 @@
   border-top: 1px solid rgb(255 255 255 / 0.12);
 }
 
+/* Collapsed footer: scope, How it works, initial, Log out, stacked and centred. */
+.sidebar-collapsed .sidebar-footer {
+  justify-items: center;
+  gap: 0.35rem;
+  padding-top: 0.75rem;
+}
+
 .sidebar-collapsed .sidebar-user {
   flex-direction: column;
-  padding: 0.75rem 0 0;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.6rem 0 0;
 }
 
 .sidebar-user-text {
@@ -272,8 +316,8 @@
 .sidebar-user-initial {
   display: inline-grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
   border-radius: 50%;
   background: var(--field-2);
   font-weight: 700;
