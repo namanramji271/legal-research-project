@@ -70,8 +70,15 @@
 
   /* ---- layout ---- */
   --sidebar-width-expanded: 15rem;
-  --sidebar-width-collapsed: 4rem;
+  --sidebar-width-collapsed: 4.25rem;
   --transition: 180ms ease-out;
+
+  /* ---- layers: page content < search dock < phone top bar < menu sheet < sidebar (and its popover) ---- */
+  --z-dock: 50;
+  --z-topbar: 60;
+  --z-sheet: 90;
+  --z-sidebar: 100;
+  --z-popover: 110;
 }
 
 /* "Fresh paper" (reference). */
