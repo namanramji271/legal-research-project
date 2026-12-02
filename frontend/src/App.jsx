@@ -6,8 +6,8 @@ import QuestionPage from "./components/QuestionPage.jsx";
 import SearchPage from "./components/SearchPage.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
-import LoginPage from "./pages/LoginPage.jsx";
-import SignupPage from "./pages/SignupPage.jsx";
+import AuthPage from "./pages/AuthPage.jsx";
+import LandingPage from "./pages/LandingPage.jsx";
 import ComparisonPage from "./pages/ComparisonPage.jsx";
 import CounterArgumentsPage from "./pages/CounterArgumentsPage.jsx";
 import HowItWorksPage from "./pages/HowItWorksPage.jsx";
@@ -29,6 +29,7 @@ const PAGE_TITLES = {
   "counter-arguments": "Counter-arguments",
   "how-it-works": "How it works",
 };
+const PUBLIC_TITLES = { landing: "", login: "Sign in", signup: "Create account" };
 
 
 function App() {
@@ -40,7 +41,11 @@ function App() {
       return null;
     }
   });
-  const [authView, setAuthView] = useState("login");
+  // Logged out: the public landing page first, then sign in / sign up (shape-plan 1.2, D9).
+  const [publicView, setPublicView] = useState("landing");
+  // A section picked in the landing box: opened on the IPC <-> BNS page right after sign-in.
+  const [pendingLookup, setPendingLookup] = useState(null);
+  const [mappingInitial, setMappingInitial] = useState(null);
   const [activePage, setActivePage] = useState(() => landingPageFor(auth?.role));
   const [compareNames, setCompareNames] = useState([]);
   const [counterArgumentNames, setCounterArgumentNames] = useState([]);
@@ -55,11 +60,16 @@ function App() {
 
   useEffect(() => {
     if (!auth) {
-      document.title = pageTitle(authView === "signup" ? "Sign up" : "Sign in");
+      document.title = pageTitle(PUBLIC_TITLES[publicView]);
       return;
     }
     document.title = pageTitle(PAGE_TITLES[activePage]);
-  }, [auth, authView, activePage]);
+  }, [auth, publicView, activePage]);
+
+  // Each public view starts at the top of the page.
+  useEffect(() => {
+    if (!auth) window.scrollTo(0, 0);
+  }, [auth, publicView]);
 
   function handleNavigate(target) {
     // "how-it-works#search" opens How it works at that method note.
@@ -101,15 +111,24 @@ function App() {
   }
 
   // Each login opens the tool at that role's landing page (no dashboard in between).
+  // A section chosen on the landing page opens on IPC <-> BNS instead (any role can use that page).
   function handleLogin(data) {
     setAuth(data);
+    if (pendingLookup) {
+      setMappingInitial(pendingLookup);
+      setPendingLookup(null);
+      setActivePage("mapping");
+      return;
+    }
     setActivePage(landingPageFor(data?.role));
   }
 
   function handleLogout() {
     localStorage.removeItem("auth");
     setAuth(null);
-    setAuthView("login");
+    setPublicView("landing");
+    setPendingLookup(null);
+    setMappingInitial(null);
     setCompareNames([]);
     setCounterArgumentNames([]);
     setSearchQuery("");
@@ -119,15 +138,28 @@ function App() {
   }
 
   if (!auth) {
-    return authView === "signup" ? (
-      <SignupPage
+    if (publicView === "landing") {
+      return (
+        <LandingPage
+          onSignIn={() => setPublicView("login")}
+          onSignUp={() => setPublicView("signup")}
+          onOpenSection={(lookup) => {
+            setPendingLookup(lookup);
+            setPublicView("login");
+          }}
+        />
+      );
+    }
+    return (
+      <AuthPage
+        mode={publicView}
+        onModeChange={setPublicView}
+        onBack={() => {
+          setPendingLookup(null);
+          setPublicView("landing");
+        }}
         onLogin={handleLogin}
-        onSwitchToLogin={() => setAuthView("login")}
-      />
-    ) : (
-      <LoginPage
-        onLogin={handleLogin}
-        onSwitchToSignup={() => setAuthView("signup")}
+        pendingLookup={pendingLookup}
       />
     );
   }
@@ -167,7 +199,12 @@ function App() {
 
     switch (page) {
       case "mapping":
-        return <MappingLookup onSearchCase={isLawyerOrJudge ? handleSearchCase : undefined} />;
+        return (
+          <MappingLookup
+            onSearchCase={isLawyerOrJudge ? handleSearchCase : undefined}
+            initialLookup={mappingInitial}
+          />
+        );
       case "search":
         return (
           <SearchPage
