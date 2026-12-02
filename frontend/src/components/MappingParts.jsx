@@ -287,13 +287,14 @@ function Illustrations({ blocks }) {
   );
 }
 
-export function SectionText({ entry, code, section, diff, active = true }) {
+export function SectionText({ entry, code, section, diff, active = true, headingLevel = 4 }) {
+  const Heading = headingLevel === 3 ? "h3" : "h4";
   return (
     <div className={`map-text${active ? " is-active" : ""}`}>
-      <h4 className="map-text-title">
+      <Heading className="map-text-title">
         <SectionChip code={code} number={entry?.section || section} />
         <span>{entry ? entry.title : CODE_NAMES[code]}</span>
-      </h4>
+      </Heading>
       {!entry ? (
         <p className="map-caption">The official text of this section is not stored in this tool.</p>
       ) : (

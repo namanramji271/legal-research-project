@@ -2166,6 +2166,11 @@ li.ev-sq:focus-visible {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+.map-input::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+
 .map-input:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -2218,6 +2223,13 @@ li.ev-sq:focus-visible {
 .map-collision-row dt,
 .map-collision-row dd {
   margin: 0;
+}
+
+.map-collision-row dd,
+.map-summary,
+.lc-text,
+.map-statute {
+  text-wrap: pretty;
 }
 
 .map-collision-note {

@@ -203,7 +203,12 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
               <NotInTool message={result.not_in_table} data={overview.data} />
               {result.looked_up_text && (
                 <div className="map-texts map-texts-single">
-                  <SectionText entry={result.looked_up_text} code={result.query.code} section={result.query.section} />
+                  <SectionText
+                    entry={result.looked_up_text}
+                    code={result.query.code}
+                    section={result.query.section}
+                    headingLevel={3}
+                  />
                 </div>
               )}
             </>
