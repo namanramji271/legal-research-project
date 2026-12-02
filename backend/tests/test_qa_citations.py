@@ -324,3 +324,46 @@ def test_trailing_and_answer_still_verifies_against_its_source() -> None:
     result = check("As held in Abid v. State of U. P. and other cases, intention matters.")
     assert result["unverified_citations"] == []
     assert result["sources_used"] == [ABID]
+
+
+# --- Two case names joined by "and" ------------------------------------------------------------
+# Seen in a Compare summary: the right side ran on through "and" and the second case lost its
+# left side, so both names came back as ONE unverified citation.
+JOINED = ("Referencing Sandhya Jadhav v. State of Maharashtra and Thankachan & Anr. v. State of Kera/a, "
+          "the Supreme Court held that the appropriate conviction is under Section 304 Part I IPC.")
+
+
+def test_two_case_names_joined_by_and_are_two_mentions():
+    mentions = qa._citation_mentions(JOINED)
+    assert [m["text"] for m in mentions] == [
+        "Referencing Sandhya Jadhav v. State of Maharashtra",
+        "Thankachan & Anr. v. State of Kera",
+    ]
+    assert [m["key"] for m in mentions] == [
+        ("sandhya jadhav", "state of maharashtra"),
+        ("thankachan anr", "state of kera"),
+    ]
+
+
+def test_two_joined_names_each_match_their_own_source():
+    sources = ["SANDHYA JADHAV versus STATE OF MAHARASHTRA [2006] 3 S.C.R. 632",
+               "THANKACHAN & ANR. versus STATE OF KERALA [2008] 1 S.C.R. 1"]
+    # "Kera/a" is a typo in the answer: the first name verifies, the second is still flagged alone.
+    result = qa.classify_citations(JOINED, sources)
+    assert result["unverified_citations"] == ["Thankachan & Anr. v. State of Kera"]
+    assert qa.extract_cited_cases(JOINED, sources) == [sources[0]]
+
+
+def test_joined_names_quoted_in_a_retrieved_judgment_are_cited_via_sources():
+    text = "... as held in Sandhya Jadhav v. State of Maharashtra and in Thankachan & Anr. v. State of Kerala ..."
+    result = qa.classify_citations(JOINED, ["RAKESH versus STATE OF M.P. [2008] 2 S.C.R. 676"], [text])
+    # Both names are found in the quoted text ("State of Kera" is a word prefix of "State of Kerala").
+    assert result["cited_via_sources"] == ["Referencing Sandhya Jadhav v. State of Maharashtra",
+                                           "Thankachan & Anr. v. State of Kera"]
+    assert result["unverified_citations"] == []
+
+
+def test_and_inside_one_party_name_is_kept():
+    # No second "v." after the "and": the side is one party ("State of Punjab and Haryana").
+    mentions = qa._citation_mentions("In Ram v. State of Punjab and Haryana, the Court held so.")
+    assert [m["key"] for m in mentions] == [("ram", "state of punjab and haryana")]

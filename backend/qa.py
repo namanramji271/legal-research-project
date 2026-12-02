@@ -176,6 +176,7 @@ _LEADING_FILLER = {
     "in", "see", "as", "also", "cf", "per", "following", "the", "this", "then", "thus", "similarly",
     "likewise", "moreover", "however", "further", "unlike", "like", "compare", "and", "but", "here",
     "there", "where", "when", "while", "since", "because", "although", "applying", "relying",
+    "referencing", "citing", "quoting",
 }
 
 
@@ -249,6 +250,48 @@ def _is_label_not_party(answer_text: str, match: re.Match) -> bool:
             and not _has_party_word(match.group("left")) and not _has_party_word(match.group("right")))
 
 
+_NEXT_VERSUS = re.compile(r"\s+(?:versus|Versus|VERSUS|vs\.?|v\.?)(?=\s)")
+
+
+class _PartyMatch:
+    """A party-name match cut short of the source text's end; the same interface as the
+    re.Match methods used here (start, end, group)."""
+
+    def __init__(self, text: str, start: int, end: int, left: str, right: str):
+        self._text, self._start, self._end = text, start, end
+        self._groups = {"left": left, "right": right}
+
+    def start(self) -> int:
+        return self._start
+
+    def end(self) -> int:
+        return self._end
+
+    def group(self, name: str | int = 0) -> str:
+        return self._groups[name] if name in self._groups else self._text[self._start:self._end]
+
+
+def _party_matches(answer_text: str):
+    """PARTY_PATTERN matches, except that two case names joined by "and" are two matches:
+    in "A v. B and C v. D" the right side would otherwise run on to "B and C" and leave
+    "v. D" without a left side. A right side containing " and " that is directly followed by
+    another "v." is cut at its last " and ", and the next match starts after it."""
+    pos = 0
+    while True:
+        match = PARTY_PATTERN.search(answer_text, pos)
+        if not match:
+            return
+        right = match.group("right")
+        cut = right.rfind(" and ")
+        if cut > 0 and _NEXT_VERSUS.match(answer_text, match.end()):
+            end = match.start("right") + cut
+            yield _PartyMatch(answer_text, match.start(), end, match.group("left"), right[:cut])
+            pos = match.start("right") + cut + len(" and ")
+            continue
+        yield match
+        pos = match.end()
+
+
 def _citation_mentions(answer_text: str) -> list[dict]:
     """Every citation-like string in the answer, in text order, deduplicated by its key."""
     found = []
@@ -257,7 +300,7 @@ def _citation_mentions(answer_text: str) -> list[dict]:
         for match in pattern.finditer(answer_text):
             key = match.group() if kind == "ildc" else normalise_citation(match.group())
             found.append({"kind": kind, "start": match.start(), "text": match.group().strip(), "key": key})
-    for match in PARTY_PATTERN.finditer(answer_text):
+    for match in _party_matches(answer_text):
         if _is_label_not_party(answer_text, match):
             continue
         left =_strip_filler(_party_words(match.group("left")))
