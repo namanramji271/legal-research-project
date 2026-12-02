@@ -1,105 +1,111 @@
-import { useState } from "react";
-import LoadingSpinner, { ResultSkeletonList } from "./components/LoadingSpinner.jsx";
-import { authFetch } from "./api";
+import { useRef, useState } from "react";
+import { API_BASE, authFetch } from "./api";
+import { apiError, errorState } from "./apiErrors.js";
+import { reportResponses, useService } from "./serviceState.js";
 import CaseSummary, { SummaryBody } from "./components/CaseSummary.jsx";
-import CachedNote from "./components/CachedNote.jsx";
+import CitationCheck from "./components/CitationCheck.jsx";
+import Icon from "./components/Icon.jsx";
 import PageHeader from "./components/PageHeader.jsx";
+import { ResultAction, ResultRow, SkeletonRows } from "./components/ResultParts.jsx";
+import { ErrorNotice, SavedNote, ServiceChip } from "./components/ServiceStatus.jsx";
+import StatusLine from "./components/StatusLine.jsx";
+import { splitCaseName } from "./utils/caseName.js";
+import { CORPUS } from "./evidence.js";
 
-const API_BASE = "http://localhost:8000";
 const ALLOWED_EXTENSIONS = [".pdf", ".txt", ".jpg", ".jpeg", ".png"];
+const TYPES_TEXT = "PDF, plain text (.txt), or a photo or scan (.jpg, .png)";
 
 function isAllowedFile(file) {
-  if (!file?.name) {
-    return false;
-  }
-  const lowerName = file.name.toLowerCase();
+  const lowerName = file?.name?.toLowerCase() || "";
   return ALLOWED_EXTENSIONS.some((extension) => lowerName.endsWith(extension));
 }
 
-function formatErrorDetail(detail) {
-  if (!detail) {
-    return null;
-  }
-  if (typeof detail === "string") {
-    return detail;
-  }
-  if (Array.isArray(detail)) {
-    return detail
-      .map((item) => item?.msg || item?.detail || String(item))
-      .join("; ");
-  }
-  return String(detail);
+const SUMMARY_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M5 6h14M5 10h14M5 14h9M5 18h6" />
+  </svg>
+);
+
+/** One judgment summary under a related-judgment row (a region with a left rule, no nested card). */
+function JudgmentSummary({ name, state, onRetry }) {
+  if (!state.open) return null;
+  return (
+    <div className="inline-region" role="region" aria-label={`Summary: ${splitCaseName(name).title}`}>
+      <div className="inline-region-head">
+        <h4>Summary</h4>
+      </div>
+      {state.loading && (
+        <p className="wait-line" role="status">
+          Summarising this judgment…
+        </p>
+      )}
+      {state.error && <ErrorNotice error={state.error} what="The summary" onRetry={onRetry} />}
+      {state.summary && !state.loading && (
+        <>
+          <SavedNote response={state.summary} what="summary" />
+          <CaseSummary data={state.summary} />
+          <CitationCheck check={state.summary} sourceLabel="Quoted inside this judgment" notFoundText="Not found in this judgment's text." />
+        </>
+      )}
+    </div>
+  );
 }
 
-export default function DocumentUploadPage() {
+export default function DocumentUploadPage({ onOpenSection }) {
+  const report = useService();
+  const inputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
 
-  // Document-level summary state
   const [docSummaryLoading, setDocSummaryLoading] = useState(false);
-  const [docSummaryError, setDocSummaryError] = useState("");
+  const [docSummaryError, setDocSummaryError] = useState(null);
   const [docSummary, setDocSummary] = useState(null);
 
-  // Per-judgment card summary state: Map<case_name, { loading, error, summary }>
-  const [cardSummaries, setCardSummaries] = useState(new Map());
+  // Per related judgment: { open, loading, error, summary }
+  const [cardSummaries, setCardSummaries] = useState({});
+  const [expanded, setExpanded] = useState({});
+
+  function resetResults() {
+    setResult(null);
+    setDocSummary(null);
+    setDocSummaryError(null);
+    setCardSummaries({});
+    setExpanded({});
+  }
 
   function handleFileChange(event) {
     const selected = event.target.files?.[0] || null;
-    setFile(selected);
-    setError("");
-    setResult(null);
-    setDocSummary(null);
-    setDocSummaryError("");
-    setCardSummaries(new Map());
-
+    setError(null);
+    resetResults();
     if (selected && !isAllowedFile(selected)) {
-      setError("Only .pdf, .txt, .jpg, .jpeg, and .png files are supported.");
+      setError({ message: `This file type isn't supported. Use a ${TYPES_TEXT}.` });
       setFile(null);
       event.target.value = "";
+      return;
     }
+    setFile(selected);
   }
 
   async function handleUpload(event) {
-    event.preventDefault();
-
+    event?.preventDefault();
     if (!file) {
-      setError("Choose a file (.pdf, .txt, .jpg, .jpeg, .png) to upload.");
-      setResult(null);
+      setError({ message: `Choose a file first: a ${TYPES_TEXT}.` });
+      inputRef.current?.focus();
       return;
     }
-
-    if (!isAllowedFile(file)) {
-      setError("Only .pdf, .txt, .jpg, .jpeg, and .png files are supported.");
-      setResult(null);
-      return;
-    }
-
     setLoading(true);
-    setError("");
-    setResult(null);
-    setDocSummary(null);
-    setDocSummaryError("");
-    setCardSummaries(new Map());
-
+    setError(null);
+    resetResults();
     const formData = new FormData();
     formData.append("file", file);
-
     try {
-      const response = await authFetch(`${API_BASE}/documents/upload`, {
-        method: "POST",
-        body: formData,
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(
-          formatErrorDetail(body?.detail) || `Upload failed (${response.status})`,
-        );
-      }
+      const response = await authFetch(`${API_BASE}/documents/upload`, { method: "POST", body: formData });
+      if (!response.ok) throw await apiError(response, "Upload failed");
       setResult(await response.json());
     } catch (err) {
-      setError(err.message || "Something went wrong.");
+      setError(errorState(err, "The upload failed."));
     } finally {
       setLoading(false);
     }
@@ -108,259 +114,212 @@ export default function DocumentUploadPage() {
   async function handleSummarizeDocument() {
     if (!result?.extracted_text) return;
     setDocSummaryLoading(true);
-    setDocSummaryError("");
+    setDocSummaryError(null);
     setDocSummary(null);
-
     try {
       const response = await authFetch(`${API_BASE}/documents/summarize-uploaded`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ extracted_text: result.extracted_text }),
       });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(
-          formatErrorDetail(body?.detail) ||
-            `Summarization failed (${response.status})`,
-        );
-      }
+      if (!response.ok) throw await apiError(response, "Summary failed");
       const data = await response.json();
+      reportResponses(report, data);
       setDocSummary(data);
     } catch (err) {
-      setDocSummaryError(err.message || "Something went wrong.");
+      const state = errorState(err, "The summary failed.");
+      if (state.busy) report("busy");
+      setDocSummaryError(state);
     } finally {
       setDocSummaryLoading(false);
     }
   }
 
-  function setCardState(caseName, patch) {
-    setCardSummaries((prev) => {
-      const next = new Map(prev);
-      next.set(caseName, { ...(prev.get(caseName) ?? {}), ...patch });
-      return next;
-    });
+  function setCard(name, patch) {
+    setCardSummaries((prev) => ({ ...prev, [name]: { ...(prev[name] ?? {}), ...patch } }));
   }
 
-  async function handleSummarizeJudgment(caseName) {
-    setCardState(caseName, { loading: true, error: "", summary: null });
-
+  async function fetchJudgmentSummary(name) {
+    setCard(name, { open: true, loading: true, error: null, summary: null });
     try {
-      const encoded = encodeURIComponent(caseName);
-      const response = await authFetch(
-        `${API_BASE}/judgments/${encoded}/summary`,
-      );
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(
-          formatErrorDetail(body?.detail) ||
-            `Summary failed (${response.status})`,
-        );
-      }
+      const response = await authFetch(`${API_BASE}/judgments/${encodeURIComponent(name)}/summary`);
+      if (!response.ok) throw await apiError(response, "Summary failed");
       const data = await response.json();
-      setCardState(caseName, { loading: false, summary: data });
+      reportResponses(report, data);
+      setCard(name, { loading: false, summary: data });
     } catch (err) {
-      setCardState(caseName, {
-        loading: false,
-        error: err.message || "Something went wrong.",
-      });
+      const state = errorState(err, "The summary failed.");
+      if (state.busy) report("busy");
+      setCard(name, { loading: false, error: state });
     }
   }
 
-  const relatedJudgments = result?.related_judgments || [];
-  const hasExtractedText =
-    result && result.extracted_text && result.extracted_text.trim().length >= 10;
+  function toggleJudgmentSummary(name) {
+    const current = cardSummaries[name];
+    if (current?.open) setCard(name, { open: false });
+    else if (current?.summary) setCard(name, { open: true });
+    else fetchJudgmentSummary(name);
+  }
+
+  const related = result?.related_judgments || [];
+  const hasText = Boolean(result?.extracted_text && result.extracted_text.trim().length >= 10);
 
   return (
-    <section className="lookup-page">
+    <section className="work upload-page">
       <PageHeader
         title="Upload a document"
-        purpose="Upload a legal document to extract its text and find related judgments from the corpus."
+        purpose="Read a petition, FIR or judgment and find related judgments in the collection."
+        aside={<ServiceChip />}
       />
 
-      <form className="lookup-form" onSubmit={handleUpload}>
-        <div className="form-card document-controls">
-          <label className="lookup-field lookup-field-grow">
-            <span className="lookup-label">
-              Upload a .pdf, .txt, or scanned/photographed image (.jpg, .png) file
-            </span>
-            <input
-              className="lookup-input document-file-input"
-              type="file"
-              accept=".pdf,.txt,.jpg,.jpeg,.png"
-              onChange={handleFileChange}
-            />
-          </label>
-
-          <button
-            className="lookup-button"
-            type="submit"
-            disabled={loading || !file}
-          >
-            {loading ? (
-              <>
-                <span className="button-spinner" aria-hidden="true" />
-                Uploading…
-              </>
-            ) : (
-              "Upload"
-            )}
+      <form className="upload-form" onSubmit={handleUpload}>
+        <label className="upload-label" htmlFor="upload-file">
+          Document
+        </label>
+        <p id="upload-hint" className="upload-hint">
+          {TYPES_TEXT}. Photos work best with clear printed or typed text; handwriting may not be read reliably.
+        </p>
+        <div className="upload-row">
+          <input
+            id="upload-file"
+            ref={inputRef}
+            className="upload-input"
+            type="file"
+            accept=".pdf,.txt,.jpg,.jpeg,.png"
+            aria-describedby="upload-hint"
+            onChange={handleFileChange}
+          />
+          <button className="btn-app" type="submit" disabled={loading} aria-busy={loading}>
+            <Icon name="upload" />
+            {loading ? "Reading…" : "Upload and read"}
           </button>
         </div>
-        <p className="document-upload-note">
-          Image uploads work best with clear, printed or typed text (e.g. photographed petitions, FIRs, affidavits) - handwritten text may not extract reliably.
-        </p>
       </form>
 
+      {!file && !result && !loading && !error && (
+        <div className="upload-empty">
+          <p className="search-empty-label">What happens</p>
+          <ol className="upload-steps">
+            <li>The text is extracted from your file (photos and scans are read with OCR).</li>
+            <li>Passages from it are searched against the {CORPUS.judgments} judgments in the collection.</li>
+            <li>You can ask for an AI summary of the document or of any related judgment.</li>
+          </ol>
+        </div>
+      )}
+
+      {error && <ErrorNotice error={error} what="The upload" onRetry={file ? () => handleUpload() : undefined} />}
+
       {loading && (
-        <>
-          <LoadingSpinner label="Extracting text and finding related judgments…" />
-          <ResultSkeletonList count={3} />
-        </>
-      )}
-
-      {error && <p className="lookup-message lookup-error">{error}</p>}
-
-      {!loading && result && !hasExtractedText && (
-        <p className="lookup-message">
-          No readable text could be extracted from this file. If this was an
-          image, try a clearer photo with visible printed text.
-        </p>
-      )}
-
-      {!loading && result && hasExtractedText && (
-        <article className="document-result">
-          <p className="document-summary">
-            <strong>{result.filename}</strong>
-            {" · "}
-            {result.char_count.toLocaleString()} characters extracted
+        <div>
+          <p className="wait-line" role="status">
+            Reading {file?.name || "the file"} and finding related judgments…
           </p>
+          <SkeletonRows count={3} />
+        </div>
+      )}
 
-          {/* ── Extracted text + Summarize Document button ── */}
-          <div className="document-extract-area">
-            <details className="document-extract">
-              <summary className="document-extract-summary">
-                View extracted text
-              </summary>
-              <pre className="document-extract-text">{result.extracted_text}</pre>
+      {!loading && result && !hasText && (
+        <StatusLine level="notice" word="No readable text.">
+          Nothing could be read from this file. If it is a photo, try a clearer one with printed text.
+        </StatusLine>
+      )}
+
+      {!loading && result && hasText && (
+        <>
+          <section className="upload-doc" aria-labelledby="doc-h">
+            <h2 id="doc-h" className="block-title">
+              {result.filename}
+            </h2>
+            <p className="result-meta">
+              <span>{result.char_count.toLocaleString()} characters read</span>
+            </p>
+            <details className="upload-extract">
+              <summary>Show the extracted text</summary>
+              <pre className="upload-extract-text">{result.extracted_text}</pre>
             </details>
-
-            <div className="document-summarize-row">
-              <button
-                className="lookup-button lookup-button-outline"
-                type="button"
+            <div className="upload-actions">
+              <ResultAction
+                icon={SUMMARY_ICON}
                 disabled={docSummaryLoading}
+                aria-busy={docSummaryLoading}
                 onClick={handleSummarizeDocument}
               >
-                {docSummaryLoading ? (
-                  <>
-                    <span className="button-spinner button-spinner-dark" aria-hidden="true" />
-                    Summarizing…
-                  </>
-                ) : (
-                  "Summarize document"
-                )}
-              </button>
+                {docSummaryLoading ? "Summarising…" : docSummary ? "Summarise again" : "Summarise this document"}
+              </ResultAction>
             </div>
-
-            {docSummaryError && (
-              <p className="lookup-message lookup-error">{docSummaryError}</p>
-            )}
-
             {docSummaryLoading && (
-              <LoadingSpinner label="Generating AI summary…" />
+              <p className="wait-line" role="status">
+                Writing a summary of the document…
+              </p>
             )}
-
+            {docSummaryError && <ErrorNotice error={docSummaryError} what="The summary" onRetry={handleSummarizeDocument} />}
             {docSummary && !docSummaryLoading && (
-              <div className="ai-summary-card ai-summary-card-enter">
-                <p className="ai-summary-label">AI Summary</p>
+              <div className="inline-region" role="region" aria-label="Document summary">
+                <div className="inline-region-head">
+                  <h3>Summary</h3>
+                </div>
+                <SavedNote response={docSummary} what="summary" />
                 <SummaryBody text={docSummary.summary} />
-                <CachedNote response={docSummary} what="Summary" />
+                <StatusLine level="info">Written by AI from the extracted text. Check it against the document.</StatusLine>
               </div>
             )}
-          </div>
+          </section>
 
-          {/* ── Related judgments ── */}
-          <section className="document-related">
-            <h2>Related judgments</h2>
-
-            {relatedJudgments.length === 0 ? (
-              <p className="lookup-message">No closely related judgments found.</p>
+          <section className="upload-related" aria-labelledby="related-h">
+            <h2 id="related-h" className="block-title">
+              Related judgments
+            </h2>
+            {related.length === 0 ? (
+              <StatusLine level="notice" word="None found.">
+                No judgment in the collection shares enough words with this document.
+              </StatusLine>
             ) : (
-              <ul className="search-results">
-                {relatedJudgments.map((judgment, index) => {
-                  const cardState = cardSummaries.get(judgment.case_name) ?? {};
-                  return (
-                    <li
-                      key={judgment.case_name}
-                      className="search-result search-result-enter"
-                      style={{ animationDelay: `${index * 75}ms` }}
-                    >
-                      <div className="search-result-header">
-                        <h3>{judgment.case_name}</h3>
-                        <span className="match-count-badge">
-                          {judgment.match_count}{" "}
-                          {judgment.match_count === 1 ? "match" : "matches"}
-                        </span>
-                      </div>
-                      <p className="search-meta">
-                        {judgment.court}
-                        {judgment.year ? ` · ${judgment.year}` : ""}
-                      </p>
-                      {judgment.ipc_sections?.length > 0 && (
-                        <p className="search-sections">
-                          IPC: {judgment.ipc_sections.join(", ")}
-                        </p>
-                      )}
-                      <p className="search-snippet">{judgment.snippet}</p>
-
-                      {/* Per-card Summarize button */}
-                      <div className="card-summarize-row">
-                        <button
-                          className="lookup-button lookup-button-outline lookup-button-sm"
-                          type="button"
-                          disabled={cardState.loading}
-                          onClick={() =>
-                            handleSummarizeJudgment(judgment.case_name)
-                          }
-                        >
-                          {cardState.loading ? (
-                            <>
-                              <span
-                                className="button-spinner button-spinner-dark"
-                                aria-hidden="true"
-                              />
-                              Summarizing…
-                            </>
-                          ) : (
-                            "Summarize"
-                          )}
-                        </button>
-                      </div>
-
-                      {cardState.error && (
-                        <p className="lookup-message lookup-error card-summary-error">
-                          {cardState.error}
-                        </p>
-                      )}
-
-                      {cardState.loading && (
-                        <LoadingSpinner label="Generating AI summary…" />
-                      )}
-
-                      {cardState.summary && !cardState.loading && (
-                        <div className="ai-summary-card ai-summary-card-enter ai-summary-card-inline">
-                          <p className="ai-summary-label">AI Summary</p>
-                          <CaseSummary data={cardState.summary} />
-                          <CachedNote response={cardState.summary} what="Summary" />
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <div className="results-line">
+                  <p>
+                    {related.length} {related.length === 1 ? "judgment" : "judgments"} · ranked by how many sampled
+                    passages of your document matched them (BM25)
+                  </p>
+                </div>
+                <StatusLine level="info">
+                  Related by shared words, not by legal meaning: even an unrelated document lists some judgments.
+                </StatusLine>
+                <ol className="result-list">
+                  {related.map((judgment) => {
+                    const name = judgment.case_name;
+                    const state = cardSummaries[name] ?? {};
+                    return (
+                      <ResultRow
+                        key={name}
+                        result={judgment}
+                        metaExtra={
+                          <span>
+                            {judgment.match_count} {judgment.match_count === 1 ? "passage matched" : "passages matched"}
+                          </span>
+                        }
+                        expanded={Boolean(expanded[name])}
+                        onToggleExpand={() => setExpanded((prev) => ({ ...prev, [name]: !prev[name] }))}
+                        onOpenSection={onOpenSection}
+                        actions={
+                          <ResultAction
+                            icon={SUMMARY_ICON}
+                            aria-expanded={Boolean(state.open)}
+                            disabled={state.loading}
+                            onClick={() => toggleJudgmentSummary(name)}
+                          >
+                            {state.open ? "Hide summary" : "Summarise"}
+                          </ResultAction>
+                        }
+                      >
+                        <JudgmentSummary name={name} state={state} onRetry={() => fetchJudgmentSummary(name)} />
+                      </ResultRow>
+                    );
+                  })}
+                </ol>
+              </>
             )}
           </section>
-        </article>
+        </>
       )}
     </section>
   );

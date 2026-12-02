@@ -11,7 +11,9 @@ import LandingPage from "./pages/LandingPage.jsx";
 import ComparisonPage from "./pages/ComparisonPage.jsx";
 import CounterArgumentsPage from "./pages/CounterArgumentsPage.jsx";
 import HowItWorksPage from "./pages/HowItWorksPage.jsx";
+import { ServiceProvider } from "./components/ServiceStatus.jsx";
 import "./App.css";
+import "./research.css";
 
 /** Where a role starts after login, and where it goes when sent away from a page it can't use
  * (shape-plan 1.2): lawyer and judge land on Search, student and public on Ask. */
@@ -103,6 +105,12 @@ function App() {
   function handleBackFromCounterArguments() {
     setCounterArgumentNames([]);
     setActivePage("search");
+  }
+
+  // A mapping badge on a result row opens that section on IPC <-> BNS (any role can use that page).
+  function handleOpenSection(lookup) {
+    setMappingInitial(lookup);
+    setActivePage("mapping");
   }
 
   function handleSearchCase(item) {
@@ -204,6 +212,7 @@ function App() {
         <ComparisonPage
           caseNames={compareNames}
           onBack={handleBackFromCompare}
+          onOpenSection={handleOpenSection}
         />
       );
     }
@@ -217,6 +226,7 @@ function App() {
         <CounterArgumentsPage
           caseNames={counterArgumentNames}
           onBack={handleBackFromCounterArguments}
+          onOpenSection={handleOpenSection}
         />
       );
     }
@@ -235,6 +245,8 @@ function App() {
             auth={auth}
             onCompare={handleCompare}
             onFindCounterArguments={handleFindCounterArguments}
+            onNavigate={handleNavigate}
+            onOpenSection={handleOpenSection}
             query={searchQuery}
             setQuery={setSearchQuery}
             results={searchResults}
@@ -248,7 +260,7 @@ function App() {
       case "question":
         return <QuestionPage auth={auth} />;
       case "upload":
-        return <DocumentUploadPage auth={auth} />;
+        return <DocumentUploadPage auth={auth} onOpenSection={handleOpenSection} />;
       case "how-it-works":
         return <HowItWorksPage anchor={howItWorksAnchor} />;
       default:
@@ -257,20 +269,22 @@ function App() {
   }
 
   return (
-    <div className="app-layout">
-      <Sidebar
-        activePage={activePage}
-        onNavigate={handleNavigate}
-        auth={auth}
-        onLogout={handleLogout}
-        onHome={() => setLandingOpen(true)}
-      />
-      <div className="app-content">
-        <main className="app-main">
-          <ErrorBoundary key={activePage}>{renderPage(activePage)}</ErrorBoundary>
-        </main>
+    <ServiceProvider>
+      <div className="app-layout">
+        <Sidebar
+          activePage={activePage}
+          onNavigate={handleNavigate}
+          auth={auth}
+          onLogout={handleLogout}
+          onHome={() => setLandingOpen(true)}
+        />
+        <div className="app-content">
+          <main className={`app-main${activePage === "compare" ? " app-main-wide" : ""}`}>
+            <ErrorBoundary key={activePage}>{renderPage(activePage)}</ErrorBoundary>
+          </main>
+        </div>
       </div>
-    </div>
+    </ServiceProvider>
   );
 }
 

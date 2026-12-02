@@ -302,7 +302,8 @@ def test_counter_arguments_use_the_production_retriever(env, monkeypatch: pytest
     assert first["counter_query"] == "private defence exceeded" and first["answer_source"] == "gemini"
     assert [c["case_name"] for c in first["counter_cases"]] == ["C1", "C2", "C3", "C4", "C5"]
     assert all("score" not in c for c in first["counter_cases"])
-    assert set(first["counter_cases"][0]) == {"case_name", "court", "year", "ipc_sections", "snippet", "chunk_text"}
+    assert set(first["counter_cases"][0]) == {"case_name", "court", "year", "ipc_sections", "snippet", "chunk_text",
+                                              "bns_equivalents"}
 
 
 def test_related_judgments_use_the_production_retriever(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -322,3 +323,21 @@ def test_related_judgments_use_the_production_retriever(monkeypatch: pytest.Monk
     assert calls == [5, 5, 5]
     assert [(r["case_name"], r["match_count"]) for r in results] == [("B", 3), ("A", 1), ("C", 1)]
     assert all("score" not in r for r in results)
+
+
+def test_counter_and_related_rows_carry_the_same_bns_equivalents_as_search(env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Additive field: every result row shows IPC -> BNS the same way (mapping.bns_equivalents)."""
+    from mapping import bns_equivalents
+
+    monkeypatch.setattr(documents, "retrieve_cases", lambda q, n: [_hit(x, 1) for x in ["C1", "C2"]])
+    env.fake.answers = [("stress-test", "query")]
+    counter = documents.find_counter_arguments(documents.CounterArgumentsRequest(case_names=[ABID]), user=None)
+    for row in counter["results"][0]["counter_cases"]:
+        assert row["bns_equivalents"] == bns_equivalents(["302"])
+        assert row["bns_equivalents"][0]["ipc"] == "302" and row["bns_equivalents"][0]["bns"]
+
+    monkeypatch.setattr(documents, "chunk_text", lambda text: ["one"])
+    monkeypatch.setattr(documents, "retrieve_cases", lambda q, n: [{**_hit("A", 9), "ipc_sections": ["302", "511"]}])
+    related = documents.find_related_judgments("some uploaded document")
+    assert related[0]["bns_equivalents"] == bns_equivalents(["302", "511"])
+    assert related[0]["match_count"] == 1

@@ -181,12 +181,18 @@ def find_related_judgments(
         key=lambda match: (-match["match_count"], match["first_appearance"]),
     )
     return [
-        {**match["record"], "match_count": match["match_count"]}
+        _with_bns_equivalents({**match["record"], "match_count": match["match_count"]})
         for match in ranked_matches
     ]
 
 
 _INTERNAL_RESULT_KEYS = {"score", "rrf_score"}
+
+
+def _with_bns_equivalents(record: dict[str, Any]) -> dict[str, Any]:
+    """Add today's BNS equivalent of each cited IPC section, as /search does (additive field)."""
+    record["bns_equivalents"] = bns_equivalents(list(record.get("ipc_sections") or []))
+    return record
 
 
 def _public_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -742,7 +748,7 @@ def find_counter_arguments(
             if not name or name in selected_set or name in seen_case_names:
                 continue
             seen_case_names.add(name)
-            counter_cases.append(c)
+            counter_cases.append(_with_bns_equivalents(c))
             if len(counter_cases) == 5:
                 break
 

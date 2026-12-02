@@ -1002,3 +1002,10 @@ prevents it from being accidentally re-added.
 - Auth code: `pages/AuthPage.jsx`, `pages/authRequests.js` (the former login/signup calls, unchanged), `auth/AuthVisual.jsx` (IPC 303/304A/101 turning into BNS from /mapping/detail; `AUTH_PHOTO` slot for one real photo later), `auth/roles.js` (role-card text, derived from the role gates in App.jsx, Sidebar.jsx, search.py, documents.py, qa.py).
 - Demo/viva steps: before a demo on a new machine run `backend/venv/Scripts/python.exe backend/scripts/warm_demo_cache.py --showcase` so the landing citation checker shows the real T1/B1 answers (without it the page still loads and shows the recorded counts).
 - Known data quirk: the stored BNS 103(1) text ends "fine.." (backend/reference/section_texts.json, generated; not edited by hand); it shows in the tracing hero.
+
+## Phase 3a Search and documents (feat/phase3a-search, 2026-12-02)
+- Search, Compare, Counter-arguments and Upload are on DESIGN.md tokens (`frontend/src/research.css`; preview D S1-S7, X3, X4 ticked in docs/design/preview-inventory.md; X1, X2, X5, X6 done for Search, Ask follows in 3b). Shared: `components/ResultParts.jsx` (numbered ResultRow, MatchMeter, SectionBadges, SectionPlate, TranslationNotice, Snippet, ResultAction, SkeletonRows), `components/EvidenceVisuals.jsx` (translation dots, search-method bars; once per popover open), `components/ServiceStatus.jsx` + `serviceState.js` (session chip "cached answers" / "AI service busy", SavedNote, ErrorNotice), `apiErrors.js` (busy only for gemini.py's 503 "answer service is busy" detail; other 503s are plain errors).
+- Case names are title-cased for display only (`utils/caseName.js`); the raw name stays the key for every API call.
+- Compare rows are the `summary_sections` labels from documents.py (`CASE_SUMMARY_LABELS`: Facts, Issue, Held, Sections applied, Outcome); a missing label shows "Not stated in the summary".
+- Search keys (only outside text fields and popovers): `/` focus search, ↑/↓ move between results, `c` toggles Compare (judges).
+- App.css: the old rules for these four pages are gone; the alias tokens in index.css stay until Ask and IPC <-> BNS move over (3b).
