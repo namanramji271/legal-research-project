@@ -67,6 +67,9 @@
   --on-field: #f1f3f6;
   --on-field-2: #c0cce4;
   --field-focus: #b8cdfb;
+  --field-ipc: #e6c57e;   /* IPC ochre lifted for the navy field */
+  --field-bns: #8fd0dc;   /* BNS petrol lifted for the navy field */
+  --field-sheet: #203654; /* the BNS tracing sheet on the field */
 
   /* ---- layout ---- */
   --sidebar-width-expanded: 15rem;
