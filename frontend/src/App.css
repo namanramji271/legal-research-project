@@ -3608,3 +3608,40 @@
   background: var(--error);
   color: var(--paper-2);
 }
+
+/* Popover placed by Popover.jsx (tablet and desktop): fixed to the window where it fits whole, or
+   centred over a light backdrop with its own scroll. Phones keep the bottom sheet. */
+.popover-panel.popover-floating {
+  position: fixed;
+}
+.popover-panel.popover-centered {
+  transform: translate(-50%, -50%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: calc(var(--z-popover) + 1);
+}
+.popover-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  background: rgb(16 32 67 / 0.18);
+}
+
+/* The wordmark (sidebar, phone top bar, menu sheet) opens the public landing page. */
+.wordmark-button {
+  border: 0;
+  background: none;
+  padding: 0.1rem 0.25rem;
+  margin-left: -0.25rem;
+  border-radius: var(--r-small);
+  font-family: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.wordmark-button:hover {
+  background: var(--field-2);
+}
+.wordmark-button:focus-visible {
+  outline: 2px solid var(--field-focus);
+  outline-offset: 2px;
+}
