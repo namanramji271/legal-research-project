@@ -8,11 +8,11 @@ import { ErrorNotice } from "./ServiceStatus.jsx";
 import {
   CodeToggle,
   CollisionCaution,
-  LawChange,
   MapLine,
+  NoCases,
   MappingOverview,
   NotInTool,
-  OfficialTexts,
+  Redline,
   SectionText,
   TopCases,
   WhatChanged,
@@ -220,13 +220,16 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
               <MapLine mapping={mapping} changed={result.changed} />
               <WhatChanged summary={result.summary} notes={mapping.notes} />
               {/* M4, M5 */}
-              <div className="map-grid2">
-                <YearChart cases={result.cases} />
-                <TopCases cases={result.cases} onSearchCase={onSearchCase} />
-              </div>
-              {/* M6 */}
-              <LawChange result={result} />
-              <OfficialTexts result={result} />
+              {result.cases?.count === 0 ? (
+                <NoCases cases={result.cases} />
+              ) : (
+                <div className="map-grid2">
+                  <YearChart cases={result.cases} />
+                  <TopCases cases={result.cases} onSearchCase={onSearchCase} />
+                </div>
+              )}
+              {/* M6: the official texts as a redline */}
+              <Redline result={result} />
             </>
           )}
         </article>

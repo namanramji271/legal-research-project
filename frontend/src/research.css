@@ -2227,7 +2227,6 @@ li.ev-sq:focus-visible {
 
 .map-collision-row dd,
 .map-summary,
-.lc-text,
 .map-statute {
   text-wrap: pretty;
 }
@@ -2406,83 +2405,107 @@ li.ev-sq:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* M6 law-change slider */
-.law-change {
+/* M6: the official texts as a redline (Track changes): IPC | Changes | BNS, Previous / Next change */
+.redline {
   margin: 0 0 1.4rem;
 }
 
-.lc-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.4rem 1rem;
-  font-size: var(--t-sm);
-  color: var(--ink-2);
-}
-
-.lc-range {
-  width: 100%;
-  margin: 0.7rem 0;
-  accent-color: var(--bns);
-}
-
-.lc-range:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-}
-
-.lc-text {
-  max-width: 68ch;
-  margin: 0.4rem 0;
-  font: 400 var(--t-read) / var(--lh-read) var(--f-read);
-}
-
-.lc-text del,
-.lc-text ins {
-  border-radius: 2px;
-  transition: background-color 220ms ease-out, color 220ms ease-out;
-}
-
-.lc-removed {
-  color: var(--ipc);
-  background: var(--ipc-tint);
-  text-decoration: line-through 1.5px;
-}
-
-.lc-text[data-end="ipc"] .lc-removed {
-  color: inherit;
-  background: none;
-  text-decoration: none;
-}
-
-.lc-added {
-  color: var(--bns-ink);
-  background: var(--bns-tint);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.lc-status {
-  margin: 0;
-  font-size: var(--t-sm);
-  color: var(--ink-2);
-}
-
-/* Official texts: IPC left, BNS right; on a phone one at a time. */
-.map-texts {
-  margin: 0 0 1.4rem;
-}
-
-.map-texts-head {
+.rl-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
+  margin-bottom: 0.7rem;
 }
 
-.map-texts-toggle {
-  display: none;
+.rl-head .map-panel-title {
+  margin: 0;
+}
+
+.rl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.6rem;
+}
+
+.rl-key {
+  margin: 0 0 0.6rem;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.rl-bar .rl-key {
+  margin: 0;
+}
+
+.rl-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rl-count {
+  min-width: 7.5rem;
+  font: 700 var(--t-sm) / 1.3 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.rl-same {
+  margin: 0 0 0.6rem;
+  font-weight: 600;
+}
+
+.rl-text {
+  max-width: 62ch; /* Literata: about 75 characters a line */
+  margin: 0 0 0.6rem;
+  font: 400 var(--t-read) / var(--lh-read) var(--f-read);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.rl-del {
+  color: var(--ipc);
+  background: var(--ipc-tint);
+  text-decoration: line-through 1.5px;
+  border-radius: 2px;
+}
+
+.rl-ins {
+  color: var(--bns-ink);
+  background: var(--bns-tint);
+  text-decoration: none;
+  border-radius: 2px;
+}
+
+.rl-change {
+  border-radius: 3px;
+  scroll-margin: 6rem 0;
+  transition: box-shadow 200ms ease-out;
+}
+
+.rl-change.is-current {
+  box-shadow: 0 0 0 2px var(--paper-2), 0 0 0 4px var(--ink);
+}
+
+.rl-sources {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.4rem;
+}
+
+.rl-source .map-caption {
+  margin: 0;
+}
+
+/* Official texts when one is missing (no diff) */
+.map-texts {
+  margin: 0 0 1.4rem;
 }
 
 .map-texts-cols {
@@ -2516,18 +2539,6 @@ li.ev-sq:focus-visible {
 .map-statute {
   font: 400 var(--t-read) / var(--lh-read) var(--f-read);
   overflow-wrap: anywhere;
-}
-
-.diff-removed {
-  color: var(--ipc);
-  background: var(--ipc-tint);
-  text-decoration: line-through 1.5px;
-}
-
-.diff-added {
-  color: var(--bns-ink);
-  background: var(--bns-tint);
-  text-decoration: none;
 }
 
 .map-illustrations {
@@ -2720,8 +2731,13 @@ li.ev-sq:focus-visible {
   color: var(--ink);
 }
 
-.work .map-not-in {
+.work .map-not-in,
+.work .map-no-cases {
   max-width: 48rem;
+}
+
+.work .map-no-cases {
+  margin: 0 0 1.4rem;
 }
 
 @media (max-width: 52rem) {
@@ -2731,16 +2747,8 @@ li.ev-sq:focus-visible {
 }
 
 @media (max-width: 40rem) {
-  .map-texts-toggle {
-    display: block;
-  }
-
   .map-texts-cols {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .map-text:not(.is-active) {
-    display: none;
   }
 
   .map-collision-row {
@@ -2754,8 +2762,7 @@ li.ev-sq:focus-visible {
     animation: none;
   }
 
-  .lc-text del,
-  .lc-text ins,
+  .rl-change,
   .ov-num,
   .seg-btn {
     transition: none;

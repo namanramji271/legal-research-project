@@ -1,10 +1,13 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import StatusLine from "./StatusLine.jsx";
 import { SectionChip } from "./SectionChip.jsx";
 import { SectionPlate } from "./ResultParts.jsx";
 import { splitCaseName } from "../utils/caseName.js";
 import { baseNumber, coverageText } from "../landing/sectionLookup.js";
 import { collisionMap } from "../mappingData.js";
+import { CORPUS } from "../evidence.js";
+import { changeGroups, opText } from "../diffText.js";
+import { prefersReducedMotion } from "../landing/motion.js";
 
 // IPC <-> BNS page parts (preview D M1-M6; shape-plan 4.3). Every section number, pair and
 // collision comes from the API (/mapping/detail, /mapping/all); none is written here.
@@ -26,11 +29,6 @@ function Paragraphs({ text }) {
       {index < parts.length - 1 && <br />}
     </span>
   ));
-}
-
-/** A space between two diff ops unless a line break already separates them. */
-function gap(prev, op) {
-  return prev && !prev.text.endsWith("\n") && !op.text.startsWith("\n") ? " " : "";
 }
 
 /* ── M1: the IPC | BNS segmented control ──────────────────────────────────────────────────── */
@@ -129,150 +127,15 @@ export function WhatChanged({ summary, notes }) {
   );
 }
 
-/* ── M6: the law-change slider ────────────────────────────────────────────────────────────── */
-/**
- * One text that moves from the IPC section to the BNS section: each arrow-key step flips one change
- * in reading order (a removed IPC word disappears, an added BNS word appears). The statute text
- * is never altered: at either end it reads exactly as stored.
- */
-export function LawChange({ result }) {
-  const { mapping, diff, diff_stats: stats } = result;
-  const changes = useMemo(() => (diff || []).filter((op) => op.op === "removed" || op.op === "added").length, [diff]);
-  const [step, setStep] = useState(0);
-  const sliderId = useId();
-  const ipc = `IPC ${mapping.ipc_section}`;
-  const bns = `BNS ${mapping.bns_section}`;
-  if (!diff) return null;
-  if (changes === 0) {
-    return (
-      <section className="map-panel law-change" aria-labelledby={`${sliderId}-h`}>
-        <h3 id={`${sliderId}-h`} className="map-panel-title">
-          What changed: {ipc} → {bns}
-        </h3>
-        <p className="lc-status">
-          The official texts read the same, word for word (brackets, quotation-mark style and capitals aside).
-        </p>
-      </section>
-    );
-  }
-  const end = step === 0 ? "ipc" : step === changes ? "bns" : "mid";
-  const status =
-    end === "ipc"
-      ? `Showing ${ipc} as written.`
-      : end === "bns"
-        ? `Showing ${bns} as written; added words highlighted.`
-        : `Moving from ${ipc} to ${bns}: ${step} of ${changes} changes applied.`;
-
-  let changeIndex = 0;
-  const words = diff.map((op, index) => {
-    const space = gap(diff[index - 1], op);
-    if (op.op === "equal") {
-      return (
-        <span key={index}>
-          {space}
-          <Paragraphs text={op.text} />
-        </span>
-      );
-    }
-    const flipped = changeIndex++ < step;
-    if (op.op === "removed") {
-      if (flipped) return null;
-      return (
-        <span key={index}>
-          {space}
-          <del className="lc-removed">
-            <Paragraphs text={op.text} />
-          </del>
-        </span>
-      );
-    }
-    if (!flipped) return null;
-    return (
-      <span key={index}>
-        {space}
-        <ins className="lc-added">
-          <Paragraphs text={op.text} />
-        </ins>
-      </span>
-    );
-  });
-
-  return (
-    <section className="map-panel law-change" aria-labelledby={`${sliderId}-h`}>
-      <h3 id={`${sliderId}-h`} className="map-panel-title">
-        What changed: {ipc} → {bns}
-      </h3>
-      <div className="lc-head">
-        <span>
-          <SectionChip code="IPC" number={mapping.ipc_section} /> {CODE_NAMES.IPC}
-        </span>
-        <span>
-          <SectionChip code="BNS" number={mapping.bns_section} /> {CODE_NAMES.BNS}
-        </span>
-      </div>
-      <input
-        id={sliderId}
-        className="lc-range"
-        type="range"
-        min={0}
-        max={changes}
-        step={1}
-        value={step}
-        aria-label={`Move from the ${ipc} text to the ${bns} text`}
-        aria-valuetext={status}
-        onChange={(event) => setStep(Number(event.target.value))}
-      />
-      <p className="lc-text" data-end={end}>
-        {words}
-      </p>
-      <p className="lc-status" aria-live="polite">
-        {status}
-      </p>
-      {stats && (
-        <p className="map-caption">
-          {stats.removed} words only in {ipc}, {stats.added} only in {bns}. Brackets, quotation-mark style and capitals
-          are not counted as changes.
-        </p>
-      )}
-    </section>
-  );
-}
-
-/* ── Official texts, side by side (phone: IPC | BNS toggle) ───────────────────────────────── */
-function DiffSide({ ops, side }) {
-  const shown = ops.filter((op) => op.op === "equal" || op.op === (side === "IPC" ? "removed" : "added"));
-  return shown.map((op, index) => {
-    const space = gap(shown[index - 1], op);
-    const body = <Paragraphs text={op.text} />;
-    if (op.op === "removed")
-      return (
-        <span key={index}>
-          {space}
-          <del className="diff-removed">{body}</del>
-        </span>
-      );
-    if (op.op === "added")
-      return (
-        <span key={index}>
-          {space}
-          <ins className="diff-added">{body}</ins>
-        </span>
-      );
-    return (
-      <span key={index}>
-        {space}
-        {body}
-      </span>
-    );
-  });
-}
-
-function Illustrations({ blocks }) {
+/* ── Official texts ───────────────────────────────────────────────────────────────────────── */
+function Illustrations({ blocks, label = "Illustrations" }) {
   const count = (blocks || []).reduce((sum, block) => sum + block.items.length, 0);
   if (count === 0) return null;
   return (
     <details className="map-illustrations">
-      <summary>Illustrations ({count})</summary>
+      <summary>
+        {label} ({count})
+      </summary>
       {blocks.map((block, index) => (
         <div key={index}>
           {block.after && <p className="map-caption">After: {block.after}</p>}
@@ -287,10 +150,10 @@ function Illustrations({ blocks }) {
   );
 }
 
-export function SectionText({ entry, code, section, diff, active = true, headingLevel = 4 }) {
+export function SectionText({ entry, code, section, headingLevel = 4 }) {
   const Heading = headingLevel === 3 ? "h3" : "h4";
   return (
-    <div className={`map-text${active ? " is-active" : ""}`}>
+    <div className="map-text">
       <Heading className="map-text-title">
         <SectionChip code={code} number={entry?.section || section} />
         <span>{entry ? entry.title : CODE_NAMES[code]}</span>
@@ -300,7 +163,9 @@ export function SectionText({ entry, code, section, diff, active = true, heading
       ) : (
         <>
           {entry.extract_of && <p className="map-caption">Sub-section extract of section {entry.extract_of}.</p>}
-          <div className="map-statute">{diff ? <DiffSide ops={diff} side={code} /> : <Paragraphs text={entry.text} />}</div>
+          <div className="map-statute">
+            <Paragraphs text={entry.text} />
+          </div>
           <Illustrations blocks={entry.illustrations} />
           <p className="map-caption">
             Source:{" "}
@@ -316,28 +181,199 @@ export function SectionText({ entry, code, section, diff, active = true, heading
   );
 }
 
-export function OfficialTexts({ result }) {
-  const [side, setSide] = useState("IPC");
-  const { mapping, diff } = result;
+/* ── M6: the official texts as a redline (Track changes) ──────────────────────────────────── */
+const VIEWS = [
+  { id: "ipc", label: "IPC" },
+  { id: "changes", label: "Changes" },
+  { id: "bns", label: "BNS" },
+];
+
+function SourceLine({ entry }) {
+  if (!entry) return null;
   return (
-    <section className="map-texts" aria-labelledby="map-texts-h">
-      <div className="map-texts-head">
-        <h3 id="map-texts-h" className="map-panel-title">
+    <div className="rl-source">
+      <p className="map-caption">
+        <SectionChip code={entry.code} number={entry.section} />{" "}
+        {entry.extract_of && `Sub-section extract of section ${entry.extract_of}. `}
+        Source:{" "}
+        <a href={entry.source_url} target="_blank" rel="noreferrer">
+          India Code
+        </a>
+        {entry.pdf_pages?.length > 0 && ` (PDF p. ${entry.pdf_pages.join(", ")})`} · retrieved {entry.retrieved_on}
+        {entry.code === "IPC" && " · consolidated text as amended up to 2019"}
+      </p>
+      <Illustrations blocks={entry.illustrations} label={`${entry.code} ${entry.section}: illustrations`} />
+    </div>
+  );
+}
+
+/** What a change says, for the live counter: "removed "by night", added "after sunset"". */
+function describeChange(ops, group) {
+  return group.ops
+    .map((i) => `${ops[i].op === "removed" ? "removed" : "added"} “${ops[i].text.replace(/\n/g, " ")}”`)
+    .join(", ");
+}
+
+/**
+ * One paragraph: words only in the IPC text struck in ochre, words only in the BNS text tinted petrol.
+ * IPC | Changes | BNS switches to either text exactly as stored. Previous / Next change move through
+ * the changes in reading order (a deletion next to its replacement is one change; they wrap around),
+ * scroll to each and outline it; the counter is announced. Punctuation alone and a leading clause label such as
+ * "(1)" are not changes (backend section_texts.word_diff).
+ */
+export function Redline({ result }) {
+  const { mapping, diff, diff_stats: stats } = result;
+  const [view, setView] = useState("changes");
+  const [current, setCurrent] = useState(-1);
+  const textRef = useRef(null);
+  const headingId = useId();
+  const groups = useMemo(() => changeGroups(diff), [diff]);
+  const ipc = `IPC ${mapping.ipc_section}`;
+  const bns = `BNS ${mapping.bns_section}`;
+
+  useEffect(() => {
+    if (current < 0 || view !== "changes") return;
+    const el = textRef.current?.querySelector(`[data-change="${current}"]`);
+    if (el) el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [current, view]);
+
+  if (!diff) {
+    // A text is missing: show what is stored.
+    return (
+      <section className="map-panel redline" aria-labelledby={headingId}>
+        <h3 id={headingId} className="map-panel-title">
           Official texts
         </h3>
-        <div className="map-texts-toggle">
-          <CodeToggle value={side} onChange={setSide} label="Show the text of" />
+        <div className="map-texts-cols">
+          <SectionText entry={result.ipc_text} code="IPC" section={mapping.ipc_section} />
+          <SectionText entry={result.bns_text} code="BNS" section={mapping.bns_section} />
+        </div>
+      </section>
+    );
+  }
+
+  const same = groups.length === 0;
+  const side = view === "ipc" ? "ipc" : "bns";
+  const groupOf = new Map(groups.flatMap((g) => g.ops.map((i) => [i, g.index])));
+
+  // The paragraph: plain text for IPC / BNS; for Changes, shared words with each change's ops
+  // wrapped together (data-change = its index, for Previous / Next).
+  const segments = [];
+  diff.forEach((op, i) => {
+    const marked = op.op === "removed" || op.op === "added";
+    if (view === "changes" && marked) {
+      const last = segments[segments.length - 1];
+      const g = groupOf.get(i);
+      if (last?.group === g) last.ops.push(op);
+      else segments.push({ key: i, group: g, ops: [op] });
+      return;
+    }
+    const text = view === "changes" ? (op.op === "label" ? op.text : opText(op, "bns")) : opText(op, side);
+    if (text) segments.push({ key: i, text });
+  });
+  const firstText = (s) => (s.text ?? s.ops[0].text);
+  const lastText = (s) => (s.text ?? s.ops[s.ops.length - 1].text);
+  const space = (a, b) => (a && !a.endsWith("\n") && !b.startsWith("\n") ? " " : "");
+  const nodes = segments.map((s, n) => {
+    const before = n > 0 ? space(lastText(segments[n - 1]), firstText(s)) : "";
+    if (s.text !== undefined) {
+      return (
+        <span key={s.key}>
+          {before}
+          <Paragraphs text={s.text} />
+        </span>
+      );
+    }
+    return (
+      <span key={s.key}>
+        {before}
+        <span className={`rl-change${s.group === current ? " is-current" : ""}`} data-change={s.group}>
+          {s.ops.map((op, k) => {
+            const Tag = op.op === "removed" ? "del" : "ins";
+            return (
+              <span key={k}>
+                {k > 0 ? space(s.ops[k - 1].text, op.text) : ""}
+                <Tag className={op.op === "removed" ? "rl-del" : "rl-ins"}>
+                  <Paragraphs text={op.text} />
+                </Tag>
+              </span>
+            );
+          })}
+        </span>
+      </span>
+    );
+  });
+
+  // Wraps around (after the last change comes the first), so neither button is ever disabled and
+  // keyboard focus stays where it is.
+  const go = (delta) => setCurrent((c) => (c < 0 ? (delta > 0 ? 0 : groups.length - 1) : (c + delta + groups.length) % groups.length));
+  const counter =
+    current < 0
+      ? `${groups.length} ${groups.length === 1 ? "change" : "changes"}`
+      : `Change ${current + 1} of ${groups.length}`;
+
+  return (
+    <section className="map-panel redline" aria-labelledby={headingId}>
+      <div className="rl-head">
+        <h3 id={headingId} className="map-panel-title">
+          Official texts: {ipc} → {bns}
+        </h3>
+        <div className="seg" role="group" aria-label="Show">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              className={`seg-btn${v.id === "ipc" ? " seg-btn-ipc" : v.id === "bns" ? " seg-btn-bns" : ""}`}
+              aria-pressed={view === v.id}
+              onClick={() => setView(v.id)}
+            >
+              {v.label}
+            </button>
+          ))}
         </div>
       </div>
-      {diff && (
-        <p className="map-caption diff-legend">
-          <del className="diff-removed">Struck</del> words appear only in the IPC text;{" "}
-          <ins className="diff-added">tinted</ins> words only in the BNS text.
+
+      {same ? (
+        <p className="rl-same">
+          {ipc} and {bns} read the same, word for word (punctuation aside).
+        </p>
+      ) : view === "changes" ? (
+        <div className="rl-bar">
+          <p className="rl-key">
+            <del className="rl-del">Struck</del> only in {ipc} · <ins className="rl-ins">tinted</ins> only in {bns}
+          </p>
+          <div className="rl-nav" role="group" aria-label="Changes">
+            <button type="button" className="btn-quiet" onClick={() => go(-1)}>
+              Previous change
+            </button>
+            <span className="rl-count" aria-live="polite">
+              {counter}
+              {current >= 0 && <span className="visually-hidden">: {describeChange(diff, groups[current])}</span>}
+            </span>
+            <button type="button" className="btn-quiet" onClick={() => go(1)}>
+              Next change
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="rl-key">
+          {view === "ipc" ? ipc : bns} as stored, {view === "ipc" ? CODE_NAMES.IPC : CODE_NAMES.BNS}.
         </p>
       )}
-      <div className="map-texts-cols">
-        <SectionText entry={result.ipc_text} code="IPC" section={mapping.ipc_section} diff={diff} active={side === "IPC"} />
-        <SectionText entry={result.bns_text} code="BNS" section={mapping.bns_section} diff={diff} active={side === "BNS"} />
+
+      <p ref={textRef} className="rl-text" data-view={view}>
+        {nodes}
+      </p>
+
+      {!same && stats && (
+        <p className="map-caption">
+          {stats.removed} {stats.removed === 1 ? "word" : "words"} only in {ipc}, {stats.added} only in {bns}.
+          Punctuation, brackets, capitals and a leading clause label such as “(1)” are not counted as changes.
+        </p>
+      )}
+      <div className="rl-sources">
+        <SourceLine entry={result.ipc_text} />
+        <SourceLine entry={result.bns_text} />
       </div>
     </section>
   );
@@ -408,6 +444,17 @@ export function YearChart({ cases }) {
         <span>{y1}</span>
       </p>
     </section>
+  );
+}
+
+/** No judgment in the collection lists this IPC section: an honest Notice, not an empty chart. */
+export function NoCases({ cases }) {
+  return (
+    <StatusLine level="notice" word="No cases in this collection." as="div" className="map-no-cases">
+      None of the {cases.corpus_size} judgments lists IPC {cases.ipc_section} in its section metadata, so there is no
+      chart or case list. The collection was gathered for {CORPUS.sections}; a judgment there may still apply IPC{" "}
+      {cases.ipc_section} without listing it.
+    </StatusLine>
   );
 }
 
