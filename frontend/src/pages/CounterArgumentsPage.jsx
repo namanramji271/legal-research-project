@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import CachedNote from "../components/CachedNote.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import { API_BASE, authFetch } from "../api";
+import PageHeader from "../components/PageHeader.jsx";
 
 export default function CounterArgumentsPage({ caseNames, onBack }) {
   const [loading, setLoading] = useState(true);
@@ -56,36 +57,16 @@ export default function CounterArgumentsPage({ caseNames, onBack }) {
 
   return (
     <section className="lookup-page counter-arguments-page">
-      <div className="comparison-top-bar">
-        <button
-          type="button"
-          className="comparison-back-button"
-          onClick={onBack}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-            className="comparison-back-icon"
-          >
-            <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Back to search
-        </button>
-
-        <h1 className="comparison-title">
-          Counter-Arguments
+      <PageHeader
+        title="Counter-arguments"
+        titleExtra={
           <span className="comparison-count-badge">
             {caseNames.length} {caseNames.length === 1 ? "case" : "cases"}
           </span>
-        </h1>
-      </div>
-
-      <p className="lookup-lead comparison-lead">
-        Surface opposing precedents to stress-test supporting cases before relying on them.
-      </p>
+        }
+        purpose="Surface opposing precedents to stress-test supporting cases before relying on them."
+        back={{ label: "Back to results", onClick: onBack }}
+      />
 
       {loading && (
         <LoadingSpinner label="Finding opposing precedents and counter-arguments…" />

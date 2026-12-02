@@ -16,7 +16,7 @@ export default function TranslationNote({ translations, action = "this search us
   const missing = unmapped.map((t) => `BNS ${t.bns}: no IPC mapping in this tool.`).join(" ");
 
   return (
-    <p className="corpus-scope-note translation-note" role="note">
+    <p className="page-note translation-note" role="note">
       {mapped.length > 0 && `${pairs} The judgments predate BNS, so ${action} ${used}.`}
       {mapped.length > 0 && unmapped.length > 0 && " "}
       {missing}

@@ -3,6 +3,7 @@ import LoadingSpinner, { ResultSkeletonList } from "./components/LoadingSpinner.
 import { authFetch } from "./api";
 import CaseSummary, { SummaryBody } from "./components/CaseSummary.jsx";
 import CachedNote from "./components/CachedNote.jsx";
+import PageHeader from "./components/PageHeader.jsx";
 
 const API_BASE = "http://localhost:8000";
 const ALLOWED_EXTENSIONS = [".pdf", ".txt", ".jpg", ".jpeg", ".png"];
@@ -171,11 +172,10 @@ export default function DocumentUploadPage() {
 
   return (
     <section className="lookup-page">
-      <h1>Document upload</h1>
-      <p className="lookup-lead">
-        Upload a legal document to extract its text and find related judgments
-        from the corpus.
-      </p>
+      <PageHeader
+        title="Upload a document"
+        purpose="Upload a legal document to extract its text and find related judgments from the corpus."
+      />
 
       <form className="lookup-form" onSubmit={handleUpload}>
         <div className="form-card document-controls">

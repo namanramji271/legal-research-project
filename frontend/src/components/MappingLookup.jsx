@@ -1,6 +1,7 @@
 import { useState } from "react";
 import LoadingSpinner from "./LoadingSpinner.jsx";
 import { API_BASE } from "../api.js";
+import PageHeader from "./PageHeader.jsx";
 
 const EXAMPLE_SECTIONS = ["302", "304", "96"];
 
@@ -237,15 +238,10 @@ export default function MappingLookup({ onSearchCase }) {
 
   return (
     <section className="lookup-page">
-      <h1>IPC–BNS mapping</h1>
-      <p className="lookup-lead">
-        Look up the corresponding section under the Bharatiya Nyaya Sanhita (BNS)
-        or Indian Penal Code (IPC), with the official text of both side by side.
-      </p>
-
-      <p className="corpus-scope-note">
-        Corpus scope: 481 Supreme Court judgments (pre-BNS) · Murder &amp; Culpable Homicide (IPC 299–304) · Private Defence (IPC 96–106)
-      </p>
+      <PageHeader
+        title="IPC ↔ BNS"
+        purpose="Look up the corresponding section under the Bharatiya Nyaya Sanhita (BNS) or Indian Penal Code (IPC), with the official text of both side by side."
+      />
 
       <form className="lookup-form" onSubmit={handleLookup}>
         <div className="form-card lookup-controls">
