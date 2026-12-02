@@ -157,7 +157,6 @@
   --border-subtle: color-mix(in oklab, var(--rule) 55%, var(--paper-2));
   --accent: var(--ink);
   --accent-subtle: color-mix(in oklab, var(--ink) 6%, transparent);
-  --sans: var(--f-ui);
 
   /* The root stays at the browser's 16px so every rem token matches DESIGN.md; body text is 15px. */
   font-family: var(--f-ui);
