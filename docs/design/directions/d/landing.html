@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LexBridge</title>
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/qa_summary.js"></script>
+<script src="../shared/lb.js"></script>
+<script src="d.js"></script>
+</head>
+<body data-page-title="Indian criminal law precedent, IPC to BNS">
+<div class="d-field">
+  <header class="d-wrap d-top">
+    <a class="d-wordmark" href="#" data-brand>LexBridge</a>
+    <div class="d-top-actions">
+      <a class="d-btn d-btn-quiet" href="app.html">Sign in</a>
+      <a class="d-btn" href="app.html">Try it</a>
+    </div>
+  </header>
+  <section class="d-wrap d-hero" aria-labelledby="hero-title">
+    <h1 id="hero-title">The number changed. The precedent didn't.</h1>
+    <p class="d-sub">LexBridge searches Supreme Court judgments on murder, culpable homicide and private defence. It turns BNS section numbers into the IPC numbers those judgments use, and checks every case an answer cites.</p>
+    <div class="d-cta"><a class="d-btn" href="app.html">Try it</a><a class="d-btn d-btn-quiet" href="app.html">Sign in</a></div>
+    <div class="d-num lb-tp" data-lb="tracing" data-variant="giant"></div>
+    <p class="d-hint">Move across the panel, or use the slider: the BNS sheet slides over and every homicide section takes its new number.</p>
+    <section class="d-secbox" aria-labelledby="secbox-title">
+      <h2 id="secbox-title">Try a section number</h2>
+      <p class="d-secbox-lede">Type a number to see what it means in each code. No sign-in needed.</p>
+      <div data-d="secbox"></div>
+    </section>
+  </section>
+</div>
+
+<main class="d-wrap">
+  <section class="d-section d-row" aria-labelledby="lens-title">
+    <p class="d-margin"><strong>IPC 304 → BNS 105</strong>Punishment for culpable homicide not amounting to murder</p>
+    <div>
+      <h2 id="lens-title">Same offence. New words.</h2>
+      <p class="d-lede">Move the lens over IPC 304 to read BNS 105 inside it. Culpable homicide kept its shape when it moved to the BNS, but not its words: a five-year minimum appears where the IPC had none.</p>
+      <div data-d="lens"></div>
+    </div>
+  </section>
+
+  <section class="d-section d-row" aria-labelledby="ts-title">
+    <p class="d-margin"><strong>Section 103</strong>BNS: punishment for murder. IPC: private defence of property.</p>
+    <div>
+      <h2 id="ts-title">BNS 103 is murder. IPC 103 is not.</h2>
+      <p class="d-lede">The judgments were written under the IPC, where 103 is private defence of property. Search “Section 103 BNS” as written and the number finds the wrong law. Drag the divider to compare.</p>
+      <div class="d-ts" data-d="ts"></div>
+    </div>
+  </section>
+
+  <section class="d-section d-row" aria-labelledby="feat-title">
+    <p class="d-margin"><strong>481 judgments</strong>Supreme Court of India, decided before the BNS</p>
+    <div>
+      <h2 id="feat-title">Four tools, one collection.</h2>
+      <div class="d-features">
+        <figure class="d-feature" data-d-tilt>
+          <figcaption><strong>Search</strong><span>Precedent ranked by relevance, each section with its BNS number beside it.</span></figcaption>
+          <div class="d-mini"><div class="d-mini-input">BNS 103 sudden fight</div><ul class="d-key" data-lb="results" data-count="1" data-variant="row" style="list-style:none;margin:0;padding:0"></ul></div>
+        </figure>
+        <figure class="d-feature" data-d-tilt>
+          <figcaption><strong>Ask</strong><span>Answers written only from the judgments retrieved for your question.</span></figcaption>
+          <div class="d-mini"><p class="d-mini-title" data-lb="question" data-qa="B1"></p><p class="lb-status lb-status-ok d-key"><strong>Citations checked.</strong> Every case cited is among the 5 judgments used.</p></div>
+        </figure>
+        <figure class="d-feature" data-d-tilt>
+          <figcaption><strong>IPC ↔ BNS</strong><span>Official texts side by side, and a warning where one number means two things.</span></figcaption>
+          <div class="d-mini d-key" data-lb="collision"></div>
+        </figure>
+        <figure class="d-feature" data-d-tilt>
+          <figcaption><strong>Citation check</strong><span>A case that isn't in the retrieved judgments is flagged, never hidden.</span></figcaption>
+          <div class="d-mini d-trap" data-lb="trap-mini"></div>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="d-section d-row" aria-labelledby="ev-title">
+    <p class="d-margin"><strong>30 + 20 questions</strong>translation consistency, and QA check v2</p>
+    <div>
+      <h2 id="ev-title">Tested on real questions, with the limits stated.</h2>
+      <div class="d-ev">
+        <div class="d-card">
+          <h3>Translation keeps results consistent</h3>
+          <p>The same 30 questions, asked with BNS numbers and with IPC numbers.</p>
+          <div data-lb="dots"></div>
+          <p class="lb-caveat">The other 6 still differ: translation makes results consistent more often, not always.</p>
+        </div>
+        <div class="d-card">
+          <h3>The citation checker, on and off</h3>
+          <div data-lb="checker"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="d-field d-close">
+  <div class="d-wrap d-close-inner">
+    <h2>Built for one corner of criminal law, and honest about it.</h2>
+    <p>481 Supreme Court judgments on murder, culpable homicide and private defence (IPC 299–304 and 96–106), all decided before the BNS. Questions outside that collection are declined, not answered from memory.</p>
+    <div class="d-cta"><a class="d-btn" href="app.html">Try it</a><a class="d-btn d-btn-quiet" href="app.html">Sign in</a></div>
+    <p class="d-foot">Design preview D. All data is real, extracted from this project's backend; nothing is illustrative.</p>
+  </div>
+</footer>
+</body>
+</html>

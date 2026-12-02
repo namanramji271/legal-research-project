@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/directions/b/landing.html"
+        ],
+        "createdAt": "2026-12-01T17:28:08.562Z",
+        "reason": "Claude: B's law-report column rules have 1.5-2rem inset (padding-right/left on .b-headnote, .b-cols, .b-ev), verified in the 1440px render; detector reports flush"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/directions/d/landing.html"
+        ],
+        "createdAt": "2026-12-02T04:39:52.055Z",
+        "reason": "Claude: the only remaining hit is span.lb-cite-flag, an inline wavy highlight on a flagged citation inside running text (shape-plan 2.1 inline marking); 8px side padding would break the sentence"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "docs/design/directions/d/landing.html"
+        ],
+        "createdAt": "2026-12-02T04:39:58.689Z",
+        "reason": "Claude: remaining hits are the real Caution/OK status lines inside the 'citation checker, on and off' evidence card, shown as the product's actual components; feature-card previews were flattened"
+      }
+    ]
+  }
+}
