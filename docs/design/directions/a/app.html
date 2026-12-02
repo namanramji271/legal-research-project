@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LexBridge</title>
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/qa_summary.js"></script>
+<script src="../shared/lb.js"></script>
+</head>
+<body data-page-title="Search">
+<div class="a-app">
+  <aside class="a-side" aria-label="LexBridge">
+    <a class="a-wordmark" href="landing.html" data-brand>LexBridge</a>
+    <nav class="a-nav" aria-label="Main">
+      <div class="a-nav-group">
+        <p class="a-nav-label">Research</p>
+        <a href="#search" data-view-link="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5" stroke-linecap="round"/></svg>Search</a>
+        <a href="#ask" data-view-link="ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 5h14v10H10l-4 4v-4H5z" stroke-linejoin="round"/></svg>Ask</a>
+        <a href="#mapping" data-view-link="mapping"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h10M4 17h16M14 4l3 3-3 3M10 14l-3 3 3 3" stroke-linecap="round" stroke-linejoin="round"/></svg>IPC ↔ BNS</a>
+      </div>
+      <div class="a-nav-group">
+        <p class="a-nav-label">Documents</p>
+        <a href="#upload" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 20h14" stroke-linecap="round" stroke-linejoin="round"/></svg>Upload</a>
+      </div>
+    </nav>
+    <div class="a-side-foot lb-pop-host">
+      <button type="button" class="a-scope" data-pop="pop-scope"><strong>481 Supreme Court judgments</strong><span>IPC 299–304 · 96–106 · pre-BNS</span></button>
+      <div class="lb-pop" id="pop-scope">
+        <button type="button" class="lb-pop-close" data-pop-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg></button>
+        <h2 class="lb-pop-title">What this collection covers</h2>
+        <p>481 Supreme Court of India judgments, split into <span data-ev="corpus.chunks"></span> searchable passages, on murder, culpable homicide (IPC 299–304) and private defence (IPC 96–106).</p>
+        <p>All were decided before the BNS, so they cite IPC numbers. A BNS number you type is searched as its IPC number.</p>
+        <p class="lb-caveat">Other offences, High Court judgments and judgments under the BNS are not covered.</p>
+        <a class="lb-pop-more" href="#">How it works →</a>
+      </div>
+      <a class="a-side-link" href="#">How it works</a>
+      <div class="a-user">
+        <span><strong>Demo user</strong><span>Lawyer</span></span>
+        <button type="button" class="a-theme" data-theme-toggle aria-label="Dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" stroke-linejoin="round"/></svg><span data-theme-label>Light</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="a-main">
+    <!-- SEARCH -->
+    <section data-view="search" aria-labelledby="h-search">
+      <header class="a-head"><div><h1 id="h-search">Search judgments</h1><p>Find precedent by facts, issues or section numbers.</p></div></header>
+      <div class="a-work">
+        <form class="a-search" onsubmit="return false"><label class="lb-sr" for="q">Search query</label><input id="q" value="BNS 103 sudden fight"><button class="a-btn" type="submit">Search</button></form>
+        <div class="a-notice lb-pop-host" data-lb="translation-note">
+          <span><strong>BNS <span data-tn-bns></span> → IPC <span data-tn-ipc></span></strong> (<span data-tn-title></span>). The judgments predate BNS, so this search used IPC <span data-tn-ipc></span>.</span>
+          <button type="button" class="lb-info" data-pop="pop-tr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01" stroke-linecap="round"/></svg>How translation helps</button>
+          <div class="lb-pop" id="pop-tr">
+            <button type="button" class="lb-pop-close" data-pop-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg></button>
+            <h2 class="lb-pop-title">BNS and IPC numbers often mean different things</h2>
+            <p>So a BNS question is searched with its IPC number. We asked 30 test questions twice, once in BNS wording and once in IPC wording.</p>
+            <div data-lb="dots"></div>
+            <p class="lb-caveat">The other 6 still differ: translation makes results consistent more often, not always.</p>
+            <a class="lb-pop-more" href="#">Method notes →</a>
+          </div>
+        </div>
+        <div class="a-results-line lb-pop-host"><span>3 judgments · ranked by keyword relevance (BM25) · strength is relative to the best match</span>
+          <button type="button" class="lb-info" data-pop="pop-method"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01" stroke-linecap="round"/></svg>Why this search method?</button>
+          <div class="lb-pop" id="pop-method">
+            <button type="button" class="lb-pop-close" data-pop-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg></button>
+            <h2 class="lb-pop-title">Keyword search did at least as well</h2>
+            <p class="lb-pop-body">We tested search methods against cases graded by hand. nDCG@5 measures the top five results: 1.0 means the five best cases came back in the best order.</p>
+            <div data-lb="bars"></div>
+            <p class="lb-pop-body">On <span data-ev="ndcg.questions"></span> hand-judged test questions.</p>
+            <p class="lb-pop-body lb-caveat">The difference is not statistically significant (p = <span data-ev="ndcg.p"></span>). We don't claim BM25 is better, only that it is not worse, and it is simpler.</p>
+            <p class="lb-pop-body">The grades are reliable: two people judged the same <span data-ev="kappa.results"></span> results independently and agreed strongly (Cohen's κ = <span data-ev="kappa.value"></span>).</p>
+            <a class="lb-pop-more" href="#">Method notes →</a>
+          </div>
+        </div>
+        <ul class="a-results" data-lb="results" data-count="3" data-variant="margin"></ul>
+      </div>
+    </section>
+
+    <!-- ASK -->
+    <section data-view="ask" aria-labelledby="h-ask" hidden>
+      <header class="a-head"><div><h1 id="h-ask">Ask a question</h1><p>Answers are written only from the judgments retrieved for your question.</p></div></header>
+      <div class="a-work">
+        <p class="a-question" data-lb="question" data-qa="B1"></p>
+        <div class="a-trust lb-pop-host">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <button type="button" class="lb-info" data-pop="pop-cite">Citations checked</button>
+          <span>5 judgments used</span>
+          <div class="lb-pop" id="pop-cite">
+            <button type="button" class="lb-pop-close" data-pop-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg></button>
+            <h2 class="lb-pop-title">Every cited case was checked</h2>
+            <p>Each case this answer cites was checked against the judgments it was written from. A case that can't be found is flagged above the answer, never hidden.</p>
+            <div data-lb="squares"></div>
+            <p class="lb-caveat">Trap questions are built to tempt the system into inventing a case. This test checks citations, not whether the legal reasoning is correct.</p>
+            <a class="lb-pop-more" href="#">Method notes →</a>
+          </div>
+        </div>
+        <p class="a-notice"><span><strong>BNS 103(1) → IPC 302</strong> (Punishment for murder). The judgments predate BNS, so the sources for this answer were retrieved using IPC 302.</span></p>
+        <div class="a-answer" data-lb="answer" data-qa="B1" data-blocks="4"></div>
+        <p class="a-sub-h">Judgments this answer used</p>
+        <ul class="a-sources" data-lb="sources" data-qa="B1"></ul>
+      </div>
+    </section>
+
+    <!-- MAPPING -->
+    <section data-view="mapping" aria-labelledby="h-map" hidden>
+      <header class="a-head"><div><h1 id="h-map">IPC ↔ BNS</h1><p>Look up a section in either code: its counterpart, the official texts and what changed.</p></div></header>
+      <div class="a-work">
+        <form class="a-lookup" onsubmit="return false">
+          <div class="lb-seg" role="group" aria-label="Code"><button type="button" class="lb-seg-btn" aria-pressed="false">IPC</button><button type="button" class="lb-seg-btn" aria-pressed="true">BNS</button></div>
+          <label class="lb-sr" for="sec">Section number</label><input id="sec" value="103"><button class="a-btn" type="submit">Look up</button>
+        </form>
+        <div class="a-collision" role="alert" data-lb="collision"></div>
+        <p class="a-mapline"><span class="lb-chip lb-chip-bns"><span class="lb-chip-code">BNS</span><span class="lb-chip-num">103(1)</span></span><span aria-hidden="true">←</span><span class="lb-chip lb-chip-ipc"><span class="lb-chip-code">IPC</span><span class="lb-chip-num">302</span></span><span>Punishment for murder</span></p>
+        <div class="a-grid2">
+          <div><p class="a-sub-h">Cases in this collection</p><div data-lb="years" data-section="302"></div></div>
+          <div><p class="a-sub-h">Most specific first</p><ol class="a-cases" data-lb="cases-top"></ol></div>
+        </div>
+        <div class="a-section-card">
+          <h2>What changed: IPC 304 → BNS 105</h2>
+          <div data-lb="law-change"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>
