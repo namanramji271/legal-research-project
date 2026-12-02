@@ -9,3 +9,9 @@ backend/data/judgments.jsonl
 backend/data/chroma_db*/
 backend/eval/cache/
 backend/cache/
+
+# Design previews: real judgment snippets and generated answers, regenerate with
+# docs/design/directions/make_data.py
+docs/design/directions/shared/data.js
+# impeccable hook cache (local)
+.impeccable/hook.cache.json
