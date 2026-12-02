@@ -3230,7 +3230,7 @@
   font-family: var(--f-read);
   font-size: var(--t-read);
   line-height: var(--lh-read);
-  max-width: 68ch;
+  max-width: 62ch; /* Literata: about 75 characters a line */
 }
 
 .how-section p + p {
