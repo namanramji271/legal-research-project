@@ -63,15 +63,15 @@ Not in the previews but part of Phase 2: the **sign in and sign up** screens in 
 | S6 | Result rows | Numbered index with hairlines; case name in Literata; match meter (3 steps + word) on the right; court · year · citation meta; mapping badges (IPC → BNS, "changed" flag, "no BNS mapping in this tool"); Literata snippet with matched terms tinted; "Matched on" line | ✅ 3a: `ResultParts.jsx` (`ResultRow`, `MatchMeter`, `SectionBadges`, `Snippet`) |
 | S7 | Result actions | Client summary, Add to case file, Compare (judge): quiet text buttons, 16px icon nudges 2px, underline grows from the left, same for all three | ✅ 3a: `ResultParts.jsx` (`ResultAction`) |
 
-### Ask → Phase 3
+### Ask → Phase 3 (Ask done in 3b, `feat/phase3b-ask`)
 
-| # | Element | What it does |
-|---|---|---|
-| Q1 | Question box | The question in Literata on card paper |
-| Q2 | Trust line + "Citations checked" evidence popover | OK level with tick and "5 judgments used"; popover: claim, 20 squares by category with legend (strict pass / declined but quoted / trap ring), "0 fabricated citations in 20", caveat, "Method notes →" `#answers` |
-| Q3 | Translation notice | Plate + "the sources for this answer were retrieved using IPC 302" |
-| Q4 | Answer | Literata, headings in the interface face, citations lightly tinted; "Show full answer" / "Show less" toggle (`aria-expanded`, keeps the button in place, never ends on an orphan heading) |
-| Q5 | Sources | "Judgments this answer used": case name and citation per row |
+| # | Element | What it does | Real page |
+|---|---|---|---|
+| Q1 | Question box | The question in Literata on card paper | ✅ 3b: `QuestionPage.jsx` (`.ask-question`; hidden when it repeats the field) |
+| Q2 | Trust line + "Citations checked" evidence popover | OK level with tick and "5 judgments used"; popover: claim, 20 squares by category with legend (strict pass / declined but quoted / trap ring), "0 fabricated citations in 20", caveat, "Method notes →" `#answers` | ✅ 3b: `AskParts.jsx` (`TrustLine`, `CitationsEvidence`; also the unverified list and the declined Notice, D1) |
+| Q3 | Translation notice | Plate + "the sources for this answer were retrieved using IPC 302" | ✅ 3b: `ResultParts.jsx` (`TranslationNotice`, shared with Search) |
+| Q4 | Answer | Literata, headings in the interface face, citations lightly tinted; "Show full answer" / "Show less" toggle (`aria-expanded`, keeps the button in place, never ends on an orphan heading) | ✅ 3b: `AskParts.jsx` (`AnswerText`, `CitationRef`), `utils/askText.js` |
+| Q5 | Sources | "Judgments this answer used": case name and citation per row | ✅ 3b: `AskParts.jsx` (`SourcesList`, rows are the 3a `ResultRow`) |
 
 ### IPC ↔ BNS → Phase 3
 
@@ -88,12 +88,12 @@ Not in the previews but part of Phase 2: the **sign in and sign up** screens in 
 
 | # | Element | What it does | Status |
 |---|---|---|---|
-| X1 | Evidence popover component | One popover for every "why can I trust this" trigger: ⓘ + words, focus to heading, Esc / close / outside click, focus returns, one open at a time, bottom sheet below 640px. The mechanics exist from Phase 1 (`Popover.jsx`); the evidence content and visuals are Phase 3 | Search done; Ask in 3b |
-| X2 | Status lines | Caution, Notice, Info, Error, OK, each with a word (DESIGN.md) | Search done; Ask in 3b |
+| X1 | Evidence popover component | One popover for every "why can I trust this" trigger: ⓘ + words, focus to heading, Esc / close / outside click, focus returns, one open at a time, bottom sheet below 640px. The mechanics exist from Phase 1 (`Popover.jsx`); the evidence content and visuals are Phase 3 | ✅ Search 3a; Ask 3b: `AskParts.jsx` (`CitationsEvidence`) |
+| X2 | Status lines | Caution, Notice, Info, Error, OK, each with a word (DESIGN.md) | ✅ Search 3a; Ask 3b: `StatusLine` in the trust line, declined Notice, busy Error |
 | X3 | Reference chips, mapping badges, plates | IPC outlined ochre, BNS filled petrol, labels always printed | ✅ 3a: `SectionChip.jsx`, `ResultParts.jsx` |
 | X4 | Match meter | Three steps plus Strong / Moderate / Weak | ✅ 3a: `ResultParts.jsx` (`MatchMeter`) |
-| X5 | "Method notes →" links | Ordinary links to How it works anchors (page and anchors exist from Phase 1) | Search done; Ask in 3b |
-| X6 | Motion in the app | Bars grow, dots fill, squares settle, each once per popover open; reduced motion shows end states | Search done; Ask in 3b |
+| X5 | "Method notes →" links | Ordinary links to How it works anchors (page and anchors exist from Phase 1) | ✅ Search 3a; Ask 3b: `#answers` from the Citations checked popover |
+| X6 | Motion in the app | Bars grow, dots fill, squares settle, each once per popover open; reduced motion shows end states | ✅ Search 3a; Ask 3b: squares settle once per open; reduced motion shows them still |
 
 ## Planned elements that are not in the previews
 
@@ -101,12 +101,12 @@ So that nothing is left without a phase, these come from the shape plan, not the
 
 | Element | Phase |
 |---|---|
-| Empty, loading, no-results and error states for Search, Ask and IPC ↔ BNS (shape-plan 2.5) | 3 (Search ✅ 3a; Ask, IPC ↔ BNS in 3b) |
+| Empty, loading, no-results and error states for Search, Ask and IPC ↔ BNS (shape-plan 2.5) | 3 (Search ✅ 3a; Ask ✅ 3b; IPC ↔ BNS not yet) |
 | Service chip ("Cached answers in use" / "AI service busy"); the empty slot exists in PageHeader from Phase 1 | 3 ✅ 3a (`ServiceStatus.jsx`) |
 | "All results scored about the same" Notice; "Not in this tool" Notice on IPC ↔ BNS | 3 (Search Notice ✅ 3a; IPC ↔ BNS in 3b) |
 | Ctrl+K quick jump (shape-plan 4.6.2, D11) | 3 |
-| Citation hover / focus preview in answers (4.6.3, D12) | 3 |
-| Fixing the answer heading levels and nested cards the detector reports today | 3 |
+| Citation hover / focus preview in answers (4.6.3, D12) | 3 ✅ 3b: `AskParts.jsx` (`CitationRef`; passage from `source_details[].passage`) |
+| Fixing the answer heading levels and nested cards the detector reports today | 3 ✅ 3b for Ask (hidden h2 "Answer", answer headings h3/h4; detector clean) |
 | Sign in / sign up restyle and their errors | 2 ✅ |
 | Upload, Compare and Counter-arguments page bodies: not in the previews; Phase 1 gave them PageHeader and tokens only. Done alongside Search, since Compare and Counter-arguments are launched from it | 3 ✅ 3a (`DocumentUploadPage.jsx`, `pages/ComparisonPage.jsx`, `pages/CounterArgumentsPage.jsx`) |
 | Dark mode polish (dark tokens exist, unused; the previews are light only) | after Phase 3 (not yet scheduled) |
