@@ -892,6 +892,7 @@
 
 .how-section p,
 .how-steps {
+  text-wrap: pretty; /* no one-word last lines */
   font-family: var(--f-read);
   font-size: var(--t-read);
   line-height: var(--lh-read);
