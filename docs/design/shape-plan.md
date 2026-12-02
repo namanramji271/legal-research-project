@@ -435,18 +435,18 @@ Three small interactions, each answering a question users actually ask. Each one
 
 | # | Decision | Status |
 |---|---|---|
-| D1 | Add `answer_kind: "answer" \| "declined"` to `/ask`, computed with `refusal_patterns.is_insufficient_context()`; the citation checker is untouched | **Approved** |
+| D1 | Add `answer_kind: "answer" \| "declined"` to `/ask`, computed with `refusal_patterns.is_insufficient_context()`; the citation checker is untouched | **Approved**, built in 3b (`qa.py`) |
 | D2 | Add read-only `GET /mapping/all` for the number-line overview | **Approved** |
 | D3 | Accurate pipeline text (BM25, not MiniLM/ChromaDB; no "semantic retrieval" claim) | **Approved** |
 | D4 | Per-question QA summary committed: `backend/eval/results/qa_check_v2_summary.json` (`1f1e47f`, counts only, no question or answer text, source SHA-256 recorded) | **Done** |
 | D5 | No Dashboard; landing pages: lawyer/judge → Search, student/public → Ask; evidence in context; quiet How it works page | **Approved (rev 2)** |
 | D6 | Visual world (type, palette, materials replacing Inter and grey/slate) via `/impeccable` new-work → `DESIGN.md` | **Done: direction D** (`docs/design/directions/d/`, recorded in `DESIGN.md`) |
-| D7 | The frontend reads the QA summary through a **small read-only endpoint** (e.g. `GET /evidence/qa-check`) that returns `backend/eval/results/qa_check_v2_summary.json` as is. Vite `fs.allow` is not widened | **Approved** |
+| D7 | The frontend reads the QA summary through a **small read-only endpoint** (e.g. `GET /evidence/qa-check`) that returns `backend/eval/results/qa_check_v2_summary.json` as is. Vite `fs.allow` is not widened | **Approved**, built in 3b (`backend/evidence.py`) |
 | D8 | Product name "LexBridge", **provisional**, in one constant (`frontend/src/brand.js` `APP_NAME`, also the tab title); no logo image yet | **Approved** |
 | D9 | Public landing page before login; after login, straight into the tool by role | **Approved (rev 3)** |
 | D10 | Landing "Try a section number" box (4.6.1), reading the `GET /mapping/all` data, no login | **Approved (rev 4)**, built in preview D |
 | D11 | Ctrl+K quick jump (4.6.2), role-aware, keyboard-first | **Approved (rev 4)**, real build only |
-| D12 | Citation hover/focus preview in Q&A answers (4.6.3) | **Approved (rev 4)**, real build only |
+| D12 | Citation hover/focus preview in Q&A answers (4.6.3) | **Approved (rev 4)**, built in 3b (`AskParts.jsx` `CitationRef`) |
 
 ## 7. Suggested build order (after D6)
 

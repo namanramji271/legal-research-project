@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import LoadingSpinner, { ResultSkeletonList } from "./LoadingSpinner.jsx";
-import TranslationNote from "./TranslationNote.jsx";
-import MarkdownText from "./MarkdownText.jsx";
-import CachedNote from "./CachedNote.jsx";
-import BnsBadges from "./BnsBadges.jsx";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { API_BASE, authFetch } from "../api";
+import { apiError, errorState } from "../apiErrors.js";
+import { CORPUS } from "../evidence.js";
+import { prefersReducedMotion } from "../landing/motion.js";
+import { reportResponses, useService } from "../serviceState.js";
+import { splitWhyThisMatters } from "../utils/askText.js";
 import {
   createSpeechRecognition,
   isSpeechRecognitionSupported,
@@ -12,1008 +12,771 @@ import {
   speakText,
   stopSpeaking,
 } from "../utils/speech.js";
+import { AnswerText, SourcesList, TrustLine } from "./AskParts.jsx";
+import Icon from "./Icon.jsx";
+import MarkdownText from "./MarkdownText.jsx";
 import PageHeader from "./PageHeader.jsx";
-function VerifiedIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-      <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
+import { TranslationNotice } from "./ResultParts.jsx";
+import { ErrorNotice, SavedNote, ServiceChip } from "./ServiceStatus.jsx";
+import StatusLine from "./StatusLine.jsx";
 
-function WarningIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path
-        d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function MicIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
-      <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function SpeakerIcon({ isSpeaking }) {
-  if (isSpeaking) {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-        <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <path d="M11 5L6 9H2v6h4l5 4V5z" strokeLinejoin="round" />
-      <path d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ImageUploadIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-      <circle cx="8.5" cy="8.5" r="1.5" />
-      <polyline points="21 15 16 10 5 21" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
-  );
-}
+/**
+ * Ask (shape-plan 4.2; preview D Q1-Q5). Lawyer and judge: one answer; public: the same in plain
+ * words; student: a multi-turn chat with "Why this matters". The request is unchanged:
+ * POST /ask {question, n_results: 5, persona, conversation_history} (test_warm_demo_cache.py).
+ */
 
 const QA_RESULT_LIMIT = 5;
 
-const EXAMPLE_QUESTIONS = [
+// Exact QA check v2 wordings, so a demo on a warmed cache answers them from saved answers.
+const EXAMPLES = [
+  {
+    label: "Point of law",
+    questions: [
+      "When does the right of private defence of the body, or of property, extend to causing the death of the assailant?",
+      "How much weight can a court give to an extra-judicial confession in a murder case?",
+    ],
+  },
+  {
+    label: "BNS question",
+    questions: [
+      "What is the punishment for murder under Section 103 BNS, and when do courts impose death rather than life imprisonment?",
+    ],
+  },
+  {
+    label: "Out of scope, to see the refusal",
+    questions: ["How is input tax credit claimed under the GST Act?"],
+  },
+];
+
+const PUBLIC_EXAMPLES = [
+  "When does the right of private defence exceed reasonable force?",
+  "Can I use force to protect my home from a thief?",
+  "What is the difference between murder and causing death by accident?",
+];
+
+const STUDENT_EXAMPLES = [
   "When does the right of private defence exceed reasonable force?",
   "What distinguishes murder from culpable homicide not amounting to murder?",
   "How is common intention proven under Section 34?",
 ];
 
-const STUDENT_FOLLOW_UP_SUGGESTIONS = [
+const STUDENT_FOLLOW_UPS = [
   "Can you give an example?",
   "What's the difference between this and related offences?",
   "Why did the court decide this way?",
 ];
 
-/** Neutral note for citations the answer repeats from the user's own question (not in the corpus). */
-function EchoedCitationsNote({ citations }) {
-  if (!Array.isArray(citations) || citations.length === 0) return null;
+const WAIT_STEPS = ["Retrieving judgments", "Writing answer", "Checking citations"];
+
+/** Loading (shape-plan 2.5): one wait, named in stages; not a progress bar. */
+function WaitLine() {
   return (
-    <p className="qa-echoed-note">
-      From your question, not found in the 481 judgments: {citations.join("; ")}
+    <p className="wait-line ask-wait" role="status">
+      {WAIT_STEPS.map((step, i) => (
+        <span key={step}>
+          {i > 0 && (
+            <span className="ask-wait-arrow" aria-hidden="true">
+              {" "}
+              →{" "}
+            </span>
+          )}
+          {step}
+        </span>
+      ))}
+      <span className="visually-hidden">: this can take a few seconds.</span>
     </p>
   );
 }
 
-function uniqueCaseNames(caseNames = []) {
-  return [...new Set(caseNames.filter(Boolean))];
-}
-
-/** case_name -> bns_equivalents, from the /ask response's source_details. */
-function bnsByCase(sourceDetails) {
-  const map = new Map();
-  (Array.isArray(sourceDetails) ? sourceDetails : []).forEach((detail) => {
-    if (detail?.case_name) map.set(detail.case_name, detail.bns_equivalents || []);
-  });
-  return map;
-}
-
-/** A retrieved source with its BNS badge row (nothing extra when the response has no details). */
-function SourceItem({ caseName, bnsMap }) {
+function ReadAloud({ id, text, activeId, onToggle }) {
+  if (!isSpeechSynthesisSupported() || !text) return null;
+  const speaking = activeId === id;
   return (
-    <li className="question-source-item">
-      <span>{caseName}</span>
-      <BnsBadges equivalents={bnsMap.get(caseName)} />
-    </li>
+    <button type="button" className="result-action ask-read-aloud" aria-pressed={speaking} onClick={() => onToggle(id, text)}>
+      <Icon name={speaking ? "stop" : "speaker"} />
+      <span>{speaking ? "Stop reading" : "Read aloud"}</span>
+    </button>
   );
 }
 
-export default function QuestionPage({ auth }) {
-  const role = auth?.role || "lawyer";
-  const isStudent = role === "student";
-  const isPublic = role === "public";
+function VoiceButton({ supported, listening, onClick, labelled }) {
+  const label = !supported
+    ? "Voice input isn't supported in this browser. Try Chrome or Edge."
+    : listening
+      ? "Listening. Select to stop."
+      : labelled
+        ? "Ask by voice"
+        : "Speak your question";
+  return (
+    <button
+      type="button"
+      className={`btn-quiet ask-voice${labelled ? " ask-voice-labelled" : ""}${listening ? " is-listening" : ""}`}
+      disabled={!supported}
+      onClick={onClick}
+      aria-label={labelled && supported && !listening ? undefined : label}
+      aria-pressed={listening}
+      title={label}
+    >
+      <Icon name="mic" />
+      {listening ? <span>Listening…</span> : labelled ? <span>Ask by voice</span> : null}
+    </button>
+  );
+}
 
-  // State for single-turn (lawyer, judge, public)
-  const [question, setQuestion] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [result, setResult] = useState(null);
+/** One answer: question, trust line, translation, answer, sources (shared by single and chat). */
+function AnswerBlock({ response, question, showQuestion = true, plain, student, idPrefix, onNavigate, onOpenSection, speech }) {
+  const [highlighted, setHighlighted] = useState(null);
+  const sourcesRef = useRef(null);
+  const { main, why } = student ? splitWhyThisMatters(response.answer) : { main: response.answer, why: "" };
 
-  // State for multi-turn chat (student)
-  // conversationHistory: [{ question: string, answer: string, responseData?: object }]
-  const [conversationHistory, setConversationHistory] = useState([]);
-  const [studentInput, setStudentInput] = useState("");
-  const [studentLoading, setStudentLoading] = useState(false);
-  const [studentError, setStudentError] = useState("");
-
-  // Voice Input (SpeechRecognition) state
-  const speechSupported = isSpeechRecognitionSupported();
-  const [isListening, setIsListening] = useState(false);
-  const [voiceTarget, setVoiceTarget] = useState(null); // 'single' or 'student'
-  const [voiceError, setVoiceError] = useState("");
-  const activeRecognitionRef = useRef(null);
-
-  // Voice Output (SpeechSynthesis) state
-  const [activeSpeakingId, setActiveSpeakingId] = useState(null);
-
-  const chatBottomRef = useRef(null);
-
-  // Image explain state (public standalone + student inline)
-  const [imageLoading, setImageLoading] = useState(false);
-  const [imageResult, setImageResult] = useState(null); // { filename, explanation, error }
-  const studentImageInputRef = useRef(null);
-  const publicImageInputRef = useRef(null);
-
-  // Cleanup speech synthesis and recognition on unmount
-  useEffect(() => {
-    return () => {
-      stopSpeaking();
-      if (activeRecognitionRef.current) {
-        try {
-          activeRecognitionRef.current.abort();
-        } catch {}
-      }
-    };
+  const goToSource = useCallback((caseName) => {
+    const row = [...(sourcesRef.current?.querySelectorAll(".result-row") || [])].find((r) => r.dataset.case === caseName);
+    if (!row) return;
+    setHighlighted(caseName);
+    row.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    row.focus({ preventScroll: true });
   }, []);
 
-  function handleToggleReadAloud(id, text) {
-    if (!isSpeechSynthesisSupported()) return;
+  return (
+    <article className="ask-answer" aria-labelledby={`${idPrefix}-q`}>
+      <h2 className="visually-hidden">Answer</h2>
+      <p id={`${idPrefix}-q`} className={showQuestion ? "ask-question" : "visually-hidden"}>
+        <span className="visually-hidden">Question: </span>
+        {question}
+      </p>
+      <TrustLine response={response} plain={plain} idPrefix={idPrefix} onNavigate={onNavigate} />
+      <TranslationNotice translations={response.translations} onNavigate={onNavigate} />
+      <div className="ask-answer-tools">
+        <ReadAloud id={idPrefix} text={response.answer} activeId={speech.activeId} onToggle={speech.toggle} />
+      </div>
+      <AnswerText text={main} response={response} idPrefix={idPrefix} onGoToSource={goToSource} collapsible={!student} />
+      {why && (
+        <aside className="ask-why" aria-labelledby={`${idPrefix}-why`}>
+          <h3 id={`${idPrefix}-why`} className="ask-why-title">
+            Why this matters
+          </h3>
+          <AnswerText text={why} response={response} idPrefix={`${idPrefix}-why`} onGoToSource={goToSource} collapsible={false} />
+        </aside>
+      )}
+      {plain && (
+        <p className="ask-disclaimer" role="note">
+          General legal information, not legal advice. For your own situation, talk to a qualified lawyer.
+        </p>
+      )}
+      <div ref={sourcesRef}>
+        <SourcesList response={response} plain={plain} highlighted={highlighted} onOpenSection={onOpenSection} idPrefix={idPrefix} />
+      </div>
+    </article>
+  );
+}
 
-    if (activeSpeakingId === id) {
-      stopSpeaking();
-      setActiveSpeakingId(null);
-    } else {
-      setActiveSpeakingId(id);
+function useSpeech() {
+  const [activeId, setActiveId] = useState(null);
+  useEffect(() => () => stopSpeaking(), []);
+  const toggle = useCallback(
+    (id, text) => {
+      if (!isSpeechSynthesisSupported()) return;
+      if (activeId === id) {
+        stopSpeaking();
+        setActiveId(null);
+        return;
+      }
+      setActiveId(id);
       speakText(
         text,
-        () => setActiveSpeakingId(id),
-        () => setActiveSpeakingId(null)
+        () => setActiveId(id),
+        () => setActiveId(null)
       );
-    }
-  }
+    },
+    [activeId]
+  );
+  return { activeId, toggle };
+}
 
-  function handleStartVoiceInput(targetMode) {
-    if (!speechSupported) return;
+function useVoiceInput(onTranscript) {
+  const supported = isSpeechRecognitionSupported();
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const recognitionRef = useRef(null);
 
-    setVoiceError("");
-
-    if (isListening) {
-      if (activeRecognitionRef.current) {
-        try {
-          activeRecognitionRef.current.stop();
-        } catch {}
+  useEffect(
+    () => () => {
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // already stopped
       }
-      setIsListening(false);
-      setVoiceTarget(null);
+    },
+    []
+  );
+
+  function toggle() {
+    if (!supported) return;
+    setVoiceError("");
+    if (listening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // already stopped
+      }
+      setListening(false);
       return;
     }
-
     const recognition = createSpeechRecognition();
     if (!recognition) return;
-
-    activeRecognitionRef.current = recognition;
-    setIsListening(true);
-    setVoiceTarget(targetMode);
-
+    recognitionRef.current = recognition;
+    setListening(true);
     recognition.onresult = (event) => {
       const transcript = Array.from(event.results)
         .map((r) => r[0]?.transcript || "")
         .join(" ")
         .trim();
-
-      if (transcript) {
-        if (targetMode === "student") {
-          setStudentInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        } else {
-          setQuestion((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        }
-      }
+      if (transcript) onTranscript(transcript);
     };
-
     recognition.onerror = (event) => {
-      // Ensure listening state is immediately cleared so button does not stay stuck
-      setIsListening(false);
-      activeRecognitionRef.current = null;
-
+      setListening(false);
+      recognitionRef.current = null;
       const err = event.error || "";
       if (err === "not-allowed" || err === "permission-denied" || err === "service-not-allowed") {
         setVoiceError(
-          "Microphone access is blocked. Enable it in your browser's site settings (click the lock icon in the address bar), then reload the page."
+          "Microphone access is blocked. Allow it in your browser's site settings (the lock icon in the address bar), then reload the page."
         );
       } else if (err === "no-speech") {
-        setVoiceError("No speech was detected. Please try again.");
+        setVoiceError("No speech was detected. Try again.");
       } else if (err === "network") {
-        setVoiceError("Network error occurred during speech recognition. Please check your connection and try again.");
+        setVoiceError("Voice input needs a network connection. Check it and try again.");
       } else if (err !== "aborted") {
-        setVoiceError("Voice input didn't work, please try again.");
+        setVoiceError("Voice input didn't work. Try again.");
       }
     };
-
     recognition.onend = () => {
-      setIsListening(false);
-      activeRecognitionRef.current = null;
+      setListening(false);
+      recognitionRef.current = null;
     };
-
     try {
       recognition.start();
-    } catch (err) {
-      setIsListening(false);
-      activeRecognitionRef.current = null;
-      setVoiceError("Voice input didn't work, please try again.");
+    } catch {
+      setListening(false);
+      recognitionRef.current = null;
+      setVoiceError("Voice input didn't work. Try again.");
     }
   }
 
-  useEffect(() => {
-    if (isStudent && conversationHistory.length > 0) {
-      chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [conversationHistory, studentLoading, isStudent]);
+  return { supported, listening, voiceError, toggle };
+}
 
-  // Standard one-shot ask for Lawyer/Judge and Public
-  async function executeAsk(questionText) {
-    const trimmed = questionText.trim();
+async function postAsk(question, persona, history, signal) {
+  const response = await authFetch(`${API_BASE}/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      question,
+      n_results: QA_RESULT_LIMIT,
+      persona,
+      conversation_history: history,
+    }),
+    signal,
+  });
+  if (!response.ok) throw await apiError(response, "Question failed");
+  return response.json();
+}
+
+async function postImage(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await authFetch(`${API_BASE}/documents/explain-image`, { method: "POST", body: formData });
+  if (!response.ok) throw await apiError(response, "Upload failed");
+  return response.json();
+}
+
+const IMAGE_TYPES = ["jpg", "jpeg", "png"];
+
+export default function QuestionPage({ auth, onNavigate, onOpenSection }) {
+  const role = auth?.role || "lawyer";
+  if (role === "student") return <StudentChat onNavigate={onNavigate} onOpenSection={onOpenSection} />;
+  return <SingleAsk role={role} onNavigate={onNavigate} onOpenSection={onOpenSection} />;
+}
+
+/* ── Lawyer, judge and public: one answer ───────────────────────────────────────────────── */
+
+function SingleAsk({ role, onNavigate, onOpenSection }) {
+  const plain = role === "public";
+  const report = useService();
+  const speech = useSpeech();
+  const idPrefix = useId().replace(/:/g, "");
+  const [question, setQuestion] = useState("");
+  const [asked, setAsked] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
+  const [hint, setHint] = useState("");
+  const inputRef = useRef(null);
+  const abortRef = useRef(null);
+  const requestRef = useRef(0);
+  const voice = useVoiceInput((text) => setQuestion((prev) => (prev ? `${prev} ${text}` : text)));
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  async function ask(text) {
+    const trimmed = text.trim();
     if (!trimmed) {
-      setError("Enter a legal research question.");
-      setResult(null);
+      setHint("Type a question first.");
+      inputRef.current?.focus();
       return;
     }
-
+    // Asking again replaces the request in flight; the field stays editable throughout.
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const requestId = ++requestRef.current;
+    setHint("");
     setLoading(true);
-    setError("");
+    setError(null);
     setResult(null);
-
+    setAsked(trimmed);
     try {
-      const response = await authFetch(`${API_BASE}/ask`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: trimmed,
-          n_results: QA_RESULT_LIMIT,
-          persona: role,
-          conversation_history: [],
-        }),
-      });
-
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.detail || `Question failed (${response.status})`);
-      }
-
-      setResult(await response.json());
+      const data = await postAsk(trimmed, role, [], controller.signal);
+      if (requestId !== requestRef.current) return;
+      reportResponses(report, data);
+      setResult(data);
     } catch (err) {
-      setError(err.message || "Something went wrong.");
+      if (err?.name === "AbortError" || requestId !== requestRef.current) return;
+      const state = errorState(err);
+      if (state.busy) report("busy");
+      setError(state);
+    } finally {
+      if (requestId === requestRef.current) setLoading(false);
+    }
+  }
+
+  function runExample(text) {
+    setQuestion(text);
+    ask(text);
+  }
+
+  const showEmpty = !loading && !error && !result;
+  const examples = plain ? [{ label: null, questions: PUBLIC_EXAMPLES }] : EXAMPLES;
+
+  return (
+    <section className="work ask-page">
+      <PageHeader
+        title="Ask a question"
+        purpose={
+          plain
+            ? "Plain-English answers about criminal law, from real court judgments. General information, not legal advice."
+            : "Answers are written only from the judgments retrieved for your question, and their citations are checked."
+        }
+        aside={<ServiceChip />}
+      />
+
+      <form
+        className="ask-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          ask(question);
+        }}
+      >
+        <label className="ask-label" htmlFor={`${idPrefix}-input`}>
+          {plain ? "Your question" : "Legal research question"}
+        </label>
+        <textarea
+          id={`${idPrefix}-input`}
+          ref={inputRef}
+          className="ask-input"
+          value={question}
+          rows={3}
+          aria-describedby={hint ? `${idPrefix}-hint` : undefined}
+          onChange={(event) => {
+            setQuestion(event.target.value);
+            if (hint) setHint("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              ask(question);
+            }
+          }}
+          placeholder={
+            plain
+              ? "e.g. When is a person allowed to defend themselves or their family?"
+              : "e.g. When does the right of private defence exceed reasonable force?"
+          }
+        />
+        <div className="ask-form-row">
+          <button className="btn-app" type="submit" aria-busy={loading}>
+            {loading ? "Answering…" : "Ask"}
+          </button>
+          <VoiceButton supported={voice.supported} listening={voice.listening} onClick={voice.toggle} labelled={plain} />
+          <span className="ask-form-hint ask-kbd">Ctrl+Enter to ask</span>
+        </div>
+        {hint && (
+          <p id={`${idPrefix}-hint`} className="search-hint">
+            {hint}
+          </p>
+        )}
+        {voice.voiceError && <StatusLine level="notice">{voice.voiceError}</StatusLine>}
+      </form>
+
+      {showEmpty && (
+        <div className="ask-empty">
+          {examples.map((group) => (
+            <div key={group.label || "examples"} className="ask-example-group">
+              <p className="search-empty-label">{group.label || "Try an example"}</p>
+              <ul className="example-list">
+                {group.questions.map((q) => (
+                  <li key={q}>
+                    <button type="button" className="example-query" onClick={() => runExample(q)}>
+                      {q}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {loading && <WaitLine />}
+
+      {error && (
+        <div className="ask-error">
+          <p className="ask-question">
+            <span className="visually-hidden">Question: </span>
+            {asked}
+          </p>
+          <ErrorNotice error={error} what="Ask" onRetry={() => ask(asked || question)} />
+        </div>
+      )}
+
+      {result && !loading && (
+        <AnswerBlock
+          response={result}
+          question={asked}
+          showQuestion={question.trim() !== asked}
+          plain={plain}
+          student={false}
+          idPrefix={idPrefix}
+          onNavigate={onNavigate}
+          onOpenSection={onOpenSection}
+          speech={speech}
+        />
+      )}
+
+      {plain && <ImageExplain />}
+    </section>
+  );
+}
+
+/* ── Public: a photo of a document, explained ───────────────────────────────────────────── */
+
+function ImageExplain() {
+  const report = useService();
+  const fileRef = useRef(null);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [lastFile, setLastFile] = useState(null);
+
+  async function explain(file) {
+    if (!file) return;
+    const suffix = file.name.toLowerCase().split(".").pop();
+    if (!IMAGE_TYPES.includes(suffix)) {
+      setError({ message: "Choose a .jpg or .png photo.", busy: false, unreachable: false });
+      return;
+    }
+    setLastFile(file);
+    setLoading(true);
+    setResult(null);
+    setError(null);
+    try {
+      const data = await postImage(file);
+      reportResponses(report, data);
+      if (data.error) setError({ message: data.error, busy: false, unreachable: false });
+      else setResult(data);
+    } catch (err) {
+      const state = errorState(err, "Image upload failed.");
+      if (state.busy) report("busy");
+      setError(state);
     } finally {
       setLoading(false);
     }
   }
 
-  function handleAsk(event) {
-    event.preventDefault();
-    executeAsk(question);
-  }
-
-  function handleChipClick(examplePrompt) {
-    setQuestion(examplePrompt);
-    executeAsk(examplePrompt);
-  }
-
-  // Student multi-turn ask
-  async function executeStudentAsk(questionText) {
-    const trimmed = questionText.trim();
-    if (!trimmed) return;
-
-    // Send the CURRENT full conversation_history array (before adding new turn)
-    const historyPayload = conversationHistory.map((turn) => ({
-      question: turn.question,
-      answer: turn.answer,
-    }));
-
-    setStudentLoading(true);
-    setStudentError("");
-    setStudentInput("");
-
-    try {
-      const response = await authFetch(`${API_BASE}/ask`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: trimmed,
-          n_results: QA_RESULT_LIMIT,
-          persona: "student",
-          conversation_history: historyPayload,
-        }),
-      });
-
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.detail || `Question failed (${response.status})`);
-      }
-
-      const data = await response.json();
-      setConversationHistory((prev) => [
-        ...prev,
-        {
-          question: trimmed,
-          answer: data.answer,
-          responseData: data,
-        },
-      ]);
-    } catch (err) {
-      setStudentError(err.message || "Something went wrong.");
-    } finally {
-      setStudentLoading(false);
-    }
-  }
-
-  function handleStudentSubmit(e) {
-    e.preventDefault();
-    executeStudentAsk(studentInput);
-  }
-
-  function handleClearConversation() {
-    setConversationHistory([]);
-    setStudentInput("");
-    setStudentError("");
-  }
-
-  // Shared image-explain handler used by both student and public personas
-  async function handleExplainImage(file, targetPersona) {
-    if (!file) return;
-    const suffix = file.name.toLowerCase().split(".").pop();
-    if (!["jpg", "jpeg", "png"].includes(suffix)) return;
-
-    if (targetPersona === "public") {
-      setImageLoading(true);
-      setImageResult(null);
-    } else if (targetPersona === "student") {
-      setStudentLoading(true);
-      setStudentError("");
-    }
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    try {
-      const response = await authFetch(`${API_BASE}/documents/explain-image`, {
-        method: "POST",
-        body: formData,
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.detail || `Upload failed (${response.status})`);
-      }
-      const data = await response.json();
-
-      if (targetPersona === "public") {
-        setImageResult(data);
-      } else if (targetPersona === "student") {
-        // Inject as a chat turn: user bubble = "[Uploaded image: filename]",
-        // AI bubble = explanation (or error text if present)
-        const answerText = data.error
-          ? data.error
-          : data.explanation || "No explanation was returned.";
-        setConversationHistory((prev) => [
-          ...prev,
-          {
-            question: `[Uploaded image: ${data.filename}]`,
-            answer: answerText,
-            responseData: null, // no citation/source metadata for this flow
-          },
-        ]);
-      }
-    } catch (err) {
-      if (targetPersona === "public") {
-        setImageResult({ error: err.message || "Something went wrong." });
-      } else if (targetPersona === "student") {
-        setStudentError(err.message || "Image upload failed. Please try again.");
-      }
-    } finally {
-      if (targetPersona === "public") setImageLoading(false);
-      if (targetPersona === "student") setStudentLoading(false);
-    }
-  }
-
-  /* -------------------------------------------------------------
-     RENDER: STUDENT PERSONA (Multi-turn Chat Thread)
-  ------------------------------------------------------------- */
-  if (isStudent) {
-    return (
-      <section className="lookup-page qa-student-page">
-        <PageHeader
-          title="Ask a question"
-          purpose="Interactive legal tutor with contextual multi-turn conversation and practical explanations."
-          aside={
-            conversationHistory.length > 0 && (
-              <button
-                type="button"
-                className="lookup-button lookup-button-outline lookup-button-sm qa-clear-button"
-                onClick={handleClearConversation}
-              >
-                Clear conversation
-              </button>
-            )
-          }
-        />
-
-        {/* Chat Thread Container */}
-        <div className="qa-chat-thread" role="log" aria-live="polite">
-          {conversationHistory.length === 0 && !studentLoading && (
-            <div className="qa-chat-empty">
-              <p className="qa-chat-empty-title">Ask a question to start exploring</p>
-              <p className="qa-chat-empty-desc">
-                Learn key legal principles, compare doctrines, and ask follow-up questions in natural language.
-              </p>
-              <div className="query-chips-group">
-                <span className="query-chips-label">Suggested questions</span>
-                <div className="query-chips">
-                  {EXAMPLE_QUESTIONS.map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      className="query-chip"
-                      onClick={() => executeStudentAsk(example)}
-                    >
-                      {example}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {conversationHistory.map((turn, idx) => {
-            const resp = turn.responseData;
-            const retrievedSources = uniqueCaseNames(resp?.retrieved_sources);
-            const unverifiedCitations = resp?.unverified_citations || [];
-            const citedViaSources = resp?.cited_via_sources || [];
-            const turnBnsMap = bnsByCase(resp?.source_details);
-
-            return (
-              <div key={idx} className="qa-chat-turn">
-                {/* User Question Bubble */}
-                <div className="qa-chat-bubble qa-chat-bubble-user">
-                  <div className="qa-chat-bubble-label">You</div>
-                  <div className="qa-chat-bubble-text">{turn.question}</div>
-                </div>
-
-                {/* AI Answer Bubble */}
-                <div className="qa-chat-bubble qa-chat-bubble-assistant">
-                  <div className="qa-chat-bubble-header">
-                    <div className="qa-chat-bubble-label">Legal Assistant</div>
-                    {isSpeechSynthesisSupported() && (
-                      <button
-                        type="button"
-                        className={`qa-speak-button${activeSpeakingId === `student-${idx}` ? " qa-speak-button-active" : ""}`}
-                        onClick={() => handleToggleReadAloud(`student-${idx}`, turn.answer)}
-                        title={activeSpeakingId === `student-${idx}` ? "Stop speaking" : "Read aloud"}
-                        aria-label={activeSpeakingId === `student-${idx}` ? "Stop speaking" : "Read aloud"}
-                      >
-                        <SpeakerIcon isSpeaking={activeSpeakingId === `student-${idx}`} />
-                        <span>{activeSpeakingId === `student-${idx}` ? "Stop" : "Read aloud"}</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Verification Banner */}
-                  {resp && (
-                    <div
-                      className={`verification-banner verification-banner-enter qa-chat-verification${
-                        resp.verified
-                          ? " verification-banner-verified"
-                          : " verification-banner-unverified"
-                      }`}
-                      role="status"
-                    >
-                      <span className="verification-icon" aria-hidden="true">
-                        {resp.verified ? <VerifiedIcon /> : <WarningIcon />}
-                      </span>
-                      <div className="verification-content">
-                        <strong>{resp.verified ? "Verified" : "Unverified citation warning"}</strong>
-                        <span>
-                          {resp.verified
-                            ? "All detected case citations appear in the retrieved context."
-                            : "One or more cited cases could not be verified against the retrieved context."}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  <TranslationNote
-                    translations={resp?.translations}
-                    action="the sources for this answer were retrieved using"
-                  />
-
-                  {/* Answer Text */}
-                  <MarkdownText className="question-answer qa-chat-answer" text={turn.answer} />
-                  <CachedNote response={resp} />
-
-                  {/* Unverified citations */}
-                  {unverifiedCitations.length > 0 && (
-                    <section className="question-section question-warning qa-chat-sources">
-                      <h2>Unverified citations</h2>
-                      <ul className="question-list">
-                        {unverifiedCitations.map((citation) => (
-                          <li key={citation}>{citation}</li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-
-                  <EchoedCitationsNote citations={resp?.echoed_from_question} />
-
-                  {/* Precedents quoted inside the retrieved judgments (not themselves retrieved) */}
-                  {citedViaSources.length > 0 && (
-                    <section className="question-section qa-chat-sources">
-                      <h2>Mentioned in the retrieved judgments</h2>
-                      <ul className="question-list">
-                        {citedViaSources.map((citation) => (
-                          <li key={citation}>{citation}</li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-
-                  {/* Sources Used / Retrieved Sources */}
-                  {retrievedSources.length > 0 && (
-                    <section className="question-section qa-chat-sources">
-                      <h2>Retrieved sources</h2>
-                      <ul className="question-list">
-                        {retrievedSources.map((caseName) => (
-                          <SourceItem key={caseName} caseName={caseName} bnsMap={turnBnsMap} />
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-
-                  {/* Suggested Follow-ups */}
-                  <div className="qa-followups-container">
-                    <span className="qa-followups-label">Suggested follow-ups</span>
-                    <div className="qa-followups-chips">
-                      {STUDENT_FOLLOW_UP_SUGGESTIONS.map((chip) => (
-                        <button
-                          key={chip}
-                          type="button"
-                          className="query-chip qa-followup-chip"
-                          disabled={studentLoading}
-                          onClick={() => executeStudentAsk(chip)}
-                        >
-                          {chip}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {studentLoading && (
-            <div className="qa-chat-turn">
-              <div className="qa-chat-bubble qa-chat-bubble-assistant qa-chat-bubble-loading">
-                <LoadingSpinner label="Formulating answer with research context…" />
-              </div>
-            </div>
-          )}
-
-          {studentError && (
-            <p className="lookup-message lookup-error qa-chat-error">{studentError}</p>
-          )}
-
-          <div ref={chatBottomRef} />
-        </div>
-
-        {/* Input bar */}
-        <form className="qa-student-input-form" onSubmit={handleStudentSubmit}>
-          <div className="form-card qa-student-controls">
-            <textarea
-              className="lookup-input question-input qa-student-textarea"
-              value={studentInput}
-              onChange={(e) => setStudentInput(e.target.value)}
-              placeholder="Ask a question or request clarification on the discussion…"
-              rows="3"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                  e.preventDefault();
-                  executeStudentAsk(studentInput);
-                }
-              }}
-            />
-            <div className="qa-student-form-footer">
-              <div className="qa-student-footer-left">
-                <button
-                  type="button"
-                  className={`voice-mic-button${isListening && voiceTarget === "student" ? " voice-mic-button-listening" : ""}`}
-                  disabled={!speechSupported}
-                  onClick={() => handleStartVoiceInput("student")}
-                  title={
-                    !speechSupported
-                      ? "Voice input isn't supported in this browser - try Chrome or Edge."
-                      : isListening && voiceTarget === "student"
-                      ? "Listening... Click to stop"
-                      : "Speak your question"
-                  }
-                  aria-label={
-                    !speechSupported
-                      ? "Voice input isn't supported in this browser - try Chrome or Edge."
-                      : isListening && voiceTarget === "student"
-                      ? "Listening... Click to stop"
-                      : "Speak your question"
-                  }
-                >
-                  <MicIcon />
-                  {isListening && voiceTarget === "student" ? (
-                    <span className="voice-mic-pulse-text">Listening…</span>
-                  ) : null}
-                </button>
-
-                {/* Hidden file input for image explain */}
-                <input
-                  ref={studentImageInputRef}
-                  type="file"
-                  accept=".jpg,.jpeg,.png"
-                  className="sr-only-input"
-                  aria-hidden="true"
-                  tabIndex={-1}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (file) handleExplainImage(file, "student");
-                  }}
-                />
-                <button
-                  type="button"
-                  className="voice-mic-button image-upload-chat-button"
-                  disabled={studentLoading}
-                  onClick={() => studentImageInputRef.current?.click()}
-                  title="Upload an image to explain"
-                  aria-label="Upload an image to explain"
-                >
-                  <ImageUploadIcon />
-                </button>
-
-                <span className="qa-student-hint">Press Ctrl+Enter or click Send</span>
-              </div>
-              <button
-                className="lookup-button lookup-button-sm"
-                type="submit"
-                disabled={studentLoading || !studentInput.trim()}
-              >
-                {studentLoading ? (
-                  <>
-                    <span className="button-spinner" aria-hidden="true" />
-                    Thinking…
-                  </>
-                ) : (
-                  "Send"
-                )}
-              </button>
-            </div>
-            {voiceError && voiceTarget === "student" && (
-              <p className="voice-input-error">{voiceError}</p>
-            )}
-          </div>
-        </form>
-      </section>
-    );
-  }
-
-  /* -------------------------------------------------------------
-     RENDER: PUBLIC PERSONA & LAWYER/JUDGE PERSONA
-  ------------------------------------------------------------- */
-  const retrievedSources = uniqueCaseNames(result?.retrieved_sources);
-  const unverifiedCitations = result?.unverified_citations || [];
-  const citedViaSources = result?.cited_via_sources || [];
-  const resultBnsMap = bnsByCase(result?.source_details);
-
   return (
-    <section className="lookup-page">
-      {/* Public Disclaimer Banner */}
-      {isPublic && (
-        <div className="public-disclaimer-banner" role="note">
-          <div className="public-disclaimer-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 16v-4m0-4h.01" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <div className="public-disclaimer-text">
-            <strong>Legal Information Notice:</strong> This tool provides general legal information,
-            not legal advice. For guidance on your specific situation, please consult a qualified lawyer.
-          </div>
+    <section className="ask-image" aria-labelledby="ask-image-title">
+      <h2 id="ask-image-title" className="block-title">
+        Understand a document
+      </h2>
+      <p className="block-lede">
+        Take a photo of a legal notice, FIR, affidavit or other printed document. We read the text and explain it in
+        plain English.
+      </p>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".jpg,.jpeg,.png"
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          explain(file);
+        }}
+      />
+      <button type="button" className="btn-quiet" aria-busy={loading} disabled={loading} onClick={() => fileRef.current?.click()}>
+        <Icon name="image" />
+        {loading ? "Reading the photo…" : "Choose a photo (.jpg, .png)"}
+      </button>
+      {loading && (
+        <p className="wait-line" role="status">
+          Reading the text → Explaining it
+        </p>
+      )}
+      {error && <ErrorNotice error={error} what="Image explain" onRetry={lastFile ? () => explain(lastFile) : undefined} />}
+      {result && (
+        <div className="ask-image-result">
+          <p className="result-meta">
+            <span>{result.filename}</span>
+          </p>
+          <SavedNote response={result} what="explanation" />
+          <MarkdownText className="answer-text" text={result.explanation} />
+          <p className="ask-disclaimer" role="note">
+            General understanding only, not legal advice. For your own situation, talk to a qualified lawyer.
+          </p>
         </div>
       )}
+    </section>
+  );
+}
 
+/* ── Student: a conversation ────────────────────────────────────────────────────────────── */
+
+function StudentChat({ onNavigate, onOpenSection }) {
+  const report = useService();
+  const speech = useSpeech();
+  const idPrefix = useId().replace(/:/g, "");
+  const [turns, setTurns] = useState([]); // { question, answer, response?, image? }
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState("");
+  const imageRef = useRef(null);
+  const bottomRef = useRef(null);
+  const inputRef = useRef(null);
+  const voice = useVoiceInput((text) => setInput((prev) => (prev ? `${prev} ${text}` : text)));
+
+  useEffect(() => {
+    if (turns.length > 0 || loading) {
+      bottomRef.current?.scrollIntoView({ block: "end", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
+  }, [turns.length, loading]);
+
+  async function send(text) {
+    const trimmed = text.trim();
+    if (!trimmed || loading) return;
+    const history = turns.filter((t) => !t.image).map((t) => ({ question: t.question, answer: t.answer }));
+    setLoading(true);
+    setError(null);
+    setPending(trimmed);
+    setInput("");
+    try {
+      const data = await postAsk(trimmed, "student", history);
+      reportResponses(report, data);
+      setTurns((prev) => [...prev, { question: trimmed, answer: data.answer, response: data }]);
+      setPending("");
+    } catch (err) {
+      const state = errorState(err);
+      if (state.busy) report("busy");
+      setError(state);
+      // The question goes back into the field, so nothing typed is lost.
+      setInput((current) => current || trimmed);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function sendImage(file) {
+    if (!file) return;
+    const suffix = file.name.toLowerCase().split(".").pop();
+    if (!IMAGE_TYPES.includes(suffix)) return;
+    setLoading(true);
+    setError(null);
+    setPending(`Photo: ${file.name}`);
+    try {
+      const data = await postImage(file);
+      reportResponses(report, data);
+      setTurns((prev) => [
+        ...prev,
+        { question: `Photo: ${data.filename}`, answer: data.error || data.explanation || "No explanation was returned.", image: true },
+      ]);
+      setPending("");
+    } catch (err) {
+      const state = errorState(err, "Image upload failed.");
+      if (state.busy) report("busy");
+      setError(state);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function clear() {
+    setTurns([]);
+    setInput("");
+    setError(null);
+    setPending("");
+    stopSpeaking();
+    inputRef.current?.focus();
+  }
+
+  return (
+    <section className="work ask-page ask-chat">
       <PageHeader
         title="Ask a question"
-        purpose={
-          isPublic
-            ? "Ask questions about legal concepts in plain language. Answers explain principles without complex jargon."
-            : "Ask about the judgment corpus. Answers are grounded in retrieved cases and checked against the cases supplied as context."
+        purpose="A tutor for criminal law: ask, then ask follow-ups. Answers come from real judgments, with a note on why each point matters."
+        aside={
+          <>
+            <ServiceChip />
+            {turns.length > 0 && (
+              <button type="button" className="btn-quiet btn-sm" onClick={clear}>
+                Clear conversation
+              </button>
+            )}
+          </>
         }
       />
 
-      <form className="lookup-form" onSubmit={handleAsk}>
-        <div className="form-card question-controls">
-          <label className="lookup-field lookup-field-grow">
-            <span className="lookup-label">
-              {isPublic ? "Your question" : "Legal research question"}
-            </span>
-            <textarea
-              className="lookup-input question-input"
-              value={question}
-              onChange={(event) => setQuestion(event.target.value)}
-              placeholder={
-                isPublic
-                  ? "e.g. When is a person allowed to defend themselves or their family?"
-                  : "e.g. When does the right of private defence exceed reasonable force?"
-              }
-              rows="4"
-            />
-          </label>
-
-          <div className="question-actions-row">
-            <button className="lookup-button" type="submit" disabled={loading}>
-              {loading ? (
-                <>
-                  <span className="button-spinner" aria-hidden="true" />
-                  Preparing answer…
-                </>
-              ) : (
-                "Ask question"
-              )}
-            </button>
-
-            {/* Voice input mic button with persona-specific prominence:
-                For the PUBLIC persona, voice input provides a major accessibility and usability win 
-                for citizens with lower typing proficiency or literacy barriers, so we provide a prominent 
-                button with an adjacent "Ask by voice" label. For lawyers/judges, a sleek, compact button is used. */}
-            <button
-              type="button"
-              className={`voice-mic-button${isPublic ? " voice-mic-button-public" : ""}${
-                isListening && voiceTarget === "single" ? " voice-mic-button-listening" : ""
-              }`}
-              disabled={!speechSupported}
-              onClick={() => handleStartVoiceInput("single")}
-              title={
-                !speechSupported
-                  ? "Voice input isn't supported in this browser - try Chrome or Edge."
-                  : isListening && voiceTarget === "single"
-                  ? "Listening... Click to stop"
-                  : isPublic
-                  ? "Ask by voice"
-                  : "Voice input"
-              }
-              aria-label={
-                !speechSupported
-                  ? "Voice input isn't supported in this browser - try Chrome or Edge."
-                  : isListening && voiceTarget === "single"
-                  ? "Listening... Click to stop"
-                  : isPublic
-                  ? "Ask by voice"
-                  : "Voice input"
-              }
-            >
-              <MicIcon />
-              {isListening && voiceTarget === "single" ? (
-                <span className="voice-mic-pulse-text">Listening…</span>
-              ) : isPublic ? (
-                <span className="voice-mic-label">Ask by voice</span>
-              ) : null}
-            </button>
-          </div>
-
-          {voiceError && voiceTarget === "single" && (
-            <p className="voice-input-error">{voiceError}</p>
-          )}
-        </div>
-
-        {!loading && !result && (
-          <div className="query-chips-group">
-            <span className="query-chips-label">Suggested questions</span>
-            <div className="query-chips">
-              {EXAMPLE_QUESTIONS.map((example) => (
-                <button
-                  key={example}
-                  type="button"
-                  className="query-chip"
-                  onClick={() => handleChipClick(example)}
-                >
-                  {example}
-                </button>
+      <div className="chat-log" role="log" aria-live="polite" aria-label="Conversation">
+        {turns.length === 0 && !loading && (
+          <div className="ask-empty">
+            <p className="search-empty-label">Start with a question</p>
+            <ul className="example-list">
+              {STUDENT_EXAMPLES.map((q) => (
+                <li key={q}>
+                  <button type="button" className="example-query" onClick={() => send(q)}>
+                    {q}
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
-      </form>
 
-      {loading && (
-        <>
-          <LoadingSpinner label="Retrieving context and generating answer…" />
-          <ResultSkeletonList count={2} />
-        </>
-      )}
-
-      {error && <p className="lookup-message lookup-error">{error}</p>}
-
-      {result && (
-        <article className="question-result">
-          {/* Lawyer/Judge show verification banner; Public hides it */}
-          {!isPublic && (
-            <div
-              className={`verification-banner verification-banner-enter${
-                result.verified
-                  ? " verification-banner-verified"
-                  : " verification-banner-unverified"
-              }`}
-              role="status"
-            >
-              <span className="verification-icon" aria-hidden="true">
-                {result.verified ? <VerifiedIcon /> : <WarningIcon />}
-              </span>
-              <div className="verification-content">
-                <strong>{result.verified ? "Verified" : "Unverified citation warning"}</strong>
-                <span>
-                  {result.verified
-                    ? "All detected case citations appear in the retrieved context."
-                    : "One or more cited cases could not be verified against the retrieved context."}
-                </span>
-              </div>
-            </div>
-          )}
-
-          <section className="question-section">
-            <div className="question-answer-header">
-              <h2>Answer</h2>
-              {isSpeechSynthesisSupported() && (
-                <button
-                  type="button"
-                  className={`qa-speak-button${activeSpeakingId === "single-answer" ? " qa-speak-button-active" : ""}`}
-                  onClick={() => handleToggleReadAloud("single-answer", result.answer)}
-                  title={activeSpeakingId === "single-answer" ? "Stop speaking" : "Read aloud"}
-                  aria-label={activeSpeakingId === "single-answer" ? "Stop speaking" : "Read aloud"}
-                >
-                  <SpeakerIcon isSpeaking={activeSpeakingId === "single-answer"} />
-                  <span>{activeSpeakingId === "single-answer" ? "Stop" : "Read aloud"}</span>
-                </button>
-              )}
-            </div>
-            <MarkdownText className="question-answer" text={result.answer} />
-            <CachedNote response={result} />
-          </section>
-
-          <TranslationNote
-            translations={result.translations}
-            action="the sources for this answer were retrieved using"
-          />
-
-          {/* Lawyer/Judge show unverified citations & retrieved sources; Public hides them */}
-          {!isPublic && unverifiedCitations.length > 0 && (
-            <section className="question-section question-warning">
-              <h2>Unverified citations</h2>
-              <ul className="question-list">
-                {unverifiedCitations.map((citation) => (
-                  <li key={citation}>{citation}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {!isPublic && <EchoedCitationsNote citations={result.echoed_from_question} />}
-
-          {!isPublic && citedViaSources.length > 0 && (
-            <section className="question-section">
-              <h2>Mentioned in the retrieved judgments</h2>
-              <ul className="question-list">
-                {citedViaSources.map((citation) => (
-                  <li key={citation}>{citation}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {!isPublic && (
-            <section className="question-section">
-              <h2>Retrieved sources</h2>
-              {retrievedSources.length > 0 ? (
-                <ul className="question-list">
-                  {retrievedSources.map((caseName) => (
-                    <SourceItem key={caseName} caseName={caseName} bnsMap={resultBnsMap} />
-                  ))}
-                </ul>
+        {turns.map((turn, index) => {
+          const last = index === turns.length - 1;
+          const turnId = `${idPrefix}-t${index}`;
+          return (
+            <div key={turnId} className="chat-turn">
+              {turn.response ? (
+                <AnswerBlock
+                  response={turn.response}
+                  question={turn.question}
+                  plain={false}
+                  student
+                  idPrefix={turnId}
+                  onNavigate={onNavigate}
+                  onOpenSection={onOpenSection}
+                  speech={speech}
+                />
               ) : (
-                <p className="question-empty">No judgment chunks were available as context.</p>
+                <article className="ask-answer">
+                  <p className="ask-question">{turn.question}</p>
+                  <div className="ask-answer-tools">
+                    <ReadAloud id={turnId} text={turn.answer} activeId={speech.activeId} onToggle={speech.toggle} />
+                  </div>
+                  <MarkdownText className="answer-text" text={turn.answer} />
+                </article>
               )}
-            </section>
-          )}
-        </article>
-      )}
+              {last && !loading && (
+                <div className="chat-followups">
+                  <p className="search-empty-label">Ask a follow-up</p>
+                  <ul className="chat-followup-list">
+                    {STUDENT_FOLLOW_UPS.map((q) => (
+                      <li key={q}>
+                        <button type="button" className="chip-button" onClick={() => send(q)}>
+                          {q}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          );
+        })}
 
-      {/* ── PUBLIC: Upload an image to understand ─────────────────── */}
-      {isPublic && (
-        <section className="image-explain-section">
-          <h2 className="image-explain-heading">Upload a document to understand</h2>
-          <p className="image-explain-lead">
-            Take a photo of a legal notice, FIR, affidavit, or any printed document.
-            We'll extract the text and explain it in plain language.
-          </p>
+        {loading && (
+          <div className="chat-turn">
+            <p className="ask-question">{pending}</p>
+            <WaitLine />
+          </div>
+        )}
+        <div ref={bottomRef} />
+      </div>
 
-          {/* Hidden file input */}
+      <form
+        className="ask-form chat-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          send(input);
+        }}
+      >
+        {/* In the sticky form, not the log: below the log it would sit under the form, unseen. */}
+        {error && <ErrorNotice error={error} what="Ask" onRetry={() => send(input)} />}
+        <label className="visually-hidden" htmlFor={`${idPrefix}-input`}>
+          Your question
+        </label>
+        <textarea
+          id={`${idPrefix}-input`}
+          ref={inputRef}
+          className="ask-input"
+          rows={2}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              send(input);
+            }
+          }}
+          placeholder="Ask a question, or ask about the answer above…"
+        />
+        <div className="ask-form-row">
+          <button className="btn-app" type="submit" aria-busy={loading} disabled={!input.trim() && !loading}>
+            {loading ? "Answering…" : "Send"}
+          </button>
+          <VoiceButton supported={voice.supported} listening={voice.listening} onClick={voice.toggle} labelled={false} />
           <input
-            ref={publicImageInputRef}
+            ref={imageRef}
             type="file"
             accept=".jpg,.jpeg,.png"
-            className="sr-only-input"
-            aria-hidden="true"
+            className="visually-hidden"
             tabIndex={-1}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) handleExplainImage(file, "public");
+            aria-hidden="true"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              sendImage(file);
             }}
           />
-
           <button
             type="button"
-            className="lookup-button lookup-button-outline image-explain-upload-btn"
-            disabled={imageLoading}
-            onClick={() => publicImageInputRef.current?.click()}
+            className="btn-quiet"
+            disabled={loading}
+            onClick={() => imageRef.current?.click()}
+            aria-label="Explain a photo of a document"
+            title="Explain a photo of a document"
           >
-            {imageLoading ? (
-              <>
-                <span className="button-spinner button-spinner-dark" aria-hidden="true" />
-                Analysing image…
-              </>
-            ) : (
-              <>
-                <ImageUploadIcon />
-                Choose image (.jpg, .png)
-              </>
-            )}
+            <Icon name="image" />
           </button>
-
-          {/* Disclaimer applies here too */}
-          <div className="public-disclaimer-banner image-explain-disclaimer" role="note">
-            <div className="public-disclaimer-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 16v-4m0-4h.01" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-            <div className="public-disclaimer-text">
-              <strong>Legal Information Notice:</strong> This explanation is for general
-              understanding only, not legal advice. Consult a qualified lawyer for guidance
-              on your specific situation.
-            </div>
-          </div>
-
-          {/* Loading */}
-          {imageLoading && (
-            <LoadingSpinner label="Extracting and explaining document…" />
-          )}
-
-          {/* Result / Error */}
-          {!imageLoading && imageResult && (
-            <article className="image-explain-result">
-              {imageResult.error ? (
-                <p className="lookup-message lookup-error">{imageResult.error}</p>
-              ) : (
-                <>
-                  <p className="image-explain-filename">{imageResult.filename}</p>
-                  <MarkdownText className="question-answer" text={imageResult.explanation} />
-                  <CachedNote response={imageResult} what="Explanation" />
-                </>
-              )}
-            </article>
-          )}
-        </section>
-      )}
+          <span className="ask-form-hint">
+            <span className="ask-kbd">Ctrl+Enter to send · </span>
+            {CORPUS.judgments} judgments
+          </span>
+        </div>
+        {voice.voiceError && <StatusLine level="notice">{voice.voiceError}</StatusLine>}
+      </form>
     </section>
   );
 }

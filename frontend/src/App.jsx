@@ -258,7 +258,7 @@ function App() {
           />
         );
       case "question":
-        return <QuestionPage auth={auth} />;
+        return <QuestionPage auth={auth} onNavigate={handleNavigate} onOpenSection={handleOpenSection} />;
       case "upload":
         return <DocumentUploadPage auth={auth} onOpenSection={handleOpenSection} />;
       case "how-it-works":

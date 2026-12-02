@@ -842,11 +842,18 @@ prevents it from being accidentally re-added.
 - QA endpoint is POST /ask (not GET — question text as a JSON body, not a
   URL query param), request body: {question: string, n_results?: number}
 - QA response shape: {answer, verified, sources_used, unverified_citations,
-  cited_via_sources, echoed_from_question, retrieved_sources, translations, source_details}
-  (source_details: [{case_name, ipc_sections, bns_equivalents}] per retrieved case; [] and no
-  retrieved_sources when nothing is retrieved)
+  cited_via_sources, echoed_from_question, retrieved_sources, translations, source_details,
+  answer_kind, citation_mentions}
+  (source_details: [{case_name, ipc_sections, bns_equivalents, court, year, passage}] per retrieved
+  case, passage = the chunk's Search snippet; [] and no retrieved_sources when nothing is retrieved)
+  answer_kind: "declined" when `eval.refusal_patterns.is_insufficient_context(answer)` or nothing was
+  retrieved, else "answer" (D1). citation_mentions: [{text, status: source|via_sources|echoed|unverified,
+  case_name, mark}] per citation in text order (`qa.citation_mentions`, the checker's own outcome;
+  `mark` is the span to underline: no leading "In"/"See", cut to the matched source's respondent).
   echoed_from_question: citations matching no retrieved source and not in the retrieved text, but present in the
   current question (`qa.is_echoed`, not history); they keep `verified` true. QuestionPage shows them as a neutral line.
+- `GET /evidence/qa-check` (backend/evidence.py, D7): backend/eval/results/qa_check_v2_summary.json as is;
+  public, read-only, no Gemini (the Ask "Citations checked" popover). Tests: test_evidence_qa_check.py.
 - bns_equivalents (mapping.bns_equivalents(), CSV + confirmed extras, read-only): per IPC
   section {ipc, bns, title, changed, note}. changed is true only for a real change (currently
   IPC 103, 105, 303, 304, 304A); "Wording retained" and "substance unchanged" (300) are
@@ -1009,3 +1016,12 @@ prevents it from being accidentally re-added.
 - Compare rows are the `summary_sections` labels from documents.py (`CASE_SUMMARY_LABELS`: Facts, Issue, Held, Sections applied, Outcome); a missing label shows "Not stated in the summary".
 - Search keys (only outside text fields and popovers): `/` focus search, ↑/↓ move between results, `c` toggles Compare (judges).
 - App.css: the old rules for these four pages are gone; the alias tokens in index.css stay until Ask and IPC <-> BNS move over (3b).
+
+## Phase 3b Ask (feat/phase3b-ask, 2026-12-02)
+- Ask is on DESIGN.md tokens (preview D Q1-Q5; X1, X2, X5, X6 now done for Ask too). `components/QuestionPage.jsx`: lawyer/judge one answer (`SingleAsk`), student multi-turn chat with "Why this matters" and follow-up chips (`StudentChat`), public plain wording + "Ask by voice" + disclaimer + understand-a-document. All roles: voice input, read aloud, saved-answer note, BNS translation notice. The /ask request body is unchanged (`postAsk`; `test_warm_demo_cache.py` reads it).
+- `components/AskParts.jsx`: `TrustLine` (Citations checked popover / numbered unverified list / declined Notice from `answer_kind`, saved-answer date inside), `CitationRef` (D12), `AnswerText` (answer headings h3/h4 under a hidden h2 "Answer"; Show full answer when 6+ blocks and 900+ chars, a heading counts as its own block), `SourcesList`, `CitationsEvidence` (20 squares from `GET /evidence/qa-check`). Display helpers in `utils/askText.js`; popover maths in `components/popoverLayout.js`.
+- Citation marks are display only: the frontend marks the `citation_mentions[].mark` text (or a source's full `case_name`) in the answer; it never re-checks a citation. `mark` drops leading filler ("In", "Referencing") and, for a matched source, trims the respondent to the source's length.
+- D12 preview: hover or focus opens after 150 ms, closes 200 ms after the pointer leaves, on Esc or outside press; a touch tap toggles it, a mouse/keyboard click goes to the source row (unverified: to its note). It shows `source_details` court, year, citation, mapping badges and `passage` (no fetch).
+- qa.py citation split: two case names joined by "and" ("Sandhya Jadhav v. State of Maharashtra and Thankachan & Anr. v. ...") are two mentions. QA check v2 cache-only and the 481-name self-check are unchanged by it (18/20 strict, 20/20 relaxed, 0 unverified, traps 3/3).
+- A 503 shows the busy ErrorNotice and service chip, keeps the question, offers Try again; in the student chat it sits inside the sticky form.
+- App.css: the 78 Ask-only classes are gone, and so is the `--sans` alias. The other aliases are still used by IPC <-> BNS and shared pages.

@@ -26,11 +26,15 @@ const COMPONENTS = {
   h5: ({ node: _node, ...rest }) => <h6 {...rest} />,
 };
 
-export default function MarkdownText({ text, className = "" }) {
+/**
+ * `remarkPlugins` and `components` add to the defaults (the Ask page marks citations with them);
+ * the safety settings above always apply.
+ */
+export default function MarkdownText({ text, className = "", remarkPlugins, components, id }) {
   if (!text) return null;
   return (
-    <div className={`markdown-text${className ? ` ${className}` : ""}`}>
-      <Markdown skipHtml components={COMPONENTS}>
+    <div id={id} className={`markdown-text${className ? ` ${className}` : ""}`}>
+      <Markdown skipHtml remarkPlugins={remarkPlugins} components={components ? { ...COMPONENTS, ...components } : COMPONENTS}>
         {String(text)}
       </Markdown>
     </div>

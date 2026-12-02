@@ -49,6 +49,27 @@ const PATHS = {
   "eye-off": <path d="M4 4l16 16M10.6 6.1A9 9 0 0 1 12 5.5c5.5 0 9 6.5 9 6.5a15 15 0 0 1-2.7 3.4M6.5 7.6C4.3 9.2 3 12 3 12s3.5 6.5 9 6.5a8.6 8.6 0 0 0 4.1-1M10 10.1a2.75 2.75 0 0 0 3.9 3.9" />,
   pause: <path d="M9 5.5v13M15 5.5v13" />,
   play: <path d="M7.5 5.5v13l11-6.5z" />,
+  mic: (
+    <>
+      <rect x="9" y="3.5" width="6" height="11" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" />
+    </>
+  ),
+  speaker: <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />,
+  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />,
+  image: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+      <circle cx="9" cy="10" r="1.75" />
+      <path d="m20.5 15.5-4.5-4.5-8.5 8.5" />
+    </>
+  ),
+  outside: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M6 18 18 6" />
+    </>
+  ),
 };
 
 export default function Icon({ name, className = "" }) {

@@ -1541,3 +1541,560 @@ kbd {
     animation: none;
   }
 }
+
+/* ══ Phase 3b: Ask (preview D Q1-Q5; shape-plan 2.1, 2.6, 4.2, 4.6.3) ══════════════════════════ */
+
+/* ── Q1 Question form and the asked question ──────────────────────────────────────────────── */
+.ask-form {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0 0 1.4rem;
+}
+
+.ask-label {
+  font-size: var(--t-sm);
+  font-weight: 700;
+}
+
+.ask-input {
+  width: 100%;
+  min-height: 5.2rem;
+  padding: 0.75rem 0.9rem;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  color: var(--ink);
+  font: 400 var(--t-read) / 1.55 var(--f-read);
+  resize: vertical;
+}
+
+.ask-input::placeholder {
+  color: var(--ink-2);
+  opacity: 0.85;
+}
+
+.ask-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ask-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.ask-form-hint {
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+
+.ask-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ask-voice .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.ask-voice.is-listening {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.ask-voice.is-listening .icon {
+  animation: ask-listen 1.2s ease-in-out infinite;
+}
+
+@keyframes ask-listen {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.ask-question {
+  margin: 0 0 0.9rem;
+  padding: 0.85rem 1rem;
+  max-width: 68ch;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  font: 400 var(--t-read) / 1.55 var(--f-read);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* Empty state: examples grouped by kind (shape-plan 2.5). */
+.ask-empty {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0.2rem 0 1rem;
+}
+
+.ask-example-group .example-list {
+  margin: 0;
+}
+
+.ask-wait-arrow {
+  color: var(--ink-3);
+}
+
+.ask-error {
+  margin-top: 0.2rem;
+}
+
+/* ── Q2 Trust line: read before the answer ────────────────────────────────────────────────── */
+.trust {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  max-width: 68ch;
+}
+
+.trust .status-line,
+.work .trust .status-line {
+  margin: 0;
+}
+
+.trust-ok .status-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.9rem;
+}
+
+.trust-trigger {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.trust-count {
+  color: var(--ink-2);
+}
+
+.trust-outside {
+  color: var(--caution-ink);
+}
+
+.trust-list {
+  margin: 0.4rem 0 0;
+  padding-left: 1.4rem;
+  font-family: var(--f-read);
+}
+
+.trust-list li + li {
+  margin-top: 0.15rem;
+}
+
+.trust .saved-note {
+  margin: 0;
+}
+
+/* ── Q2 popover: 20 squares by category (X1, X6) ──────────────────────────────────────────── */
+.ev-squares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.1rem;
+  margin: 0.8rem 0 0.4rem;
+}
+
+.ev-sq-col {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+
+.ev-sq-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 5.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-sq {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 1px;
+  vertical-align: -0.15em;
+}
+
+.ev-sq.is-pass {
+  background: var(--ink);
+}
+
+.ev-sq.is-partial {
+  background: repeating-linear-gradient(135deg, var(--ink-3) 0 2px, transparent 2px 5px);
+}
+
+.ev-sq.is-trap {
+  box-shadow: 0 0 0 2px var(--paper-2), 0 0 0 3.5px var(--brass);
+}
+
+li.ev-sq:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.ev-squares.is-run li.ev-sq {
+  animation: ev-settle 360ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 30ms);
+}
+
+@keyframes ev-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.85);
+  }
+}
+
+.ev-sq-label {
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.ev-sq-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0.3rem 0 0.6rem;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+
+.ev-sq-key .ev-sq {
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.2rem;
+}
+
+/* ── Q4 Answer: Literata at a reading measure; citations marked ───────────────────────────── */
+.ask-answer {
+  margin: 0 0 1.6rem;
+}
+
+.ask-answer-tools {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 68ch;
+  margin: 0 0 -0.2rem;
+}
+
+.answer-text {
+  max-width: 64ch;
+  font: 400 var(--t-read) / var(--lh-read) var(--f-read);
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.answer-text p {
+  margin: 0 0 0.9em;
+}
+
+.answer-text :is(h3, h4, h5, h6) {
+  margin: 1.5rem 0 0.35rem;
+  font: 800 var(--t-ui) / 1.35 var(--f-ui);
+  letter-spacing: 0;
+}
+
+.answer-text ul,
+.answer-text ol {
+  margin: 0 0 0.9em;
+  padding-left: 1.3rem;
+}
+
+.answer-text li {
+  margin-bottom: 0.35em;
+}
+
+.answer-text code {
+  padding: 0;
+  background: none;
+  font: inherit;
+}
+
+.answer-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.1rem 0 0.4rem;
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 var(--t-ui) / 1.4 var(--f-ui);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.answer-more:hover {
+  text-decoration-color: currentColor;
+}
+
+.answer-more .icon {
+  width: 1rem;
+  height: 1rem;
+  transform: rotate(90deg);
+  transition: transform 220ms var(--ease-out);
+}
+
+.answer-more[aria-expanded="true"] .icon {
+  transform: rotate(-90deg);
+}
+
+/* D12: a cited case is a button in the text; its preview opens on hover, focus or tap. */
+.cite-ref {
+  display: inline;
+  padding: 0 0.1em;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--bns) 9%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--bns) 55%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.cite-ref:hover,
+.cite-ref[aria-expanded="true"] {
+  background: color-mix(in oklab, var(--bns) 16%, transparent);
+  text-decoration-color: var(--bns);
+}
+
+.cite-ref:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cite-ref.cite-unverified {
+  background: var(--caution-tint);
+  text-decoration-style: wavy;
+  text-decoration-color: var(--caution);
+}
+
+.cite-ref.cite-via_sources,
+.cite-ref.cite-echoed {
+  background: none;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--ink-3);
+}
+
+.cite-note {
+  margin-left: 0.1em;
+  font: 700 0.7em / 1 var(--f-ui);
+  color: var(--caution-ink);
+}
+
+.cite-preview {
+  width: min(26rem, calc(100vw - 2rem));
+  font-family: var(--f-ui);
+}
+
+.cite-preview > * {
+  margin: 0 0 0.5rem;
+}
+
+.cite-preview > :last-child {
+  margin-bottom: 0;
+}
+
+.cite-preview-title {
+  font: 600 1.02rem / 1.35 var(--f-read);
+}
+
+.cite-preview-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.4rem;
+}
+
+.cite-preview-passage {
+  max-width: none;
+  padding: 0 0 0 0.75rem;
+  border-left: 2px solid var(--rule);
+  font: 400 0.95rem / 1.55 var(--f-read);
+  color: var(--ink);
+}
+
+.cite-preview-label {
+  display: block;
+  margin-bottom: 0.15rem;
+  font: 700 var(--t-xs) / 1.4 var(--f-ui);
+  color: var(--ink-2);
+}
+
+.cite-preview .status-line {
+  margin: 0;
+}
+
+/* Student: "Why this matters" is an aside of its own, ruled, not a card in a card. */
+.ask-why {
+  max-width: 64ch;
+  margin: 0.6rem 0 1rem;
+  padding: 0.2rem 0 0.2rem 1rem;
+  border-left: 2px solid var(--brass);
+}
+
+.ask-why-title {
+  margin: 0 0 0.35rem;
+  font: 800 var(--t-ui) / 1.35 var(--f-ui);
+}
+
+.ask-why .answer-text p:last-child {
+  margin-bottom: 0;
+}
+
+.ask-disclaimer {
+  max-width: 64ch;
+  margin: 0.2rem 0 1rem;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+/* ── Q5 Sources ───────────────────────────────────────────────────────────────────────────── */
+.ask-sources {
+  margin-top: 1.6rem;
+}
+
+.ask-sources .result-list {
+  border-top: 2px solid var(--ink);
+}
+
+.ask-quiet-group {
+  margin-top: 1rem;
+}
+
+.ask-quiet-group .status-line {
+  margin: 0 0 0.3rem;
+}
+
+.ask-quiet-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font: 400 var(--t-sm) / 1.5 var(--f-read);
+  color: var(--ink-2);
+}
+
+/* ── Public: understand a document ────────────────────────────────────────────────────────── */
+.ask-image {
+  margin-top: 2.2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--rule);
+}
+
+.ask-image .btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ask-image-result {
+  margin-top: 1rem;
+}
+
+/* ── Student chat ─────────────────────────────────────────────────────────────────────────── */
+.chat-log {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.chat-turn + .chat-turn {
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--rule);
+}
+
+.chat-followups {
+  margin: 0 0 1rem;
+}
+
+.chat-followup-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip-button {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--paper-2);
+  color: var(--ink);
+  font: 600 var(--t-sm) / 1.35 var(--f-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out;
+}
+
+.chip-button:hover {
+  border-color: var(--ink);
+}
+
+.chip-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.chat-form {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 1rem 0 0;
+  padding: 0.8rem 0 0.9rem;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.chat-form .ask-input {
+  min-height: 3.6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-squares.is-run li.ev-sq,
+  .ask-voice.is-listening .icon {
+    animation: none;
+  }
+}
+
+.trust-saved {
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+}
+
+.trust-saved strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.status-caution .trust-saved {
+  display: block;
+  margin-top: 0.3rem;
+}
+
+/* The keyboard shortcut means nothing on a touch screen. */
+@media (hover: none), (max-width: 40rem) {
+  .ask-kbd {
+    display: none;
+  }
+}
+
+.chat-form .error-notice {
+  margin: 0 0 0.6rem;
+}
