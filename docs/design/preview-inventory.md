@@ -27,27 +27,27 @@ Every number and text in the previews is real project data; the real build reads
 
 The preview's disabled "Upload" item is a real, enabled nav item for lawyers and judges (Phase 1).
 
-## Landing page (`d/landing.html`) → Phase 2
+## Landing page (`d/landing.html`) → Phase 2 (done, `feat/phase2-landing`)
 
 | # | Element | What it does | Real page |
 |---|---|---|---|
-| L1 | Header on the navy field | Wordmark; "Sign in" (quiet pill) and "Try it" (primary pill) | Landing |
-| L2 | Hero | Headline "The number changed. The precedent didn't.", subline, Try it / Sign in | Landing |
-| L3 | Section number row | 299 … 304A; each IPC number flips to its BNS number (420ms) as the sheet passes it | Landing |
-| L4 | Tracing-paper hero | IPC 302 page under a BNS 103(1) sheet revealed with `clip-path`; follows the pointer, drags, or a native range slider; plays once after 700ms (1.6s); reduced motion shows the end state; a live region announces the result | Landing |
-| L5 | Hint line | How to use the tracing slider | Landing |
-| L6 | "Try a section number" box | Type a number: one line per code (IPC n / BNS n) with titles, a Caution collision line when both codes use it, chip links to IPC ↔ BNS, "Not in this tool" Notice, input hint; example-number pills; polite live region; fixed minimum height (no jump). Data: `GET /mapping/all` (D2). Decision D10 | Landing |
-| L7 | Marginal notes | Brass rule, bold section citation, short gloss beside each section; hidden below 880px | Landing |
-| L8 | Lens | IPC 304 text with BNS 105 wording inside a 62px ring with a centre dot following the pointer; insertion and deletion marks; "Show BNS 105 wording" toggle for keyboard and touch; key | Landing |
-| L9 | Before/after slider ("BNS 103 is murder. IPC 103 is not.") | Two fixed, stacked panes of real top-5 results, translation off vs on, revealed with `clip-path`; only the round handle drags (pointer capture, rAF); `role="slider"` with arrows, Shift, Page Up/Down, Home/End; key sections marked (IPC outlined, BNS filled) | Landing |
-| L10 | Four feature cards | Search (query + one result row), Ask (question + "Citations checked"), IPC ↔ BNS (collision), Citation check (trap T1 flagged); hover / focus: 3px lift, shadow-2, preview text steps to ink; tilt at most ~1.5° (mouse only, off for reduced motion) | Landing |
-| L11 | Consistency dots | 30 dots, Translation off / on segmented control, animates 4 → 24 (22ms stagger), caveat line; reduced motion static | Landing (the same visual returns in Phase 3's "How translation helps" popover) |
-| L12 | Citation checker, on and off | Segmented control; real T1 (trap) and B1 answers; Caution and OK status lines; inline wavy flag on the invented citation; flagged list | Landing |
-| L13 | Close band | "Built for one corner of criminal law, and honest about it.", scope paragraph, Try it / Sign in | Landing |
-| L14 | Footer line | The preview's "Design preview D…" note is preview-only; the real footer gets the scope / source line | Landing |
-| L15 | Field buttons and focus | Inverted pills on navy; field focus ring | Landing |
+| L1 | Header on the navy field | Wordmark; "Sign in" (quiet pill) and "Try it" (primary pill) | ✅ Landing: `pages/LandingPage.jsx` |
+| L2 | Hero | Headline "The number changed. The precedent didn't.", subline, Try it / Sign in | ✅ Landing: `pages/LandingPage.jsx` |
+| L3 | Section number row | 299 … 304A; each IPC number flips to its BNS number (420ms) as the sheet passes it | ✅ Landing: `landing/TracingHero.jsx` |
+| L4 | Tracing-paper hero | IPC 302 page under a BNS 103(1) sheet revealed with `clip-path`; follows the pointer, drags, or a native range slider; plays once after 700ms (1.6s); reduced motion shows the end state; a live region announces the result | ✅ Landing: `landing/TracingHero.jsx` |
+| L5 | Hint line | How to use the tracing slider | ✅ Landing: `landing/TracingHero.jsx` |
+| L6 | "Try a section number" box | Type a number: one line per code (IPC n / BNS n) with titles, a Caution collision line when both codes use it, chip links to IPC ↔ BNS, "Not in this tool" Notice, input hint; example-number pills; polite live region; fixed minimum height (no jump). Data: `GET /mapping/all` (D2). Decision D10 | ✅ Landing: `landing/SectionBox.jsx`, `landing/sectionLookup.js`; data `GET /mapping/all` |
+| L7 | Marginal notes | Brass rule, bold section citation, short gloss beside each section; hidden below 880px | ✅ Landing: `pages/LandingPage.jsx` (`Row`) |
+| L8 | Lens | IPC 304 text with BNS 105 wording inside a 62px ring with a centre dot following the pointer; insertion and deletion marks; "Show BNS 105 wording" toggle for keyboard and touch; key | ✅ Landing: `landing/Lens.jsx` |
+| L9 | Before/after slider ("BNS 103 is murder. IPC 103 is not.") | Two fixed, stacked panes of real top-5 results, translation off vs on, revealed with `clip-path`; only the round handle drags (pointer capture, rAF); `role="slider"` with arrows, Shift, Page Up/Down, Home/End; key sections marked (IPC outlined, BNS filled) | ✅ Landing: `landing/TranslationSlider.jsx`; data `GET /landing/showcase` |
+| L10 | Four feature cards | Search (query + one result row), Ask (question + "Citations checked"), IPC ↔ BNS (collision), Citation check (trap T1 flagged); hover / focus: 3px lift, shadow-2, preview text steps to ink; tilt at most ~1.5° (mouse only, off for reduced motion) | ✅ Landing: `landing/FeatureCards.jsx` |
+| L11 | Consistency dots | 30 dots, Translation off / on segmented control, animates 4 → 24 (22ms stagger), caveat line; reduced motion static | ✅ Landing (the same visual returns in Phase 3's "How translation helps" popover): `landing/Evidence.jsx` (`ConsistencyDots`) |
+| L12 | Citation checker, on and off | Segmented control; real T1 (trap) and B1 answers; Caution and OK status lines; inline wavy flag on the invented citation; flagged list | ✅ Landing: `landing/Evidence.jsx` (`CitationChecker`) |
+| L13 | Close band | "Built for one corner of criminal law, and honest about it.", scope paragraph, Try it / Sign in | ✅ Landing: `pages/LandingPage.jsx` |
+| L14 | Footer line | The preview's "Design preview D…" note is preview-only; the real footer gets the scope / source line | ✅ Landing: `pages/LandingPage.jsx` (source line, no preview note) |
+| L15 | Field buttons and focus | Inverted pills on navy; field focus ring | ✅ Landing: `landing/landing.css` |
 
-Not in the previews but part of Phase 2: the **sign in and sign up** screens in the same world (today's login keeps working until then), and their error states (shape-plan 2.5 Error level).
+Not in the previews but part of Phase 2: the **sign in and sign up** screens in the same world, and their error states (shape-plan 2.5 Error level). ✅ Done: `pages/AuthPage.jsx`, `auth/AuthVisual.jsx`, `auth/roles.js`, `auth/auth.css`.
 
 ## App pages (`d/app.html`)
 
@@ -107,6 +107,6 @@ So that nothing is left without a phase, these come from the shape plan, not the
 | Ctrl+K quick jump (shape-plan 4.6.2, D11) | 3 |
 | Citation hover / focus preview in answers (4.6.3, D12) | 3 |
 | Fixing the answer heading levels and nested cards the detector reports today | 3 |
-| Sign in / sign up restyle and their errors | 2 |
+| Sign in / sign up restyle and their errors | 2 ✅ |
 | Upload, Compare and Counter-arguments page bodies: not in the previews; Phase 1 gave them PageHeader and tokens only. Suggested: Phase 3, alongside Search, since Compare and Counter-arguments are launched from it | 3 (proposed; to confirm) |
 | Dark mode polish (dark tokens exist, unused; the previews are light only) | after Phase 3 (not yet scheduled) |
