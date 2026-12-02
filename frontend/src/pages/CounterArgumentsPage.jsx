@@ -1,142 +1,149 @@
-import { useEffect, useState } from "react";
-import CachedNote from "../components/CachedNote.jsx";
-import LoadingSpinner from "../components/LoadingSpinner.jsx";
+import { useCallback, useEffect, useState } from "react";
 import { API_BASE, authFetch } from "../api";
+import { apiError, errorState } from "../apiErrors.js";
+import { reportResponses, useService } from "../serviceState.js";
 import PageHeader from "../components/PageHeader.jsx";
+import { ResultRow, SkeletonRows } from "../components/ResultParts.jsx";
+import { ErrorNotice, SavedNote, ServiceChip } from "../components/ServiceStatus.jsx";
+import StatusLine from "../components/StatusLine.jsx";
+import { splitCaseName } from "../utils/caseName.js";
 
-export default function CounterArgumentsPage({ caseNames, onBack }) {
+/**
+ * Counter-arguments (a flow launched from Search's case file): for each selected case, Gemini writes
+ * a search query for the opposite position, and the production retriever runs it. The rows are what
+ * that search returned; nothing checks that they actually oppose the case, and the page says so.
+ */
+export default function CounterArgumentsPage({ caseNames, onBack, onOpenSection }) {
+  const report = useService();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [results, setResults] = useState([]);
+  const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState({});
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function fetchCounterArguments() {
+  const load = useCallback(
+    async (isCancelled) => {
       setLoading(true);
-      setError("");
+      setError(null);
       setResults([]);
-
       try {
         const response = await authFetch(`${API_BASE}/documents/counter-arguments`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ case_names: caseNames }),
         });
-
-        if (!response.ok) {
-          const body = await response.json().catch(() => null);
-          const detail = body?.detail;
-          throw new Error(
-            typeof detail === "string"
-              ? detail
-              : `Failed to find counter-arguments (${response.status})`,
-          );
-        }
-
+        if (!response.ok) throw await apiError(response, "Counter-arguments failed");
         const data = await response.json();
-        if (!cancelled) {
-          setResults(Array.isArray(data.results) ? data.results : []);
-        }
+        if (isCancelled()) return;
+        const items = Array.isArray(data.results) ? data.results : [];
+        reportResponses(report, items);
+        setResults(items);
       } catch (err) {
-        if (!cancelled) {
-          setError(err.message || "Something went wrong.");
-        }
+        if (isCancelled()) return;
+        const state = errorState(err, "Counter-arguments could not be loaded.");
+        if (state.busy) report("busy");
+        setError(state);
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (!isCancelled()) setLoading(false);
       }
-    }
+    },
+    [caseNames, report]
+  );
 
-    fetchCounterArguments();
+  useEffect(() => {
+    let cancelled = false;
+    load(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [caseNames]);
+  }, [load, attempt]);
+
+  const count = caseNames.length;
 
   return (
-    <section className="lookup-page counter-arguments-page">
+    <section className="work counter-page">
       <PageHeader
         title="Counter-arguments"
-        titleExtra={
-          <span className="comparison-count-badge">
-            {caseNames.length} {caseNames.length === 1 ? "case" : "cases"}
-          </span>
-        }
-        purpose="Surface opposing precedents to stress-test supporting cases before relying on them."
+        purpose={`Precedent that may cut against ${count === 1 ? "the case" : `the ${count} cases`} in your case file, to test ${count === 1 ? "it" : "them"} before relying on ${count === 1 ? "it" : "them"}.`}
         back={{ label: "Back to results", onClick: onBack }}
+        aside={<ServiceChip />}
       />
 
       {loading && (
-        <LoadingSpinner label="Finding opposing precedents and counter-arguments…" />
+        <div>
+          <p className="wait-line" role="status">
+            Writing a search for the opposite position, then searching the collection…
+          </p>
+          <SkeletonRows count={3} />
+        </div>
       )}
 
       {error && (
-        <div className="comparison-error-state">
-          <p className="lookup-message lookup-error">{error}</p>
-          <button
-            type="button"
-            className="lookup-button lookup-button-outline lookup-button-sm"
-            onClick={onBack}
-          >
-            Back to search
-          </button>
-        </div>
+        <ErrorNotice
+          error={error}
+          what="Counter-arguments"
+          onRetry={() => setAttempt((n) => n + 1)}
+          extra={
+            <button type="button" className="btn-quiet btn-sm" onClick={onBack}>
+              Back to results
+            </button>
+          }
+        />
       )}
 
       {!loading && !error && results.length > 0 && (
-        <div className="counter-sections-list">
-          {results.map((item, index) => (
-            <section
-              key={item.case_name || index}
-              className="counter-case-group search-result-enter"
-              style={{ animationDelay: `${index * 80}ms` }}
-            >
-              <div className="counter-case-header">
-                <h2 className="counter-case-title">
-                  Counter-arguments for: <span>{item.case_name}</span>
+        <>
+          <StatusLine level="info">
+            Found by searching for the opposite position, ranked by keyword relevance (BM25). Not checked to actually
+            oppose the case: read each one before relying on it.
+          </StatusLine>
+          {results.map((item, groupIndex) => {
+            const headingId = `counter-h-${groupIndex}`;
+            const cases = Array.isArray(item.counter_cases) ? item.counter_cases : [];
+            return (
+              <section key={item.case_name || groupIndex} className="counter-group" aria-labelledby={headingId}>
+                <h2 id={headingId} className="block-title">
+                  <span className="counter-against">Against</span> {splitCaseName(item.case_name).title}
                 </h2>
                 {item.counter_query && (
-                  <p className="counter-query-meta">
-                    Searched: <span className="counter-query-text">{item.counter_query}</span>
+                  <p className="counter-query">
+                    <span className="counter-query-label">Searched for</span>{" "}
+                    <q className="counter-query-text">{item.counter_query}</q>
                   </p>
                 )}
-                <CachedNote response={item} what="Search query" />
-              </div>
+                <SavedNote response={item} what="search query" />
+                {cases.length > 0 ? (
+                  <ol className="result-list">
+                    {cases.map((cc) => (
+                      <ResultRow
+                        key={cc.case_name}
+                        result={cc}
+                        expanded={Boolean(expanded[`${groupIndex}:${cc.case_name}`])}
+                        onToggleExpand={() =>
+                          setExpanded((prev) => ({
+                            ...prev,
+                            [`${groupIndex}:${cc.case_name}`]: !prev[`${groupIndex}:${cc.case_name}`],
+                          }))
+                        }
+                        onOpenSection={onOpenSection}
+                      />
+                    ))}
+                  </ol>
+                ) : (
+                  <StatusLine level="notice" word="Nothing found.">
+                    That search returned no other judgment in the collection.
+                  </StatusLine>
+                )}
+              </section>
+            );
+          })}
+        </>
+      )}
 
-              {item.counter_cases && item.counter_cases.length > 0 ? (
-                <ul className="search-results counter-results-list">
-                  {item.counter_cases.map((cc) => (
-                    <li key={cc.case_name} className="search-result">
-                      <div className="search-result-header">
-                        <div className="search-result-heading-group">
-                          <h2>{cc.case_name}</h2>
-                        </div>
-                      </div>
-                      <p className="search-meta">
-                        {cc.court}
-                        {cc.year ? ` · ${cc.year}` : ""}
-                      </p>
-                      {cc.ipc_sections?.length > 0 && (
-                        <p className="search-sections">
-                          IPC: {cc.ipc_sections.join(", ")}
-                        </p>
-                      )}
-                      {cc.snippet && (
-                        <p className="search-snippet">{cc.snippet}</p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="lookup-message counter-empty-message">
-                  No clearly opposing precedent found in the current corpus for this case.
-                </p>
-              )}
-            </section>
-          ))}
-        </div>
+      {!loading && !error && results.length === 0 && (
+        <StatusLine level="notice" word="Nothing to show.">
+          The selected cases returned no results. Go back to the results and pick again.
+        </StatusLine>
       )}
     </section>
   );
