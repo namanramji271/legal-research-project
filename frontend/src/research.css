@@ -2098,3 +2098,654 @@ li.ev-sq:focus-visible {
 .chat-form .error-notice {
   margin: 0 0 0.6rem;
 }
+
+/* ══ Phase 3c: IPC ↔ BNS (preview D M1-M6; shape-plan 4.3) ═══════════════════════════════════════ */
+
+/* ── M1 Lookup: segmented code control, number field, Look up ─────────────────────────────── */
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.seg-btn {
+  min-width: 3.2rem;
+  padding: 0.45rem 0.8rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--ink-2);
+  font: 700 var(--t-sm) / 1.2 var(--f-ui);
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+
+.seg-btn:hover {
+  color: var(--ink);
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.seg-btn-bns[aria-pressed="true"] {
+  background: var(--bns);
+}
+
+.seg-btn-ipc[aria-pressed="true"] {
+  background: var(--ipc);
+}
+
+.seg-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.map-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 1.2rem;
+}
+
+.map-input {
+  flex: 0 0 8rem;
+  min-width: 0;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  color: var(--ink);
+  font: 700 1.1rem / 1.3 var(--f-ui);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.map-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.map-input[aria-invalid="true"] {
+  border-color: var(--caution);
+}
+
+.work .map-hint {
+  margin-top: -0.6rem;
+}
+
+.map-skeleton {
+  display: grid;
+  gap: 0.7rem;
+  max-width: 48rem;
+  margin: 0.4rem 0 1.4rem;
+}
+
+.map-result:focus {
+  outline: none;
+}
+
+/* ── M2 Collision: a Caution block with a full amber border ───────────────────────────────── */
+.map-collision {
+  margin: 0 0 1.4rem;
+}
+
+.map-collision .status-caution {
+  padding: 0.9rem 1.1rem;
+  border: 1.5px solid var(--caution);
+  background: color-mix(in oklab, var(--caution-tint) 70%, var(--paper-2));
+  font-size: var(--t-ui);
+}
+
+.map-collision-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.6rem 0;
+}
+
+.map-collision-row {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.map-collision-row dt,
+.map-collision-row dd {
+  margin: 0;
+}
+
+.map-collision-note {
+  margin: 0 0 0.6rem;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.map-collision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--t-sm);
+}
+
+.map-collision-actions .btn-quiet[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ── M3 Map line ──────────────────────────────────────────────────────────────────────────── */
+.map-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin: 0.4rem 0 0.9rem;
+}
+
+.map-line-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin: 0;
+  font-size: var(--t-h3);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.map-line-title .sec-plate {
+  font-size: 1.625rem;
+}
+
+.map-tag {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.map-tag.is-changed {
+  border-color: color-mix(in oklab, var(--bns) 40%, transparent);
+  background: var(--bns-tint);
+  color: var(--bns-ink);
+}
+
+.map-what {
+  max-width: 68ch;
+  margin: 0 0 1.4rem;
+}
+
+.map-summary {
+  margin: 0 0 0.4rem;
+  font: 400 var(--t-read) / var(--lh-read) var(--f-read);
+}
+
+.map-caption {
+  margin: 0.4rem 0 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+  font-family: var(--f-ui);
+}
+
+.map-summary .map-caption {
+  margin: 0;
+}
+
+/* ── Panels: M4, M5, M6 ───────────────────────────────────────────────────────────────────── */
+.map-grid2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.1rem;
+  margin: 0 0 1.1rem;
+}
+
+.map-panel {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.map-panel-title {
+  margin: 0 0 0.6rem;
+  font: 700 var(--t-ui) / 1.35 var(--f-ui);
+  letter-spacing: 0;
+}
+
+.yr-head {
+  margin: 0 0 0.5rem;
+  font-size: var(--t-ui);
+}
+
+.yr-chart {
+  display: block;
+  width: 100%;
+  height: 64px;
+  fill: var(--ipc);
+}
+
+.yr-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-cases {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-cases li {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.map-cases li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.map-case-title {
+  font: 600 1rem / 1.4 var(--f-read);
+  color: var(--ink);
+  text-align: left;
+}
+
+.map-case-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.map-case-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.map-case-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.map-case-meta {
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* M6 law-change slider */
+.law-change {
+  margin: 0 0 1.4rem;
+}
+
+.lc-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.lc-range {
+  width: 100%;
+  margin: 0.7rem 0;
+  accent-color: var(--bns);
+}
+
+.lc-range:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.lc-text {
+  max-width: 68ch;
+  margin: 0.4rem 0;
+  font: 400 var(--t-read) / var(--lh-read) var(--f-read);
+}
+
+.lc-text del,
+.lc-text ins {
+  border-radius: 2px;
+  transition: background-color 220ms ease-out, color 220ms ease-out;
+}
+
+.lc-removed {
+  color: var(--ipc);
+  background: var(--ipc-tint);
+  text-decoration: line-through 1.5px;
+}
+
+.lc-text[data-end="ipc"] .lc-removed {
+  color: inherit;
+  background: none;
+  text-decoration: none;
+}
+
+.lc-added {
+  color: var(--bns-ink);
+  background: var(--bns-tint);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lc-status {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+/* Official texts: IPC left, BNS right; on a phone one at a time. */
+.map-texts {
+  margin: 0 0 1.4rem;
+}
+
+.map-texts-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.map-texts-toggle {
+  display: none;
+}
+
+.map-texts-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.1rem;
+  margin-top: 0.6rem;
+}
+
+.map-text {
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.map-texts-single .map-text {
+  max-width: 48rem;
+}
+
+.map-text-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.5rem;
+  margin: 0 0 0.6rem;
+  font: 700 var(--t-ui) / 1.35 var(--f-ui);
+}
+
+.map-statute {
+  font: 400 var(--t-read) / var(--lh-read) var(--f-read);
+  overflow-wrap: anywhere;
+}
+
+.diff-removed {
+  color: var(--ipc);
+  background: var(--ipc-tint);
+  text-decoration: line-through 1.5px;
+}
+
+.diff-added {
+  color: var(--bns-ink);
+  background: var(--bns-tint);
+  text-decoration: none;
+}
+
+.map-illustrations {
+  margin-top: 0.7rem;
+  font: 400 0.95rem / 1.55 var(--f-read);
+}
+
+.map-illustrations summary {
+  font: 700 var(--t-sm) / 1.4 var(--f-ui);
+  cursor: pointer;
+}
+
+.map-illustrations ul {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+}
+
+/* ── Empty state: the renumbering overview ────────────────────────────────────────────────── */
+.map-overview {
+  margin: 0.6rem 0 1rem;
+}
+
+.ov-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0 0 1rem;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+
+.ov-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.ov-key {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.2rem;
+  padding: 0.1rem 0.3rem;
+  border-radius: var(--r-small);
+  font-weight: 700;
+}
+
+.ov-key-ipc {
+  border: 1.5px solid var(--ipc);
+  color: var(--ipc);
+}
+
+.ov-key-bns {
+  border: 1.5px solid var(--bns);
+  background: var(--bns);
+  color: var(--paper-2);
+}
+
+.ov-key-collision {
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+}
+
+.ov-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem 2rem;
+}
+
+.ov-block {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+}
+
+.ov-block-label {
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.ov-pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-pair {
+  display: grid;
+  justify-items: center;
+}
+
+.ov-num {
+  position: relative;
+  min-width: 3.1rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.35rem;
+  border-radius: var(--r-small);
+  font: 700 var(--t-sm) / 1 var(--f-ui);
+  font-variant-numeric: tabular-nums lining-nums;
+  cursor: pointer;
+  transition: background-color 140ms ease-out, color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.ov-num-ipc {
+  border: 1.5px solid var(--ipc);
+  background: var(--paper-2);
+  color: var(--ipc);
+}
+
+.ov-num-bns {
+  border: 1.5px solid var(--bns);
+  background: var(--bns);
+  color: var(--paper-2);
+}
+
+.ov-num-ipc:hover,
+.ov-num-ipc.is-pair {
+  background: var(--ipc);
+  color: var(--paper-2);
+}
+
+.ov-num-bns:hover,
+.ov-num-bns.is-pair {
+  background: var(--bns-ink);
+}
+
+.ov-num.is-twin {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--caution);
+}
+
+.ov-num.is-current {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
+}
+
+.ov-num:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* The collision mark: an amber diamond on the number's corner (shape + colour + the label). */
+.ov-mark {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.3rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 1.5px solid var(--paper);
+  background: var(--caution);
+  transform: rotate(45deg);
+}
+
+.ov-key-collision .ov-mark {
+  position: static;
+  display: block;
+  border-color: var(--caution);
+}
+
+.ov-link {
+  display: block;
+  width: 2px;
+  height: 0.9rem;
+  background: var(--ink-3);
+  transform-origin: top;
+}
+
+.ov-link.is-pair {
+  background: var(--ink);
+}
+
+.map-overview.is-drawing .ov-link {
+  animation: ov-draw 420ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i), 18) * 40ms);
+}
+
+@keyframes ov-draw {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.ov-caption {
+  min-height: 1.5em;
+  margin: 0.9rem 0 0;
+  font-size: var(--t-sm);
+  color: var(--ink);
+}
+
+.work .map-not-in {
+  max-width: 48rem;
+}
+
+@media (max-width: 52rem) {
+  .map-grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .map-texts-toggle {
+    display: block;
+  }
+
+  .map-texts-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map-text:not(.is-active) {
+    display: none;
+  }
+
+  .map-collision-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.15rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-overview.is-drawing .ov-link {
+    animation: none;
+  }
+
+  .lc-text del,
+  .lc-text ins,
+  .ov-num,
+  .seg-btn {
+    transition: none;
+  }
+}
