@@ -10,6 +10,7 @@ import LoginPage from "./pages/LoginPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
 import ComparisonPage from "./pages/ComparisonPage.jsx";
 import CounterArgumentsPage from "./pages/CounterArgumentsPage.jsx";
+import HowItWorksPage from "./pages/HowItWorksPage.jsx";
 import "./App.css";
 
 /** Where a role starts after login, and where it goes when sent away from a page it can't use
@@ -26,6 +27,7 @@ const PAGE_TITLES = {
   upload: "Upload",
   compare: "Compare",
   "counter-arguments": "Counter-arguments",
+  "how-it-works": "How it works",
 };
 
 
@@ -47,6 +49,7 @@ function App() {
   const [searchHasSearched, setSearchHasSearched] = useState(false);
   // A case opened from the mapping page: {caseName, query}; SearchPage runs the query and highlights it.
   const [searchFocus, setSearchFocus] = useState(null);
+  const [howItWorksAnchor, setHowItWorksAnchor] = useState("");
 
   const isLawyerOrJudge = auth?.role === "lawyer" || auth?.role === "judge";
 
@@ -58,7 +61,10 @@ function App() {
     document.title = pageTitle(PAGE_TITLES[activePage]);
   }, [auth, authView, activePage]);
 
-  function handleNavigate(page) {
+  function handleNavigate(target) {
+    // "how-it-works#search" opens How it works at that method note.
+    const [page, anchor = ""] = target.split("#");
+    setHowItWorksAnchor(anchor);
     if ((page === "search" || page === "upload") && !isLawyerOrJudge) {
       setActivePage(landingPageFor(auth?.role));
       return;
@@ -182,6 +188,8 @@ function App() {
         return <QuestionPage auth={auth} />;
       case "upload":
         return <DocumentUploadPage auth={auth} />;
+      case "how-it-works":
+        return <HowItWorksPage anchor={howItWorksAnchor} />;
       default:
         return page === landingPage ? null : renderPage(landingPage);
     }
