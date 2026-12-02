@@ -9,7 +9,16 @@ import TranslationSlider from "../landing/TranslationSlider.jsx";
 import useLandingData from "../landing/useLandingData.js";
 import "../landing/landing.css";
 
-function Actions({ onSignIn, onSignUp }) {
+function Actions({ onSignIn, onSignUp, signedIn }) {
+  if (signedIn) {
+    return (
+      <div className="lp-cta">
+        <button type="button" className="lp-btn" onClick={signedIn.onBack}>
+          {signedIn.label}
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="lp-cta">
       <button type="button" className="lp-btn" onClick={onSignUp}>
@@ -45,21 +54,38 @@ function Row({ id, cite, gloss, title, lede, children }) {
  * texts (/mapping/all, /mapping/detail), the fixed showcase (/landing/showcase) and the recorded
  * evaluation numbers (evidence.js). Nothing here needs an account.
  */
-export default function LandingPage({ onSignIn, onSignUp, onOpenSection }) {
+export default function LandingPage({ onSignIn, onSignUp, onOpenSection, signedIn = null }) {
   const data = useLandingData();
 
   return (
     <div className="lp">
       <div className="lp-field">
         <header className="lp-wrap lp-top">
-          <span className="lp-wordmark">{APP_NAME}</span>
+          <a
+            className="lp-wordmark"
+            href="#top"
+            onClick={(event) => {
+              event.preventDefault();
+              window.scrollTo({ top: 0 });
+            }}
+          >
+            {APP_NAME}
+          </a>
           <nav className="lp-top-actions" aria-label="Account">
-            <button type="button" className="lp-btn lp-btn-quiet" onClick={onSignIn}>
-              Sign in
-            </button>
-            <button type="button" className="lp-btn" onClick={onSignUp}>
-              Create account
-            </button>
+            {signedIn ? (
+              <button type="button" className="lp-btn" onClick={signedIn.onBack}>
+                {signedIn.label}
+              </button>
+            ) : (
+              <>
+                <button type="button" className="lp-btn lp-btn-quiet" onClick={onSignIn}>
+                  Sign in
+                </button>
+                <button type="button" className="lp-btn lp-btn-create" onClick={onSignUp}>
+                  Create account
+                </button>
+              </>
+            )}
           </nav>
         </header>
 
@@ -70,9 +96,14 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenSection }) {
               {APP_NAME} searches Supreme Court judgments on murder, culpable homicide and private defence. It turns BNS
               section numbers into the IPC numbers those judgments use, and checks every case an answer cites.
             </p>
-            <Actions onSignIn={onSignIn} onSignUp={onSignUp} />
+            <Actions onSignIn={onSignIn} onSignUp={onSignUp} signedIn={signedIn} />
             <TracingHero mapping={data.mapping} detail={data.detail302} />
-            <SectionBox mapping={data.mapping} onOpenSection={onOpenSection} onRetry={() => data.reload(["mapping"])} />
+            <SectionBox
+              mapping={data.mapping}
+              onOpenSection={onOpenSection}
+              onRetry={() => data.reload(["mapping"])}
+              signedIn={Boolean(signedIn)}
+            />
           </section>
 
           <div className="lp-paper">
@@ -173,7 +204,7 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenSection }) {
             answered from memory. Search ranks by keywords (BM25), which scored {SEARCH_EVAL.metric}{" "}
             {SEARCH_EVAL.bm25} on {SEARCH_EVAL.questions} hand-judged questions.
           </p>
-          <Actions onSignIn={onSignIn} onSignUp={onSignUp} />
+          <Actions onSignIn={onSignIn} onSignUp={onSignUp} signedIn={signedIn} />
           <p className="lp-foot">
             Judgments from {CORPUS.sourceDatasets} ({CORPUS.passages} passages). Official IPC and BNS texts from India
             Code. {EVAL_FOOTNOTE}

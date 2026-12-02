@@ -46,6 +46,8 @@ function App() {
   // A section picked in the landing box: opened on the IPC <-> BNS page right after sign-in.
   const [pendingLookup, setPendingLookup] = useState(null);
   const [mappingInitial, setMappingInitial] = useState(null);
+  // Logged in: the wordmark opens the public landing page without logging out.
+  const [landingOpen, setLandingOpen] = useState(false);
   const [activePage, setActivePage] = useState(() => landingPageFor(auth?.role));
   const [compareNames, setCompareNames] = useState([]);
   const [counterArgumentNames, setCounterArgumentNames] = useState([]);
@@ -63,17 +65,18 @@ function App() {
       document.title = pageTitle(PUBLIC_TITLES[publicView]);
       return;
     }
-    document.title = pageTitle(PAGE_TITLES[activePage]);
-  }, [auth, publicView, activePage]);
+    document.title = pageTitle(landingOpen ? PUBLIC_TITLES.landing : PAGE_TITLES[activePage]);
+  }, [auth, publicView, activePage, landingOpen]);
 
   // Each public view starts at the top of the page.
   useEffect(() => {
-    if (!auth) window.scrollTo(0, 0);
-  }, [auth, publicView]);
+    if (!auth || landingOpen) window.scrollTo(0, 0);
+  }, [auth, publicView, landingOpen]);
 
   function handleNavigate(target) {
     // "how-it-works#search" opens How it works at that method note.
     const [page, anchor = ""] = target.split("#");
+    if (page === "mapping") setMappingInitial(null);
     setHowItWorksAnchor(anchor);
     if ((page === "search" || page === "upload") && !isLawyerOrJudge) {
       setActivePage(landingPageFor(auth?.role));
@@ -126,7 +129,9 @@ function App() {
   function handleLogout() {
     localStorage.removeItem("auth");
     setAuth(null);
-    setPublicView("landing");
+    setLandingOpen(false);
+    // Logout goes to Sign in, which links to Create account and back to the landing page.
+    setPublicView("login");
     setPendingLookup(null);
     setMappingInitial(null);
     setCompareNames([]);
@@ -165,6 +170,25 @@ function App() {
   }
 
   const landingPage = landingPageFor(auth?.role);
+
+  if (landingOpen) {
+    return (
+      <LandingPage
+        signedIn={{
+          label: `Back to ${PAGE_TITLES[landingPage]}`,
+          onBack: () => {
+            setLandingOpen(false);
+            setActivePage(landingPage);
+          },
+        }}
+        onOpenSection={(lookup) => {
+          setMappingInitial(lookup);
+          setLandingOpen(false);
+          setActivePage("mapping");
+        }}
+      />
+    );
+  }
 
   function renderPage(page) {
     if ((page === "search" || page === "upload") && !isLawyerOrJudge) {
@@ -239,6 +263,7 @@ function App() {
         onNavigate={handleNavigate}
         auth={auth}
         onLogout={handleLogout}
+        onHome={() => setLandingOpen(true)}
       />
       <div className="app-content">
         <main className="app-main">
