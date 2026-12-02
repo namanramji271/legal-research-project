@@ -2749,3 +2749,204 @@ li.ev-sq:focus-visible {
     transition: none;
   }
 }
+
+/* ── Ctrl+K quick jump (shape-plan 4.6.2, D11) ────────────────────────────────────────────── */
+.sidebar-jump {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 2.5rem;
+  margin: 0 0 1rem;
+  padding: 0.45rem 0.6rem 0.45rem 0.7rem;
+  border: 1px solid color-mix(in oklab, var(--on-field-2) 45%, transparent);
+  border-radius: var(--radius);
+  background: var(--field-2);
+  color: var(--on-field-2);
+  font: 600 var(--t-ui) / 1.2 var(--f-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease-out, color 160ms ease-out;
+}
+
+.sidebar-jump:hover {
+  border-color: var(--on-field-2);
+  color: var(--on-field);
+}
+
+.sidebar-jump:focus-visible {
+  outline: 2px solid var(--field-focus);
+  outline-offset: 2px;
+}
+
+.sidebar-jump .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+}
+
+.sidebar-jump-text {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.sidebar-kbd,
+.qj-dialog kbd {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: var(--r-small);
+  font: 700 var(--t-xs) / 1.3 var(--f-ui);
+  white-space: nowrap;
+}
+
+.sidebar-kbd {
+  border-color: color-mix(in oklab, var(--on-field-2) 55%, transparent);
+}
+
+.sidebar-jump-icon {
+  margin: 0 auto 1rem;
+}
+
+.qj-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: 12vh 1rem 1rem;
+  background: color-mix(in oklab, var(--field) 42%, transparent);
+  animation: qj-fade 140ms ease-out both;
+}
+
+.qj-dialog {
+  display: grid;
+  width: min(38rem, 100%);
+  max-height: 76vh;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-popover);
+  background: var(--paper-2);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+}
+
+.qj-field {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.qj-field .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  color: var(--ink-2);
+}
+
+.qj-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 1.05rem / 1.4 var(--f-ui);
+}
+
+.qj-input:focus {
+  outline: none;
+}
+
+.qj-field:focus-within {
+  box-shadow: inset 0 -2px 0 var(--focus);
+}
+
+.qj-esc {
+  color: var(--ink-2);
+}
+
+.qj-list {
+  margin: 0;
+  padding: 0.4rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.qj-option {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.qj-option.is-active {
+  background: var(--paper-3);
+  box-shadow: inset 0 0 0 1.5px var(--ink-3);
+}
+
+.qj-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.qj-hint {
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.qj-collision {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--caution-ink);
+}
+
+.qj-empty {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  color: var(--ink-2);
+}
+
+.qj-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+  padding: 0.55rem 1rem;
+  border-top: 1px solid var(--rule);
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+
+@keyframes qj-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 40rem) {
+  .qj-backdrop {
+    padding-top: 0.75rem;
+  }
+
+  .qj-foot {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qj-backdrop {
+    animation: none;
+  }
+}

@@ -292,15 +292,30 @@ async function postImage(file) {
 
 const IMAGE_TYPES = ["jpg", "jpeg", "png"];
 
-export default function QuestionPage({ auth, onNavigate, onOpenSection }) {
+/**
+ * A question handed over from Ctrl+K ({ text }): it is put in the field and focused, never sent
+ * (no Gemini call happens until the user presses Ask). Keyed on the object, so the same text
+ * handed over twice fills the field twice.
+ */
+function usePrefill(prefill, setValue, inputRef) {
+  const handled = useRef(null);
+  useEffect(() => {
+    if (!prefill || handled.current === prefill) return;
+    handled.current = prefill;
+    setValue(prefill.text);
+    inputRef.current?.focus();
+  }, [prefill, setValue, inputRef]);
+}
+
+export default function QuestionPage({ auth, onNavigate, onOpenSection, prefill = null }) {
   const role = auth?.role || "lawyer";
-  if (role === "student") return <StudentChat onNavigate={onNavigate} onOpenSection={onOpenSection} />;
-  return <SingleAsk role={role} onNavigate={onNavigate} onOpenSection={onOpenSection} />;
+  if (role === "student") return <StudentChat onNavigate={onNavigate} onOpenSection={onOpenSection} prefill={prefill} />;
+  return <SingleAsk role={role} onNavigate={onNavigate} onOpenSection={onOpenSection} prefill={prefill} />;
 }
 
 /* ── Lawyer, judge and public: one answer ───────────────────────────────────────────────── */
 
-function SingleAsk({ role, onNavigate, onOpenSection }) {
+function SingleAsk({ role, onNavigate, onOpenSection, prefill }) {
   const plain = role === "public";
   const report = useService();
   const speech = useSpeech();
@@ -315,6 +330,7 @@ function SingleAsk({ role, onNavigate, onOpenSection }) {
   const abortRef = useRef(null);
   const requestRef = useRef(0);
   const voice = useVoiceInput((text) => setQuestion((prev) => (prev ? `${prev} ${text}` : text)));
+  usePrefill(prefill, setQuestion, inputRef);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -553,7 +569,7 @@ function ImageExplain() {
 
 /* ── Student: a conversation ────────────────────────────────────────────────────────────── */
 
-function StudentChat({ onNavigate, onOpenSection }) {
+function StudentChat({ onNavigate, onOpenSection, prefill }) {
   const report = useService();
   const speech = useSpeech();
   const idPrefix = useId().replace(/:/g, "");
@@ -566,6 +582,7 @@ function StudentChat({ onNavigate, onOpenSection }) {
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
   const voice = useVoiceInput((text) => setInput((prev) => (prev ? `${prev} ${text}` : text)));
+  usePrefill(prefill, setInput, inputRef);
 
   useEffect(() => {
     if (turns.length > 0 || loading) {
