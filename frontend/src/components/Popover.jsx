@@ -56,6 +56,7 @@ function sameLayout(a, b) {
  * - Below 640px the panel is a bottom sheet (CSS: .popover-panel at small widths).
  * `placement`: the preferred side, "below" (default) or "side" (beside the sidebar), or "inline"
  * (opens in the flow under the trigger; used inside the phone menu sheet).
+ * `mountOnOpen`: the body mounts on each open, so an evidence visual plays once per open (X6).
  */
 export default function Popover({
   title,
@@ -64,6 +65,7 @@ export default function Popover({
   triggerLabel,
   placement = "below",
   className = "",
+  mountOnOpen = false,
   children,
 }) {
   const [open, setOpen] = useState(false);
@@ -162,7 +164,7 @@ export default function Popover({
         <h2 id={titleId} className="popover-title" tabIndex={-1} ref={headingRef}>
           {title}
         </h2>
-        <div className="popover-body">{children}</div>
+        <div className="popover-body">{(!mountOnOpen || open) && children}</div>
       </div>
     </div>
   );
