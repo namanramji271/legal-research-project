@@ -1,9 +1,11 @@
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { SectionChip } from "../components/SectionChip.jsx";
 import StatusLine from "../components/StatusLine.jsx";
+import { prefersReducedMotion } from "./motion.js";
 import { coverageText, lookUpSection } from "./sectionLookup.js";
 
 const EXAMPLES = ["103", "302", "304A", "34"];
+const SETTLE_MS = 250; // results follow the typing once it pauses
 
 /**
  * L6, "Try a section number" (shape-plan 4.6.1). Rows come from GET /mapping/all (`mapping`), so the
@@ -11,12 +13,25 @@ const EXAMPLES = ["103", "302", "304A", "34"];
  * the IPC <-> BNS page after sign-in (`onOpenSection`). The answer panel keeps a fixed minimum height
  * and swaps in place, announced once through a polite, atomic live region.
  */
-export default function SectionBox({ mapping, onOpenSection, onRetry }) {
+export default function SectionBox({ mapping, onOpenSection, onRetry, signedIn = false }) {
   const [value, setValue] = useState("103");
+  // The answer follows `value` ~250ms after the last keystroke (or pill), then fades in; with
+  // reduced motion it follows at once and the global rule removes the fade.
+  const [shown, setShown] = useState("103");
   const inputRef = useRef(null);
   const id = useId();
   const ready = mapping.status === "ready";
-  const result = useMemo(() => (ready ? lookUpSection(value, mapping.data) : null), [ready, value, mapping.data]);
+  const result = useMemo(() => (ready ? lookUpSection(shown, mapping.data) : null), [ready, shown, mapping.data]);
+
+  useEffect(() => {
+    if (value === shown) return undefined;
+    if (prefersReducedMotion()) {
+      setShown(value);
+      return undefined;
+    }
+    const timer = setTimeout(() => setShown(value), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [value, shown]);
   const coverage = ready ? coverageText(mapping.data.rows) : "IPC homicide and private-defence sections";
 
   function fill(number) {
@@ -79,13 +94,17 @@ export default function SectionBox({ mapping, onOpenSection, onRetry }) {
             The section table is served by the LexBridge server, which isn’t answering at the moment.
           </StatusLine>
         )}
-        {result && <SectionResult result={result} onOpenSection={onOpenSection} />}
+        {result && (
+          <div className="lp-secbox-result" key={shown}>
+            <SectionResult result={result} onOpenSection={onOpenSection} signedIn={signedIn} />
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-function SectionResult({ result, onOpenSection }) {
+function SectionResult({ result, onOpenSection, signedIn }) {
   if (result.kind === "empty") {
     return <p className="lp-secbox-wait">Type a section number, or pick an example.</p>;
   }
@@ -130,7 +149,7 @@ function SectionResult({ result, onOpenSection }) {
                   type="button"
                   className="lp-secbox-link"
                   onClick={() => onOpenSection({ code: line.code, section: line.section })}
-                  aria-label={`${line.code} ${line.section} is ${line.other} ${line.otherSection}: open in IPC ↔ BNS (sign in first)`}
+                  aria-label={`${line.code} ${line.section} is ${line.other} ${line.otherSection}: open in IPC ↔ BNS${signedIn ? "" : " (sign in first)"}`}
                 >
                   <SectionChip code={line.code} number={line.section} />
                   <span className="sec-badge-arrow" aria-hidden="true">→</span>

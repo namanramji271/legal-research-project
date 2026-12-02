@@ -115,6 +115,9 @@
   padding-bottom: 1.2rem;
 }
 .lp-wordmark {
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--r-small);
   font-weight: 800;
   font-size: 1.35rem;
   letter-spacing: -0.03em;
@@ -1251,7 +1254,7 @@
   }
 }
 @media (max-width: 420px) {
-  .lp-top-actions .lp-btn:not(.lp-btn-quiet) {
+  .lp-top-actions .lp-btn-create {
     display: none;
   }
 }
@@ -1275,4 +1278,33 @@
 .lp-flagged .status-mark {
   grid-row: 1;
   margin-top: 0.2rem;
+}
+
+/* section box: the new answer settles in once typing pauses (reduced motion: the global rule makes it instant) */
+.lp-secbox-result {
+  animation: lp-settle 220ms ease-out;
+}
+@keyframes lp-settle {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Popovers on the landing page keep their own compact title (not the section-heading scale). */
+.lp .popover-title {
+  margin: 0 2.2rem 0.5rem 0;
+  max-width: none;
+  font-size: var(--t-ui);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+.lp .popover-title:focus-visible {
+  outline: none;
+}
+.lp .popover-body p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink);
 }
