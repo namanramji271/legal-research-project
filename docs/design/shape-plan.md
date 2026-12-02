@@ -1,9 +1,9 @@
 # Shape plan: app shell, shared components, and the demo pages
 
-Status: **confirmed direction (rev 3: public landing page, LexBridge provisional, D7 endpoint)**. No code. Branch `design/foundation`.
+Status: **confirmed direction (rev 4: visual world chosen as direction D, three interactive elements added)**. No code. Branch `design/foundation`.
 Source of product truth: [`PRODUCT.md`](../../PRODUCT.md). Read alongside the current code in `frontend/src/`.
 
-This plan decides **structure, hierarchy, states and interaction**. It does not decide the visual world (type, palette, materials). That comes next, through `/impeccable` new-work, and gets recorded in `DESIGN.md`. Where this plan says "accent", "warning tone" or "quiet", it means a role, not a colour.
+This plan decides **structure, hierarchy, states and interaction**. It does not decide the visual world (type, palette, materials): that is direction D, recorded in [`DESIGN.md`](../../DESIGN.md). Where this plan says "accent", "warning tone" or "quiet", it means a role, not a colour.
 
 **Mode:** every surface here is **Operate** (lawyers and judges finishing a task), and the long legal text inside them is **Read**. The "How it works" page is a quiet **Read** page. Nothing is Persuade: no marketing hero, no decorative stagger, no icon tiles, **no stats dashboard**.
 
@@ -364,6 +364,65 @@ The landing page is the one place where the design may be bolder and more animat
 
 **Rules:** no stock photos, no photos of people, and no gavels, scales or marble. Visuals are made from the project's own material: statute text, section numbers, case metadata and evaluation counts. No testimonials, user counts or adoption claims (PRODUCT.md).
 
+### 4.6 Interactive elements (rev 4)
+
+Three small interactions, each answering a question users actually ask. Each one keeps the status system (2.1): a collision is always Caution, "not in this tool" is always Notice.
+
+#### 4.6.1 "Try a section number" box (landing, no login)
+
+**Built in the preview:** `docs/design/directions/d/landing.html`, under the hero.
+
+- **What it does:** type a number (for example `103`) and see, as you type, what it means in **each** code. That is one line per code: "IPC 103 = When right of private defence of property extends to causing death", "BNS 103(1) = Punishment for murder".
+  - When both codes use the number for different offences, a **Caution** line says so first ("Collision: section 103 means different things in the two codes.").
+  - Each line ends with the IPC → BNS (or BNS → IPC) badge, which links to that section's IPC ↔ BNS page.
+- **Data:** the same rows `GET /mapping/all` serves (D2): 18 CSV mappings plus the 2 confirmed extras.
+  - A number is matched against each code separately, so `103` finds IPC 103 and BNS 103(1).
+  - A number outside the tool's mapping gets a **Notice**: "Section 200 is not among the 20 sections this tool maps (IPC 299–304A, 96–106, 34 and 149)."
+  - Input that isn't a section number gets a plain hint. No request is made, no login is needed, and no search runs.
+- **Accessibility:**
+  - It is a real `<form role="search">` with a visible label, and it says what it covers in a hint linked by `aria-describedby`.
+  - The result sits in an `aria-live="polite"`, `aria-atomic` region, so the whole result is read once it settles.
+  - Example numbers are buttons that fill the field and return focus to it.
+  - The collision is a word plus a "!" mark, never colour alone. IPC chips are outlined and BNS chips filled, both labelled.
+  - The links name their destination ("IPC 103 is BNS 41: open in IPC ↔ BNS").
+- **Reduced motion:** nothing animates. The result swaps in place, and the result card has a minimum height so the page doesn't jump.
+
+#### 4.6.2 Ctrl+K quick jump (app, every role)
+
+**Real build only.**
+
+- **What it does:** Ctrl+K (⌘K on macOS), or a visible "Jump to…" button in the sidebar, opens a palette. Typing:
+  - `IPC 302` / `BNS 105` / a bare number → that section's IPC ↔ BNS detail. A bare colliding number shows **both** destinations, each with its code, plus the Caution word "collision".
+  - A case name → Search with that name, with exact name matches first. It reads the existing search endpoint; there is no new index.
+  - A question (anything ending in "?" or starting with what/when/how/is/can) → Ask, with the text prefilled, **not** submitted.
+- **Roles:** the palette only lists destinations the role can open.
+  - Search is for lawyers and judges.
+  - Ask and IPC ↔ BNS are for every role.
+  - For students and the public, a case name goes to Ask ("Ask about <case>") instead of Search.
+  - It never offers a route the server would refuse.
+- **Accessibility:**
+  - It follows the combobox pattern: an input with `role="combobox"`, `aria-expanded` and `aria-activedescendant`, and a `role="listbox"` of options.
+  - ↑/↓ move, Enter opens, Esc closes and returns focus to whatever had it before.
+  - It is a modal dialog with focus kept inside while open, because it does take over the screen.
+  - Each option says where it goes ("Open IPC 302 in IPC ↔ BNS").
+  - The shortcut is shown on the sidebar button, and the button itself works by mouse and touch.
+- **Reduced motion:** it opens and closes without scale or slide; the normal version is a ≤150ms opacity fade.
+
+#### 4.6.3 Citation preview in Q&A answers
+
+**Real build only.**
+
+- **What it does:** each case cited in an answer (already marked by the renderer) gets a preview on hover **and** keyboard focus.
+  - It shows: case name, court · year, the IPC sections with their IPC → BNS badges (2.2), and "Go to source", which scrolls to and focuses that judgment in "Judgments this answer used".
+  - The data is the answer's own `sources` metadata. Nothing is fetched and nothing is re-checked.
+- **Unverified citations** never get a reassuring preview. They keep their Caution marking and footnote (2.1), and the preview only says "Not found in the retrieved judgments".
+- **Accessibility:**
+  - The cited case is a focusable button with `aria-describedby` pointing at the preview, so the preview content is announced.
+  - The preview opens on focus or hover after about 150ms, stays open while the pointer is over it, and closes on Esc or blur.
+  - It never hides text the reader needs, and works on touch by tap (tap again or tap outside to close).
+  - It is not an evidence popover (2.6). It holds facts about one case, not a claim about the system.
+- **Reduced motion:** no fade; it appears and disappears instantly.
+
 ## 5. Constraints this plan respects
 
 - No change to legal or statute text, eval numbers, caveats, or the citation checker. Inline marking of unverified citations reads the checker's output; it doesn't re-check.
@@ -381,15 +440,18 @@ The landing page is the one place where the design may be bolder and more animat
 | D3 | Accurate pipeline text (BM25, not MiniLM/ChromaDB; no "semantic retrieval" claim) | **Approved** |
 | D4 | Per-question QA summary committed: `backend/eval/results/qa_check_v2_summary.json` (`1f1e47f`, counts only, no question or answer text, source SHA-256 recorded) | **Done** |
 | D5 | No Dashboard; landing pages: lawyer/judge → Search, student/public → Ask; evidence in context; quiet How it works page | **Approved (rev 2)** |
-| D6 | Visual world (type, palette, materials replacing Inter and grey/slate) via `/impeccable` new-work → `DESIGN.md` | **Next step** |
+| D6 | Visual world (type, palette, materials replacing Inter and grey/slate) via `/impeccable` new-work → `DESIGN.md` | **Done: direction D** (`docs/design/directions/d/`, recorded in `DESIGN.md`) |
 | D7 | The frontend reads the QA summary through a **small read-only endpoint** (e.g. `GET /evidence/qa-check`) that returns `backend/eval/results/qa_check_v2_summary.json` as is. Vite `fs.allow` is not widened | **Approved** |
 | D8 | Product name "LexBridge", **provisional**, in one constant (`frontend/src/brand.js` `APP_NAME`, also the tab title); no logo image yet | **Approved** |
 | D9 | Public landing page before login; after login, straight into the tool by role | **Approved (rev 3)** |
+| D10 | Landing "Try a section number" box (4.6.1), reading the `GET /mapping/all` data, no login | **Approved (rev 4)**, built in preview D |
+| D11 | Ctrl+K quick jump (4.6.2), role-aware, keyboard-first | **Approved (rev 4)**, real build only |
+| D12 | Citation hover/focus preview in Q&A answers (4.6.3) | **Approved (rev 4)**, real build only |
 
 ## 7. Suggested build order (after D6)
 
-1. Visual world + `DESIGN.md` (three static previews in `docs/design/directions/`; pick one).
+1. ~~Visual world + `DESIGN.md`~~: done, direction D (previews A–D in `docs/design/directions/`).
 2. Tokens + shell: sidebar, footer scope popover, How it works link, page header, service chip, role landing pages, Dashboard removed.
 3. Shared parts: status system, EvidencePopover, section chip/badge, match meter.
 4. Backend additions D1 and D2, with tests (separate `feat/` commits).
-5. Search → Q&A → Mapping → How it works, one commit per page, each checked with build, lint and pytest, plus a screenshot at laptop and phone widths, with reduced motion on and off.
+5. Search → Q&A → Mapping → How it works, then the landing page with the section-number box (4.6.1), Ctrl+K (4.6.2) and the citation preview (4.6.3), one commit per page or element, each checked with build, lint and pytest, plus a screenshot at laptop and phone widths, with reduced motion on and off.
