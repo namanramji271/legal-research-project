@@ -2494,6 +2494,22 @@ li.ev-sq:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* A note from mapping_summaries case_notes, e.g. Mithu on IPC 303: "Struck down s.303". */
+.map-case-note {
+  justify-self: start;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--caution-ink);
+  background: var(--caution-tint);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+}
+
+/* Legal status of a pair (struck down / not in force), above the redline. */
+.map-status {
+  margin: 0 0 1.2rem;
+}
+
 /* M6: the official texts as a redline (Track changes): IPC | Changes | BNS, Previous / Next change */
 .redline {
   margin: 0 0 1.4rem;

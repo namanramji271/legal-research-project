@@ -9,6 +9,7 @@ import {
   CodeToggle,
   CollisionCaution,
   MapLine,
+  LegalStatus,
   NoCases,
   MappingOverview,
   NotInTool,
@@ -228,8 +229,9 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
 
           {mapping && (
             <>
-              {/* Order: plates and map line, the redline, what changed, the cases chart, top cases. */}
+              {/* Order: plates and map line, legal status, the redline, what changed, the cases chart, top cases. */}
               <MapLine mapping={mapping} changed={result.changed} diff={result.diff} lookedUp={current} />
+              <LegalStatus summary={result.summary} />
               <Redline result={result} />
               <WhatChanged summary={result.summary} notes={mapping.notes} />
               {result.cases?.count === 0 ? (

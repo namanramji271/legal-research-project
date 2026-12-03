@@ -85,3 +85,17 @@ export const V1 = {
 
 export const EVAL_FOOTNOTE =
   "Evaluated December 2026 on corpus v2; details in backend/eval/gold_v2/ and the QA check report.";
+
+// Official places to go next (checked 2026-12-03, fix/legal-trust).
+// - BNS on India Code: the Act's section-wise page (indiacode.gov.in/act/<uuid>, found via India Code search).
+// - NALSA helpline 15100: listed on nalsa.gov.in and allocated as NALSA's free legal-service short code by
+//   the Department of Telecommunications (dot.gov.in/node/27489).
+// - Gemini terms: ai.google.dev/gemini-api/terms ("Do not submit sensitive, confidential, or personal
+//   information to the Unpaid Services"; human reviewers may read unpaid-tier input and output). The
+//   project runs on the free tier (AGENTS.md "Stack").
+export const OFFICIAL = {
+  bnsActUrl: "https://indiacode.gov.in/act/4bb3e636-ed67-4731-8fb1-7ebfd83e1584",
+  nalsaPhone: "15100",
+  nalsaUrl: "https://nalsa.gov.in/",
+  geminiTermsUrl: "https://ai.google.dev/gemini-api/terms",
+};
