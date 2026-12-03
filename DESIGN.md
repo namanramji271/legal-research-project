@@ -366,11 +366,12 @@ Gently rounded and consistent: chips 4px, plates, result actions and small marks
 
 ### Sliders
 - **Tracing paper (landing hero):** IPC page under, BNS sheet over, revealed with `clip-path: inset()` driven by a native range input (accent Field Petrol) and pointer position over the stage. Plays once after 700ms (1600ms, cubic ease-out); reduced motion shows the mapped end state.
-- **Translation before/after:** two full-width, fixed-size panes stacked in one grid cell; the "on" pane is revealed with `clip-path`, so nothing reflows. Only the divider moves it (pointer capture, rAF updates, mouse and touch). The divider is `role="slider"` with arrow keys (2%, Shift 10%), Page Up/Down, Home/End, `aria-valuenow` and `aria-valuetext`; a 2.25rem round navy grip with a ‹› icon, a 44px hit area, grab/grabbing cursors, scale 1.08 on hover and 0.96 while dragging.
+- **Translation before/after:** Removed (see `docs/design/preview-inventory.md`, L9). Was: two full-width, fixed-size panes stacked in one grid cell; the "on" pane is revealed with `clip-path`, so nothing reflows. Only the divider moves it (pointer capture, rAF updates, mouse and touch). The divider is `role="slider"` with arrow keys (2%, Shift 10%), Page Up/Down, Home/End, `aria-valuenow` and `aria-valuetext`; a 2.25rem round navy grip with a ‹› icon, a 44px hit area, grab/grabbing cursors, scale 1.08 on hover and 0.96 while dragging.
 - **Law change:** a native range (accent BNS Petrol) that flips removed and added words in reading order.
 
 ### Lens
-- IPC 304 text with BNS 105 wording revealed inside a 62px-radius circle that follows the pointer (1.5px navy ring, 6px navy centre dot, cursor hidden). A "Show BNS 105 wording" toggle gives the full swap for keyboard and touch. Removed words: ochre with a soft underline. Added words: petrol on Petrol Tint, 600.
+- Removed (see `docs/design/preview-inventory.md`, L8); the landing shows the real IPC 304 → BNS 105 redline instead.
+- Was: IPC 304 text with BNS 105 wording revealed inside a 62px-radius circle that follows the pointer (1.5px navy ring, 6px navy centre dot, cursor hidden). A "Show BNS 105 wording" toggle gives the full swap for keyboard and touch. Removed words: ochre with a soft underline. Added words: petrol on Petrol Tint, 600.
 
 ### Sidebar
 - 15rem, Navy Field, sticky full height. Wordmark (800, 1.2rem). Nav items: 15px 600, 8px radius, 0.55rem 0.7rem; hover Raised Field; current item filled On Field with navy text and `aria-current="page"`. A hairline separator, then disabled items in On Field Muted. Foot: the "481" scope button (opens the scope popover), a How it works link, the user line.
@@ -382,7 +383,8 @@ Gently rounded and consistent: chips 4px, plates, result actions and small marks
 - An ordered, numbered index: counter in Slate Ink (800, 15px) in a 1.8rem column; case name in Reading Title; match meter (three 0.5rem steps plus the word) right-aligned; meta line in Label Slate Ink; mapping badges; Literata snippet (1.04rem / 1.7, max 68ch) with matched terms tinted brass; "Matched on" fine line; result actions. Rows separated by a 1px Hairline; the list starts under a 2px navy rule.
 
 ### Feature cards (landing)
-- Card Paper, 1px Hairline, 12px radius, Resting shadow. Hover / focus-within: lift 3px, Raised shadow, and the preview text steps from Slate Ink to Navy Ink while its divider takes the state colour. A tilt of at most about 1.5° follows the mouse (off for touch and reduced motion). No gold border, no fill change.
+- Removed (see `docs/design/preview-inventory.md`, L10).
+- Was: Card Paper, 1px Hairline, 12px radius, Resting shadow. Hover / focus-within: lift 3px, Raised shadow, and the preview text steps from Slate Ink to Navy Ink while its divider takes the state colour. A tilt of at most about 1.5° follows the mouse (off for touch and reduced motion). No gold border, no fill change.
 
 ### Section-number box (landing)
 - On the navy field: a Title Page heading, a visible label, a large number field (Card Paper, 800, 1.625rem), a hint naming the coverage, example-number pills. The answer lands on a Card Paper panel (12px radius, min-height 10.5rem so the page never jumps): a Caution collision line with a "!" mark when both codes use the number, then one row per code (chip, Literata title, a link "IPC n → BNS m · Open in IPC ↔ BNS"). Results are announced through a polite live region.
