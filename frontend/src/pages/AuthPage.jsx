@@ -6,17 +6,21 @@ import StatusLine from "../components/StatusLine.jsx";
 import { AuthError, describeFailure, logIn, signUp } from "./authRequests.js";
 import "../auth/auth.css";
 
-// Limits the backend enforces on sign-up (auth.py SignupRequest), checked as you type.
+// Limits the backend enforces on NEW accounts (auth.py SignupRequest, fix/security S5), checked as
+// you type. Sign-in checks only that something was typed, so older accounts keep working.
 const USERNAME_MIN = 3;
 const USERNAME_MAX = 50;
-const PASSWORD_MIN = 8;
+const USERNAME_CHARS = /^[a-z0-9._-]*$/i;
+const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 128;
 
 function checkUsername(value, mode) {
   const v = value.trim();
   if (!v) return "Enter a username.";
-  if (mode === "signup" && v.length < USERNAME_MIN) return `At least ${USERNAME_MIN} characters (${v.length} so far).`;
-  if (mode === "signup" && v.length > USERNAME_MAX) return `At most ${USERNAME_MAX} characters.`;
+  if (mode !== "signup") return "";
+  if (!USERNAME_CHARS.test(v)) return "Use only letters, numbers, dots, underscores and hyphens (no spaces).";
+  if (v.length < USERNAME_MIN) return `At least ${USERNAME_MIN} characters (${v.length} so far).`;
+  if (v.length > USERNAME_MAX) return `At most ${USERNAME_MAX} characters.`;
   return "";
 }
 
@@ -172,7 +176,7 @@ export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingL
               id={`${id}-username`}
               label="Username"
               error={usernameError}
-              hint={isSignup ? `${USERNAME_MIN}–${USERNAME_MAX} characters.` : " "}
+              hint={isSignup ? `${USERNAME_MIN}–${USERNAME_MAX} letters, numbers, dots, underscores or hyphens; saved in lower case.` : " "}
               ok={isSignup && touched.username && !usernameProblem ? "Looks good." : ""}
             >
               <input
@@ -198,7 +202,7 @@ export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingL
               id={`${id}-password`}
               label="Password"
               error={passwordError}
-              hint={isSignup ? `At least ${PASSWORD_MIN} characters.` : " "}
+              hint={isSignup ? `At least ${PASSWORD_MIN} characters, not a common password.` : " "}
               ok={isSignup && touched.password && !passwordProblem ? "Long enough." : ""}
             >
               <div className="au-password">
