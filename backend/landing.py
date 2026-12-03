@@ -27,6 +27,7 @@ import config
 import gemini
 import qa
 from eval.refusal_patterns import is_insufficient_context
+from decision_year import with_decision_year
 from explainability import compute_match_explanation, label_by_score
 from mapping import bns_equivalents
 from query_translation import prompt_note, translate_query
@@ -59,7 +60,7 @@ def _results(query: str, translate: bool, n_cases: int = N_CASES) -> list[dict[s
             dense_case_names=[], bm25_case_names=[])["matched_terms"]
         result["bns_equivalents"] = bns_equivalents(result.get("ipc_sections") or [])
         out.append({key: result.get(key) for key in _RESULT_KEYS})
-    return out
+    return with_decision_year(out)
 
 
 def qa_questions() -> dict[str, str]:
