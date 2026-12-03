@@ -14,6 +14,7 @@ from evidence import router as evidence_router
 from search import router as search_router
 from qa import router as qa_router
 from auth import router as auth_router, init_users_db
+from request_limits import BodySizeLimit
 
 
 app = FastAPI()
@@ -26,6 +27,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# S3: 413 for bodies over the limit, before they are read (request_limits.py).
+app.add_middleware(BodySizeLimit)
 app.include_router(mapping_router)
 app.include_router(mapping_detail_router)
 app.include_router(landing_router)

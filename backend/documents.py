@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from auth import require_role
 import config
 import gemini
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from decision_year import decision_year, with_decision_year
 from mapping import bns_equivalents
@@ -222,11 +222,13 @@ Provided text:
 Summary:"""
 
 
-def summarize_legal_text(text: str, max_chars: int = UPLOAD_SUMMARY_MAX_CHARS) -> gemini.GeneratedText:
-    """Concise structured summary of an uploaded document (prompt unchanged), via the cache."""
+def summarize_legal_text(text: str, max_chars: int = UPLOAD_SUMMARY_MAX_CHARS,
+                         source_truncated: bool = False) -> gemini.GeneratedText:
+    """Concise structured summary of an uploaded document, via the cache. source_truncated: the
+    upload response already cut the text to max_chars (S3), so the note still applies."""
     generated = gemini.generate_text(_uploaded_summary_prompt(text, max_chars))
     summary_text = generated.text
-    if len(text) > max_chars:
+    if source_truncated or len(text) > max_chars:
         summary_text = f"{summary_text}\n\n[Note: Source text was truncated to {max_chars} characters for length.]"
     return gemini.GeneratedText(summary_text, generated.answer_source, generated.cached_at)
 
@@ -441,16 +443,20 @@ async def upload_document(
         find_related_judgments(extracted_text) if extracted_text.strip() else []
     )
 
+    # S3: the response carries at most the first UPLOAD_SUMMARY_MAX_CHARS characters (all the
+    # summary prompt ever used); char_count stays the full length.
     return {
         "filename": filename,
-        "extracted_text": extracted_text,
+        "extracted_text": extracted_text[:UPLOAD_SUMMARY_MAX_CHARS],
+        "truncated": len(extracted_text) > UPLOAD_SUMMARY_MAX_CHARS,
         "char_count": len(extracted_text),
         "related_judgments": related_judgments,
     }
 
 
 class SummarizeUploadedRequest(BaseModel):
-    extracted_text: str
+    extracted_text: str = Field(max_length=UPLOAD_SUMMARY_MAX_CHARS)
+    truncated: bool = False  # echoed from /documents/upload: the document was longer than the text sent
 
 
 @router.post("/documents/summarize-uploaded")
@@ -462,7 +468,7 @@ def summarize_uploaded(
         raise HTTPException(
             status_code=400, detail="extracted_text cannot be empty"
         )
-    generated = summarize_legal_text(request.extracted_text)
+    generated = summarize_legal_text(request.extracted_text, source_truncated=request.truncated)
     return {"summary": generated.text, **generated.marker()}
 
 
@@ -854,7 +860,7 @@ async def explain_image_document(
     generated = _generate_document_explanation(extracted_text)
     return {
         "filename": filename,
-        "extracted_text": extracted_text,
+        "extracted_text": extracted_text[:UPLOAD_SUMMARY_MAX_CHARS],
         "explanation": generated.text,
         "error": None,
         **generated.marker(),

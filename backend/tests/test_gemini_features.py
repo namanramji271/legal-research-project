@@ -157,12 +157,15 @@ def test_unchanged_prompts_keep_their_wording(builder: str) -> None:
 # --- uploaded-document summary (4 sections, unchanged) ------------------------------------------
 
 def test_summarize_uploaded_marks_source_and_keeps_truncation_note(env) -> None:
-    long_text = "x" * (documents.UPLOAD_SUMMARY_MAX_CHARS + 5)
-    response = documents.summarize_uploaded(documents.SummarizeUploadedRequest(extracted_text=long_text), user=None)
+    # Since fix/security the upload response carries at most UPLOAD_SUMMARY_MAX_CHARS and a truncated flag.
+    long_text = "x" * documents.UPLOAD_SUMMARY_MAX_CHARS
+    response = documents.summarize_uploaded(
+        documents.SummarizeUploadedRequest(extracted_text=long_text, truncated=True), user=None)
     assert response["answer_source"] == "gemini"
     assert response["summary"].startswith("generic answer") and "[Note: Source text was truncated" in response["summary"]
     assert "Issue/Question of Law" in env.fake.prompts[0]
-    again = documents.summarize_uploaded(documents.SummarizeUploadedRequest(extracted_text=long_text), user=None)
+    again = documents.summarize_uploaded(
+        documents.SummarizeUploadedRequest(extracted_text=long_text, truncated=True), user=None)
     assert again["answer_source"] == "cache" and again["summary"] == response["summary"]
 
 

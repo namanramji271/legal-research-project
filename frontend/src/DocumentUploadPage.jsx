@@ -122,7 +122,7 @@ export default function DocumentUploadPage({ onOpenSection }) {
       const response = await authFetch(`${API_BASE}/documents/summarize-uploaded`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ extracted_text: result.extracted_text }),
+        body: JSON.stringify({ extracted_text: result.extracted_text, truncated: Boolean(result.truncated) }),
       });
       if (!response.ok) throw await apiError(response, "Summary failed");
       const data = await response.json();

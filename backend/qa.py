@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException
 from google import genai
 from google.genai import types
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import config
 import gemini
@@ -47,16 +47,25 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 router = APIRouter()
 
 
+# Request bounds (fix/security, audit S2/S3). Over-long input is rejected with a 422, never trimmed,
+# so every accepted request builds exactly the prompt (and answer-cache key) it built before.
+QUESTION_MAX_CHARS = 2000
+HISTORY_ANSWER_MAX_CHARS = 20000
+HISTORY_MAX_TURNS_ACCEPTED = 20  # what a request may carry; MAX_HISTORY_TURNS below is what reaches Gemini
+N_RESULTS_MAX = 10
+
+
 class ConversationTurn(BaseModel):
-    question: str
-    answer: str
+    question: str = Field(max_length=QUESTION_MAX_CHARS)
+    answer: str = Field(max_length=HISTORY_ANSWER_MAX_CHARS)
 
 
 class AskRequest(BaseModel):
-    question: str
-    n_results: int = 5  # number of cases; one best chunk each
+    question: str = Field(max_length=QUESTION_MAX_CHARS)
+    n_results: int = Field(5, ge=1, le=N_RESULTS_MAX)  # number of cases; one best chunk each
+    # Accepted for older clients and ignored: /ask takes the persona from the login token's role.
     persona: str | None = None
-    conversation_history: list[ConversationTurn] = []
+    conversation_history: list[ConversationTurn] = Field(default_factory=list, max_length=HISTORY_MAX_TURNS_ACCEPTED)
 
 
 MAX_HISTORY_TURNS = 5  # cap forwarded to Gemini; older turns stay in the UI only
