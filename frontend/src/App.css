@@ -313,6 +313,62 @@
   color: var(--on-field-2);
 }
 
+/* "Change role" (U1): a quiet link under the role word; the popover holds the role list. */
+.sidebar-change-role {
+  justify-self: start;
+  padding: 0.15rem 0 0;
+  font-size: var(--t-xs);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.role-change {
+  display: grid;
+  gap: 0.75rem;
+  min-width: min(19rem, 80vw);
+}
+
+.role-change-set {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.role-change-option {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.role-change-option input {
+  margin-top: 0.2rem;
+}
+
+.role-change-current {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.role-change-meaning {
+  display: block;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+
+.role-change-note {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+
+.role-change-save {
+  justify-self: start;
+}
+
 .sidebar-user-initial {
   display: inline-grid;
   place-items: center;

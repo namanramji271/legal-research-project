@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import ChangeRole from "./ChangeRole.jsx";
 import { APP_NAME } from "../brand.js";
 import { CORPUS } from "../evidence.js";
 import Icon from "./Icon.jsx";
@@ -77,7 +78,7 @@ function ScopeDetails({ onHowItWorks }) {
   );
 }
 
-function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet, onJump }) {
+function SidebarBody({ activePage, onNavigate, auth, onLogout, onChangeRole, expanded, inSheet, onJump }) {
   const current = navIdFor(activePage);
   const role = auth?.role;
   const roleWord = ROLE_WORDS[role] || role || "";
@@ -150,10 +151,13 @@ function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet
 
         <div className="sidebar-user">
           {expanded ? (
-            <p className="sidebar-user-text">
+            <div className="sidebar-user-text">
               <span className="sidebar-username">{auth?.username || "User"}</span>
               <span className="sidebar-user-role">{roleWord}</span>
-            </p>
+              {onChangeRole && (
+                <ChangeRole key={auth?.role} currentRole={auth?.role} onChangeRole={onChangeRole} inSheet={inSheet} />
+              )}
+            </div>
           ) : (
             <>
               <span className="sidebar-user-initial" title={`${auth?.username || "User"} · ${roleWord}`} aria-hidden="true">
@@ -180,7 +184,7 @@ function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet
   );
 }
 
-export default function Sidebar({ activePage, onNavigate, auth, onLogout, onHome, onJump }) {
+export default function Sidebar({ activePage, onNavigate, auth, onLogout, onChangeRole, onHome, onJump }) {
   // Pin / unpin. Width and label fade run together in CSS (no waits); reduced motion makes both instant.
   const [expanded, setExpanded] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -296,6 +300,7 @@ export default function Sidebar({ activePage, onNavigate, auth, onLogout, onHome
               onNavigate={navigateFromSheet}
               auth={auth}
               onLogout={logoutFromSheet}
+              onChangeRole={onChangeRole}
               expanded
               inSheet
               onJump={
@@ -339,6 +344,7 @@ export default function Sidebar({ activePage, onNavigate, auth, onLogout, onHome
           onNavigate={onNavigate}
           auth={auth}
           onLogout={onLogout}
+          onChangeRole={onChangeRole}
           expanded={expanded}
           inSheet={false}
           onJump={onJump}

@@ -1,4 +1,4 @@
-import { API_BASE } from "../api";
+import { API_BASE, authFetch } from "../api";
 
 // The sign-in and sign-up calls, moved unchanged from LoginPage.jsx / SignupPage.jsx (Phase 2 changes
 // only the screens): same endpoints, payloads, error parsing and localStorage "auth" record.
@@ -82,6 +82,18 @@ export async function signUp(username, password, role) {
     }
     throw new AuthError(fields.general || fields.username || fields.password, fields);
   }
+  return saveAuth(data);
+}
+
+/** PATCH /auth/role: change the signed-in user's own role; stores and returns the new login. */
+export async function changeRole(role) {
+  const response = await authFetch(`${API_BASE}/auth/role`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(typeof data?.detail === "string" ? data.detail : "Couldn’t change the role.");
   return saveAuth(data);
 }
 

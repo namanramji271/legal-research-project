@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { AUTH_EXPIRED_EVENT } from "./api.js";
+import { changeRole } from "./pages/authRequests.js";
 import QuickJump from "./components/QuickJump.jsx";
 import { pageTitle } from "./brand.js";
 import DocumentUploadPage from "./DocumentUploadPage.jsx";
@@ -46,6 +48,8 @@ function App() {
   });
   // Logged out: the public landing page first, then sign in / sign up (shape-plan 1.2, D9).
   const [publicView, setPublicView] = useState("landing");
+  // A reason shown on Sign in (e.g. "Your session expired"), cleared by the next login or logout.
+  const [authNotice, setAuthNotice] = useState("");
   // A section picked in the landing box: opened on the IPC <-> BNS page right after sign-in.
   const [pendingLookup, setPendingLookup] = useState(null);
   const [mappingInitial, setMappingInitial] = useState(null);
@@ -159,6 +163,7 @@ function App() {
   // Each login opens the tool at that role's landing page (no dashboard in between).
   // A section chosen on the landing page opens on IPC <-> BNS instead (any role can use that page).
   function handleLogin(data) {
+    setAuthNotice("");
     setAuth(data);
     if (pendingLookup) {
       setMappingInitial(pendingLookup);
@@ -169,7 +174,16 @@ function App() {
     setActivePage(landingPageFor(data?.role));
   }
 
-  function handleLogout() {
+  // U1: a signed-in user changes their own (self-declared) role; open that role's landing page.
+  async function handleChangeRole(role) {
+    const data = await changeRole(role);
+    setAuth(data);
+    setCompareNames([]);
+    setCounterArgumentNames([]);
+    setActivePage(landingPageFor(data?.role));
+  }
+
+  const handleLogout = useCallback(() => {
     localStorage.removeItem("auth");
     setAuth(null);
     setLandingOpen(false);
@@ -183,7 +197,18 @@ function App() {
     setSearchResults([]);
     setSearchHasSearched(false);
     setSearchFocus(null);
-  }
+  }, []);
+
+  // U6: api.js reports a 401 on an authenticated request; the login has expired, so clear it and
+  // open Sign in with a plain reason instead of leaving "Could not validate credentials" on the page.
+  useEffect(() => {
+    function onExpired() {
+      handleLogout();
+      setAuthNotice("Your session expired. Sign in again.");
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, [handleLogout]);
 
   if (!auth) {
     if (publicView === "landing") {
@@ -208,6 +233,7 @@ function App() {
         }}
         onLogin={handleLogin}
         pendingLookup={pendingLookup}
+        notice={authNotice}
       />
     );
   }
@@ -318,7 +344,11 @@ function App() {
           activePage={activePage}
           onNavigate={handleNavigate}
           auth={auth}
-          onLogout={handleLogout}
+          onLogout={() => {
+            setAuthNotice("");
+            handleLogout();
+          }}
+          onChangeRole={handleChangeRole}
           onHome={() => setLandingOpen(true)}
           onJump={() => setJumpOpen(true)}
         />

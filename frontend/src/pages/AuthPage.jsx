@@ -61,11 +61,13 @@ function Field({ id, label, error, hint, ok, children }) {
  * switched in place; role cards appear for sign-up. Validation runs as you type once a field has been
  * left (or after a submit attempt); Enter submits. The API calls are unchanged (authRequests.js).
  */
-export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingLookup }) {
+export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingLookup, notice = "" }) {
   const id = useId();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("lawyer");
+  // U1: no role is preselected; sign-up needs an explicit choice (a layperson must not become "Lawyer" by default).
+  const [role, setRole] = useState(null);
+  const [roleTouched, setRoleTouched] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState({ username: false, password: false });
   const [serverErrors, setServerErrors] = useState({});
@@ -81,6 +83,7 @@ export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingL
   function switchMode(next) {
     if (next === mode || loading) return;
     setTouched({ username: false, password: false });
+    setRoleTouched(false);
     setServerErrors({});
     setGeneralError("");
     onModeChange(next);
@@ -90,15 +93,21 @@ export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingL
   const passwordProblem = checkPassword(password, mode);
   const usernameError = serverErrors.username || (touched.username ? usernameProblem : "");
   const passwordError = serverErrors.password || (touched.password ? passwordProblem : "");
+  const roleError = isSignup && roleTouched && !role ? "Choose the role that fits you." : "";
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (loading) return;
     setTouched({ username: true, password: true });
+    setRoleTouched(true);
     setServerErrors({});
     setGeneralError("");
     if (usernameProblem || passwordProblem) {
       document.getElementById(usernameProblem ? `${id}-username` : `${id}-password`)?.focus();
+      return;
+    }
+    if (isSignup && !role) {
+      document.querySelector(`input[name="${id}-role"]`)?.focus();
       return;
     }
     setLoading(true);
@@ -142,9 +151,15 @@ export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingL
           </h1>
           <p className="au-lede">
             {isSignup
-              ? "Pick the role that fits you; it decides which tools open. Roles are self-declared, not verified."
+              ? "Pick the role that fits you; it decides which tools open. Roles are self-declared, not verified, and you can change yours later from the account menu."
               : "Sign in to search the judgments, ask questions and look up any section."}
           </p>
+
+          {notice && (
+            <div role="status">
+              <StatusLine level="notice" word={notice} />
+            </div>
+          )}
 
           {pendingLookup && (
             <StatusLine level="notice" word="After you sign in:">
@@ -216,7 +231,11 @@ export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingL
 
             <div className={`au-roles-wrap${isSignup ? " is-open" : ""}`} aria-hidden={!isSignup}>
               <div className="au-roles-inner">
-                <fieldset className="au-roles" disabled={!isSignup}>
+                <fieldset
+                  className={`au-roles${roleError ? " has-error" : ""}`}
+                  disabled={!isSignup}
+                  aria-describedby={`${id}-role-msg`}
+                >
                   <legend className="au-label">I am a…</legend>
                   <div className="au-role-grid">
                     {ROLE_CARDS.map((card) => (
@@ -227,6 +246,7 @@ export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingL
                           value={card.value}
                           checked={role === card.value}
                           onChange={() => setRole(card.value)}
+                          required={isSignup}
                           className="au-role-radio"
                         />
                         <span className="au-role-head">
@@ -243,6 +263,16 @@ export default function AuthPage({ mode, onModeChange, onBack, onLogin, pendingL
                       </label>
                     ))}
                   </div>
+                  <p id={`${id}-role-msg`} className={`au-msg${roleError ? " is-error" : ""}`}>
+                    {roleError ? (
+                      <>
+                        <span className="status-mark status-mark-error" aria-hidden="true">!</span>
+                        {roleError}
+                      </>
+                    ) : (
+                      "Required. Public gets plain-English answers; Lawyer and Judge get case search."
+                    )}
+                  </p>
                 </fieldset>
               </div>
             </div>
