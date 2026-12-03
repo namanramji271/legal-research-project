@@ -117,10 +117,11 @@ export function SectionBadges({ equivalents, ipcSections, onOpenSection }) {
   );
 }
 
-/** S2 plate: BNS filled petrol, IPC outlined ochre; the IPC half slides out once (reduced: in place). */
-export function SectionPlate({ bns, ipc }) {
+/** S2 plate: BNS filled petrol, IPC outlined ochre; the IPC half slides out once (reduced: in place).
+ * `ipcFirst` puts the IPC half first (an IPC lookup reads IPC 302 → BNS 103(1)). */
+export function SectionPlate({ bns, ipc, ipcFirst = false }) {
   return (
-    <span className="sec-plate" aria-hidden="true">
+    <span className={`sec-plate${ipcFirst ? " is-ipc-first" : ""}`} aria-hidden="true">
       <span className="sec-plate-bns">
         <small>BNS</small>
         {bns}
