@@ -54,6 +54,7 @@ function JudgmentSummary({ name, state, onRetry }) {
 export default function DocumentUploadPage({ onOpenSection }) {
   const report = useService();
   const inputRef = useRef(null);
+  const pickRef = useRef(null);
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -92,7 +93,7 @@ export default function DocumentUploadPage({ onOpenSection }) {
     event?.preventDefault();
     if (!file) {
       setError({ message: `Choose a file first: a ${TYPES_TEXT}.` });
-      inputRef.current?.focus();
+      pickRef.current?.focus();
       return;
     }
     setLoading(true);
@@ -183,12 +184,22 @@ export default function DocumentUploadPage({ onOpenSection }) {
           <input
             id="upload-file"
             ref={inputRef}
-            className="upload-input"
+            className="visually-hidden"
             type="file"
             accept=".pdf,.txt,.jpg,.jpeg,.png"
-            aria-describedby="upload-hint"
+            tabIndex={-1}
+            aria-hidden="true"
             onChange={handleFileChange}
           />
+          <button
+            type="button"
+            ref={pickRef}
+            className="btn-quiet upload-pick"
+            aria-describedby="upload-hint"
+            onClick={() => inputRef.current?.click()}
+          >
+            <span className="upload-pick-text">{file ? `Change file: ${file.name}` : "Choose a file"}</span>
+          </button>
           <button className="btn-app" type="submit" disabled={loading} aria-busy={loading}>
             <Icon name="upload" />
             {loading ? "Reading…" : "Upload and read"}
@@ -278,7 +289,7 @@ export default function DocumentUploadPage({ onOpenSection }) {
                 <div className="results-line">
                   <p>
                     {related.length} {related.length === 1 ? "judgment" : "judgments"} · ranked by how many sampled
-                    passages of your document matched them (BM25)
+                    passages of your document matched them (keyword match)
                   </p>
                 </div>
                 <StatusLine level="info">

@@ -233,7 +233,7 @@ function unverifiedItems(response) {
   return (response?.unverified_citations || []).map((text) => ({ text, number: undefined }));
 }
 
-/** Cached (shape-plan 2.1): "Saved answer · generated 1 Dec 2026", inside the trust line. */
+/** Saved (shape-plan 2.1): "Saved answer · generated 1 Dec 2026", inside the trust line. */
 function SavedText({ response }) {
   if (response?.answer_source !== "cache") return null;
   const generated = response.cached_at ? new Date(response.cached_at) : null;

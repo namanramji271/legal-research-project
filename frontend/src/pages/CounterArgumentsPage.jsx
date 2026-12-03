@@ -94,7 +94,7 @@ export default function CounterArgumentsPage({ caseNames, onBack, onOpenSection 
       {!loading && !error && results.length > 0 && (
         <>
           <StatusLine level="info">
-            Found by searching for the opposite position, ranked by keyword relevance (BM25). Not checked to actually
+            Found by searching for the opposite position, ranked by keyword match. Not checked to actually
             oppose the case: read each one before relying on it.
           </StatusLine>
           {results.map((item, groupIndex) => {

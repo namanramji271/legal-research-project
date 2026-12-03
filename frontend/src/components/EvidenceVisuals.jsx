@@ -63,7 +63,7 @@ export function TranslationEvidence({ onNavigate }) {
           {n} of {total}
         </strong>{" "}
         questions gave identical top-5 results for BNS and IPC wording {state === "on" ? "with" : "without"} BNS→IPC
-        translation (BM25 + stopwords).
+        translation (keyword search).
       </p>
       <p className="ev-caveat">
         The other {total - on} still differ: translation makes results consistent more often, not always.
@@ -76,16 +76,16 @@ export function TranslationEvidence({ onNavigate }) {
 /** S5: "Why this search method?": nDCG@5 bars grow once per open (700ms); reduced motion static. */
 export function SearchMethodEvidence({ onNavigate }) {
   const rows = [
-    { name: "BM25 + stopwords", note: "keyword search, in use", value: SEARCH_EVAL.bm25, chosen: true },
-    { name: "BGE-M3", note: "AI embeddings", value: SEARCH_EVAL.bgeM3, chosen: false },
+    { name: "Keyword match", note: "in use", value: SEARCH_EVAL.bm25, chosen: true },
+    { name: "Meaning match", note: "AI embeddings", value: SEARCH_EVAL.bgeM3, chosen: false },
   ];
   return (
     <>
       <p>
-        We tested search methods against cases graded by hand. Keyword search (BM25) did at least as well as the
+        We tested search methods against cases graded by hand. Keyword match did at least as well as the
         AI-embedding method, so we use the simpler one.
       </p>
-      <figure className="ev-bars" aria-label={`${SEARCH_EVAL.metric}: BM25 ${SEARCH_EVAL.bm25}, BGE-M3 ${SEARCH_EVAL.bgeM3}`}>
+      <figure className="ev-bars" aria-label={`Score out of 1: keyword match ${SEARCH_EVAL.bm25}, meaning match ${SEARCH_EVAL.bgeM3}`}>
         {rows.map((row) => (
           <div key={row.name} className={`ev-bar-row${row.chosen ? " is-chosen" : ""}`}>
             <span className="ev-bar-name">
@@ -105,12 +105,12 @@ export function SearchMethodEvidence({ onNavigate }) {
         </div>
       </figure>
       <p>
-        {SEARCH_EVAL.metric}: {SEARCH_EVAL.bm25} vs {SEARCH_EVAL.bgeM3}, on {SEARCH_EVAL.questions} hand-judged test
-        questions. 1.0 means the 5 best cases came back in the best order.
+        Scores out of 1 on {SEARCH_EVAL.questions} hand-judged test questions: 1.0 means the 5 best cases came back
+        in the best order.
       </p>
       <p className="ev-caveat">
-        The difference is not statistically significant (p = {SEARCH_EVAL.p}). We don&apos;t claim BM25 is better, only
-        that it&apos;s not worse.
+        The difference is not statistically significant (p = {SEARCH_EVAL.p}). We don&apos;t claim keyword match is
+        better, only that it&apos;s not worse.
       </p>
       <p>
         The grades are reliable: {ANNOTATION.annotators} people judged the same {ANNOTATION.results} results

@@ -1440,36 +1440,17 @@ kbd {
   margin-top: 0.3rem;
 }
 
-.upload-input {
+/* The file picker is one quiet button; the chosen file's name is its label. */
+.upload-pick {
   flex: 1 1 18rem;
   min-width: 0;
-  padding: 0.45rem 0.5rem;
-  border: 1.5px dashed var(--ink-2);
-  border-radius: var(--radius);
-  background: var(--paper-2);
-  color: var(--ink);
-  font: var(--t-ui) / 1.4 var(--f-ui);
-  cursor: pointer;
+  justify-content: flex-start;
 }
 
-.upload-input:hover {
-  border-color: var(--ink);
-}
-
-.upload-input:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.upload-input::file-selector-button {
-  margin-right: 0.8rem;
-  padding: 0.4rem 0.8rem;
-  border: 1.5px solid var(--ink);
-  border-radius: var(--r-small);
-  background: transparent;
-  color: var(--ink);
-  font: 700 var(--t-sm) / 1.2 var(--f-ui);
-  cursor: pointer;
+.upload-pick-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .upload-empty {

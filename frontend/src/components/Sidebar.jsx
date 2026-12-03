@@ -40,7 +40,7 @@ function JumpButton({ expanded, onJump }) {
       {expanded && (
         <>
           <span className="sidebar-jump-text">Jump to…</span>
-          <kbd className="sidebar-kbd">{SHORTCUT}</kbd>
+          <kbd className="sidebar-kbd hide-on-touch">{SHORTCUT}</kbd>
         </>
       )}
     </button>
