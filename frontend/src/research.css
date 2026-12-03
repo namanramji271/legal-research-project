@@ -595,6 +595,44 @@ kbd {
   font-size: var(--t-sm);
 }
 
+/* One quiet line of info links under the results line; the first carries the icon. */
+.results-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.2rem;
+  margin: 0.45rem 0 0;
+  font-size: var(--t-sm);
+}
+
+.results-info > * + *::before {
+  content: "·";
+  margin: 0 0.35rem 0 0.15rem;
+  color: var(--ink-2);
+}
+
+/* Sections every result cites, shown once above the list. */
+.results-shared {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin: 0.6rem 0 0.2rem;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.results-shared .sec-badges {
+  margin: 0;
+}
+
+/* Touch screens and phones have no keyboard to show shortcuts for. */
+@media (hover: none) and (pointer: coarse), (max-width: 640px) {
+  .hide-on-touch {
+    display: none !important;
+  }
+}
+
 .filter-toggle {
   display: inline-flex;
   align-items: center;

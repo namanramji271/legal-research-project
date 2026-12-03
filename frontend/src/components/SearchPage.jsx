@@ -10,7 +10,8 @@ import Icon from "./Icon.jsx";
 import MarkdownText from "./MarkdownText.jsx";
 import PageHeader from "./PageHeader.jsx";
 import Popover from "./Popover.jsx";
-import { ResultAction, ResultRow, SkeletonRows, TranslationNotice } from "./ResultParts.jsx";
+import { ResultAction, ResultRow, SectionBadges, SkeletonRows, TranslationNotice } from "./ResultParts.jsx";
+import { sectionsKey, typedWords } from "../utils/resultWords.js";
 import { ErrorNotice, SavedNote, ServiceChip } from "./ServiceStatus.jsx";
 import StatusLine from "./StatusLine.jsx";
 
@@ -361,7 +362,11 @@ export default function SearchPage({
 
   const strongCount = results.filter((r) => r.relevance_label === "Strong match").length;
   const visibleResults = strongOnly ? results.filter((r) => r.relevance_label === "Strong match") : results;
+  // Every result scored about the same: the meter and the strong-only filter would say nothing.
   const allStrong = results.length > 1 && strongCount === results.length;
+  const matchWords = typedWords(lastQuery || query);
+  // Every row cites the same sections: show them once above the list, not on each row.
+  const sharedSections = results.length > 1 && new Set(results.map(sectionsKey)).size === 1 && sectionsKey(results[0]) !== "";
   const showEmpty = !loading && !error && !hasSearched;
   const showResults = !loading && !error && hasSearched;
   const focusSection = sectionFromQuery(focusCase?.query);
@@ -466,12 +471,15 @@ export default function SearchPage({
         <>
           <div className="results-line">
             <p>
-              {results.length} {results.length === 1 ? "judgment" : "judgments"} · ranked by keyword relevance (BM25) ·
-              strength is relative to the best match
+              {results.length} {results.length === 1 ? "judgment" : "judgments"} · ranked by keyword match
+              {!allStrong && " · strength is relative to the best match"}
             </p>
+          </div>
+          {/* One quiet line of info links. */}
+          <div className="results-info">
             <Popover
               title="Keyword search did at least as well"
-              triggerClassName="info-trigger"
+              triggerClassName="info-trigger info-trigger-quiet"
               mountOnOpen
               triggerContent={
                 <>
@@ -482,7 +490,43 @@ export default function SearchPage({
             >
               <SearchMethodEvidence onNavigate={onNavigate} />
             </Popover>
+            {!allStrong && (
+              <Popover
+                title="What the match labels mean"
+                triggerClassName="info-trigger info-trigger-quiet info-trigger-plain"
+                triggerContent="What the match labels mean"
+              >
+                <p>
+                  <strong>Strong</strong>: scored at least 85% of the best match for this query.{" "}
+                  <strong>Moderate</strong>: at least 60%. <strong>Weak</strong>: below that.
+                </p>
+                <p>
+                  The labels compare these results with each other, not with a fixed standard. The first result is
+                  always Strong, even for a query the collection doesn&apos;t cover.
+                </p>
+                <p className="ev-caveat">They are a reading aid, not a tested measure of relevance.</p>
+              </Popover>
+            )}
+            <Popover
+              title="Keyboard shortcuts"
+              className="hide-on-touch"
+              triggerClassName="info-trigger info-trigger-quiet info-trigger-plain"
+              triggerContent="Keyboard shortcuts"
+            >
+              <p>These work when the cursor is not in a text field.</p>
+              <dl className="shortcut-list">
+                {SHORTCUTS.filter(([key]) => key !== "c" || isJudge).map(([key, text]) => (
+                  <div key={key}>
+                    <dt>
+                      <kbd>{key}</kbd>
+                    </dt>
+                    <dd>{text}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Popover>
           </div>
+          {!allStrong && (
           <div className="results-tools">
             <button
               type="button"
@@ -500,54 +544,24 @@ export default function SearchPage({
                 Showing {strongCount} of {results.length}
               </span>
             )}
-            <Popover
-              title="What the match labels mean"
-              triggerClassName="info-trigger info-trigger-quiet"
-              triggerContent={
-                <>
-                  <Icon name="info" />
-                  What the match labels mean
-                </>
-              }
-            >
-              <p>
-                <strong>Strong</strong>: scored at least 85% of the best match for this query. <strong>Moderate</strong>:
-                at least 60%. <strong>Weak</strong>: below that.
-              </p>
-              <p>
-                The labels compare these results with each other, not with a fixed standard. The first result is always
-                Strong, even for a query the collection doesn&apos;t cover.
-              </p>
-              <p className="ev-caveat">They are a reading aid, not a tested measure of relevance.</p>
-            </Popover>
-            <Popover
-              title="Keyboard shortcuts"
-              triggerClassName="info-trigger info-trigger-quiet"
-              triggerContent={
-                <>
-                  <Icon name="info" />
-                  Keyboard shortcuts
-                </>
-              }
-            >
-              <p>These work when the cursor is not in a text field.</p>
-              <dl className="shortcut-list">
-                {SHORTCUTS.filter(([key]) => key !== "c" || isJudge).map(([key, text]) => (
-                  <div key={key}>
-                    <dt>
-                      <kbd>{key}</kbd>
-                    </dt>
-                    <dd>{text}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Popover>
           </div>
+          )}
 
           {allStrong && (
             <StatusLine level="notice" word="All results scored about the same.">
               This query may not match the collection well.
             </StatusLine>
+          )}
+
+          {sharedSections && (
+            <div className="results-shared">
+              <span className="results-shared-label">Every result cites</span>
+              <SectionBadges
+                equivalents={results[0].bns_equivalents}
+                ipcSections={results[0].ipc_sections}
+                onOpenSection={onOpenSection}
+              />
+            </div>
           )}
 
           <h2 className="visually-hidden">Results</h2>
@@ -563,7 +577,9 @@ export default function SearchPage({
                 <ResultRow
                   key={name}
                   result={result}
-                  meter={result.relevance_label}
+                  meter={allStrong ? null : result.relevance_label}
+                  matchWords={matchWords}
+                  hideBadges={sharedSections}
                   className={`${isSelected ? "is-selected" : ""}${isFocus ? " is-focus" : ""}`}
                   flag={isFocus ? `Opened from IPC ↔ BNS${focusSection ? `: IPC ${focusSection}` : ""}` : null}
                   expanded={Boolean(expandedRows[name])}

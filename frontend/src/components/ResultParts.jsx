@@ -6,6 +6,7 @@ import { MappingBadge, SectionChip } from "./SectionChip.jsx";
 import { TranslationEvidence } from "./EvidenceVisuals.jsx";
 import { CORPUS } from "../evidence.js";
 import { splitCaseName } from "../utils/caseName.js";
+import { NOT_USER_WORDS } from "../utils/resultWords.js";
 
 /**
  * The pieces of a result row (DESIGN.md "Result rows", shape-plan 2.2-2.4, preview D S2/S6/S7),
@@ -259,10 +260,15 @@ export function ResultRow({
   onOpenSection,
   className = "",
   rowRef,
+  matchWords = null,
+  hideBadges = false,
   ...rest
 }) {
   const { title, cite } = splitCaseName(result.case_name);
-  const terms = Array.isArray(result.matched_terms) ? result.matched_terms.filter(Boolean) : [];
+  // "Matched on" lists only words the reader typed (matchWords), never "ipc" from a translation.
+  const terms = (Array.isArray(result.matched_terms) ? result.matched_terms : []).filter(
+    (t) => t && !NOT_USER_WORDS.has(String(t).toLowerCase()) && (!matchWords || matchWords.has(String(t).toLowerCase()))
+  );
   return (
     <li
       ref={rowRef}
@@ -288,7 +294,9 @@ export function ResultRow({
         {cite && <span>{cite}</span>}
         {metaExtra}
       </p>
-      <SectionBadges equivalents={result.bns_equivalents} ipcSections={result.ipc_sections} onOpenSection={onOpenSection} />
+      {!hideBadges && (
+        <SectionBadges equivalents={result.bns_equivalents} ipcSections={result.ipc_sections} onOpenSection={onOpenSection} />
+      )}
       <Snippet text={result.snippet} terms={terms} expanded={expanded} onToggle={onToggleExpand} />
       {terms.length > 0 && (
         <p className="result-matched">
