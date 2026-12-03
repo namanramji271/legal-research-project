@@ -100,7 +100,7 @@ export async function changeRole(role) {
 /** A network failure (backend not running) reads better as a plain cause and next step. */
 export function describeFailure(error, fallback) {
   if (error instanceof TypeError) {
-    return "Can’t reach the LexBridge server. Check that the backend is running, then try again.";
+    return "LexBridge isn’t responding right now. Please try again in a few minutes.";
   }
   return error?.message || fallback;
 }

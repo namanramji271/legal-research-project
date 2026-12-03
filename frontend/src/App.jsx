@@ -298,6 +298,7 @@ function App() {
           <MappingLookup
             onSearchCase={isLawyerOrJudge ? handleSearchCase : undefined}
             initialLookup={mappingInitial}
+            plain={auth?.role === "public"}
           />
         );
       case "search":

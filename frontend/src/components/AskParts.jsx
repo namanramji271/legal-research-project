@@ -12,6 +12,7 @@ import { computeLayout } from "./popoverLayout.js";
 import { ResultRow } from "./ResultParts.jsx";
 import { MappingBadge } from "./SectionChip.jsx";
 import StatusLine from "./StatusLine.jsx";
+import { HelpLine } from "./ServiceStatus.jsx";
 
 /**
  * The Ask page's parts (shape-plan 2.1, 4.2, 4.6.3; preview D Q2-Q5): the trust line with its
@@ -280,7 +281,9 @@ export function TrustLine({ response, plain = false, idPrefix, onNavigate }) {
           mark={<Icon name="outside" className="status-icon trust-outside" />}
           word={plain ? "This question is outside what this tool covers." : "Outside this tool's collection."}
         >
-          {plain ? "The answer below explains why." : "The answer below explains what it can't cover."}
+          {plain
+            ? "This tool only covers murder, other killings and self-defence. The answer below explains why it can’t help."
+            : "The answer below explains what it can't cover."}
           {unverified.length > 0 && (
             <>
               {" "}
@@ -291,6 +294,7 @@ export function TrustLine({ response, plain = false, idPrefix, onNavigate }) {
             </>
           )}
           {saved}
+          {plain && <HelpLine />}
         </StatusLine>
       </div>
     );
