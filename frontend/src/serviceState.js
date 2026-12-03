@@ -3,7 +3,7 @@ import { createContext, useContext } from "react";
 /**
  * Honest service state for the session (shape-plan 1.3 "Service chip", F4). The app only knows what
  * responses have already told it: a saved answer (`answer_source: "cache"`) or a 503 "busy". It never
- * claims a live quota count. A fresh (non-cached) Gemini answer clears both; a reload clears both.
+ * claims a live quota count. A saved answer clears "busy"; a fresh Gemini answer clears both; a reload clears both.
  * Provider and chip: components/ServiceStatus.jsx.
  */
 export const ServiceContext = createContext({ state: { cached: false, busy: false }, report: () => {} });

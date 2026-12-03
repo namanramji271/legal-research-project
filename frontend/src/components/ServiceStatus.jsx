@@ -10,7 +10,8 @@ export function ServiceProvider({ children }) {
   const report = useCallback((kind) => {
     setState((prev) => {
       const next =
-        kind === "busy" ? { ...prev, busy: true } : kind === "cache" ? { ...prev, cached: true } : { cached: false, busy: false };
+        // Any successful response (saved or fresh) clears "busy": the chip must not sit beside a good answer.
+        kind === "busy" ? { ...prev, busy: true } : kind === "cache" ? { cached: true, busy: false } : { cached: false, busy: false };
       return next.cached === prev.cached && next.busy === prev.busy ? prev : next;
     });
   }, []);

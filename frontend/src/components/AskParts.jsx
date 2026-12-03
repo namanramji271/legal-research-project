@@ -15,7 +15,7 @@ import StatusLine from "./StatusLine.jsx";
 
 /**
  * The Ask page's parts (shape-plan 2.1, 4.2, 4.6.3; preview D Q2-Q5): the trust line with its
- * "Citations checked" evidence, the answer with its citations marked and previewed, and the
+ * "Cited cases found in sources" evidence, the answer with its citations marked and previewed, and the
  * judgments the answer used. Display only: every state comes from the /ask response.
  */
 
@@ -150,12 +150,16 @@ export function CitationsEvidence({ onNavigate }) {
 
 /* ── Q2 Trust line (shape-plan 2.1): read before the answer ─────────────────────────────── */
 
+// What the citation check does and does not establish (audit L4): shown inline, not only in the popover.
+export const CITATION_CAVEAT =
+  "Checks that each cited case was among the judgments used, not that it says what the answer claims.";
+
 const OUTCOME = {
   via_sources: "Quoted inside a retrieved judgment; not itself in this collection.",
   echoed: "From your question; not found in this collection.",
 };
 
-/** "Citations checked": this answer's citations, one per case, and the judgment each matched. */
+/** "Cited cases found in sources": this answer's citations, one per case, and the judgment each matched. */
 function CitationsChecked({ response, count, onNavigate }) {
   const mentions = Array.isArray(response?.citation_mentions) ? response.citation_mentions : [];
   const seen = new Set();
@@ -165,8 +169,8 @@ function CitationsChecked({ response, count, onNavigate }) {
       {items.length > 0 ? (
         <>
           <p>
-            Each case this answer cites was found in the {count} {count === 1 ? "judgment" : "judgments"} it was written
-            from.
+            Each case this answer cites was found among the {count} {count === 1 ? "judgment" : "judgments"} it was
+            written from.
           </p>
           <ol className="checked-list">
             {items.map((m) => {
@@ -197,7 +201,7 @@ function CitationsChecked({ response, count, onNavigate }) {
           {count === 1 ? "judgment" : "judgments"} listed below the answer.
         </p>
       )}
-      <p className="ev-caveat">The check confirms a cited case is in the retrieved judgments, not that the legal reasoning is correct.</p>
+      <p className="ev-caveat">{CITATION_CAVEAT}</p>
       {onNavigate && (
         <a
           className="ev-more"
@@ -314,15 +318,34 @@ export function TrustLine({ response, plain = false, idPrefix, onNavigate }) {
       </div>
     );
   }
+  const cited = (Array.isArray(response?.citation_mentions) ? response.citation_mentions : []).some(
+    (m) => m.status === "source" || m.status === "via_sources"
+  );
+  // L5: no citations means nothing was checked, so no tick: a neutral line instead.
+  if (!cited) {
+    return (
+      <div className="trust">
+        <div className="status-line status-notice trust-line trust-neutral">
+          <Icon name="info" className="status-icon" />
+          <span className="status-text">
+            <span className="trust-word">
+              Written from {count} {count === 1 ? "judgment" : "judgments"}; not checked by a lawyer.
+            </span>
+            {saved}
+          </span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="trust">
       <div className="status-line status-ok trust-line trust-ok">
         <Icon name="check" className="status-icon" />
         <span className="status-text">
           <Popover
-            title="Every cited case was checked"
+            title="Cited cases found in sources"
             triggerClassName="info-trigger trust-trigger"
-            triggerContent={plain ? "Checked against the judgments" : "Citations checked"}
+            triggerContent="Cited cases found in sources"
             mountOnOpen
           >
             <CitationsChecked response={response} count={count} onNavigate={onNavigate} />
@@ -333,6 +356,7 @@ export function TrustLine({ response, plain = false, idPrefix, onNavigate }) {
             </span>
           )}
           {saved}
+          <span className="trust-caveat">{CITATION_CAVEAT}</span>
         </span>
       </div>
     </div>
@@ -340,6 +364,14 @@ export function TrustLine({ response, plain = false, idPrefix, onNavigate }) {
 }
 
 /* ── D12 citation preview (shape-plan 4.6.3) ────────────────────────────────────────────── */
+
+// A1: what a citation mark's colour/underline says, for screen readers (the checker's own outcome).
+const MARK_STATE = {
+  source: "found in the judgments used",
+  via_sources: "quoted inside a judgment used; not itself in this collection",
+  echoed: "from your question; not found in this collection",
+  unverified: "not found in the judgments used",
+};
 
 const OPEN_DELAY = 150;
 const CLOSE_DELAY = 200;
@@ -487,6 +519,11 @@ function CitationRef({ mention, detail, footnote, onGoToSource, onGoToNote, chil
           <sup className="cite-note" aria-hidden="true">
             {footnote}
           </sup>
+        )}
+        {MARK_STATE[mention.status] && (
+          <span className="visually-hidden">
+            {` (${MARK_STATE[mention.status]}${footnote ? `, note ${footnote}` : ""})`}
+          </span>
         )}
       </span>
       {createPortal(

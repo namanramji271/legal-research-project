@@ -125,9 +125,26 @@ function VoiceButton({ supported, listening, onClick, labelled }) {
 }
 
 /** One answer: question, trust line, translation, answer, sources (shared by single and chat). */
-function AnswerBlock({ response, question, showQuestion = true, plain, student, idPrefix, onNavigate, onOpenSection, speech }) {
+function AnswerBlock({
+  response,
+  question,
+  showQuestion = true,
+  plain,
+  student,
+  idPrefix,
+  onNavigate,
+  onOpenSection,
+  speech,
+  focusOnArrival = false,
+}) {
   const [highlighted, setHighlighted] = useState(null);
   const sourcesRef = useRef(null);
+  const headingRef = useRef(null);
+  // A2: one-shot answers move focus to their heading so a screen reader announces the new answer
+  // (the student chat is a polite live log and keeps focus in its input).
+  useEffect(() => {
+    if (focusOnArrival) headingRef.current?.focus({ preventScroll: true });
+  }, [focusOnArrival, response]);
   const { main, why } = student ? splitWhyThisMatters(response.answer) : { main: response.answer, why: "" };
 
   const goToSource = useCallback((caseName) => {
@@ -140,7 +157,9 @@ function AnswerBlock({ response, question, showQuestion = true, plain, student, 
 
   return (
     <article className="ask-answer" aria-labelledby={`${idPrefix}-q`}>
-      <h2 className="visually-hidden">Answer</h2>
+      <h2 className="visually-hidden" tabIndex={-1} ref={headingRef}>
+        Answer
+      </h2>
       <p id={`${idPrefix}-q`} className={showQuestion ? "ask-question" : "visually-hidden"}>
         <span className="visually-hidden">Question: </span>
         {question}
@@ -381,7 +400,7 @@ function SingleAsk({ role, onNavigate, onOpenSection, prefill }) {
         purpose={
           plain
             ? "Plain-English answers about criminal law, from real court judgments. General information, not legal advice."
-            : "Answers are written only from the judgments retrieved for your question, and their citations are checked."
+            : "Answers are written only from the judgments retrieved for your question; each cited case is checked to be one of them."
         }
         aside={<ServiceChip />}
       />
@@ -476,6 +495,7 @@ function SingleAsk({ role, onNavigate, onOpenSection, prefill }) {
           onNavigate={onNavigate}
           onOpenSection={onOpenSection}
           speech={speech}
+          focusOnArrival
         />
       )}
 

@@ -1717,6 +1717,26 @@ kbd {
   color: var(--ink-2);
 }
 
+/* The citation check's limit, inline (audit L4), on its own line under the label. */
+.trust-caveat {
+  flex-basis: 100%;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+
+/* No case cited: nothing was checked, so a neutral line instead of a tick (audit L5). */
+.trust-neutral .status-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.9rem;
+}
+
+.trust-word {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .trust-outside {
   color: var(--caution-ink);
 }
