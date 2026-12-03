@@ -15,13 +15,14 @@ import re
 import time
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
 import config
 import gemini
+from auth import CurrentUser, get_current_user
 from decision_year import years_by_case
 from mapping import bns_equivalents
 from query_translation import prompt_note, translate_query
@@ -624,14 +625,22 @@ def source_details(chunks: list[dict]) -> list[dict]:
     return details
 
 
+def persona_for_role(role: str) -> str:
+    """The persona /ask uses for a signed-in role (fix/security, audit S2): the same string the
+    frontend sent before (QuestionPage: the role itself; Student Chat: "student"), so prompts and
+    saved answers are unchanged. Lawyer and judge have no PERSONA_INSTRUCTIONS entry, as before."""
+    return role
+
+
 @router.post("/ask")
-def ask(request: AskRequest):
+def ask(request: AskRequest, user: CurrentUser = Depends(get_current_user)):
+    """Requires a login (S1). The persona comes from the token's role; request.persona is ignored."""
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty")
     return ask_question(
         request.question,
         request.n_results,
-        persona=request.persona,
+        persona=persona_for_role(user.role),
         conversation_history=request.conversation_history,
     )
 
