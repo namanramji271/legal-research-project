@@ -39,9 +39,9 @@ export default function useLandingData() {
   return { ...state, reload: load };
 }
 
-/** The pairs the sign-in panel cycles through: short official texts whose wording really changed
- * (303: a new life-imprisonment alternative; 304A: two years became five; 101: renumbered references). */
-export const AUTH_PAIRS = ["303", "304A", "101"];
+/** The one example on the sign-in panel: a short official text with one real change
+ * (IPC 303 -> BNS 104: imprisonment for life for the rest of natural life added beside death). */
+export const AUTH_PAIRS = ["303"];
 
 export function useDetailPairs(sections) {
   const [pairs, setPairs] = useState(null);

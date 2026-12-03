@@ -26,6 +26,7 @@ import config
 import gemini
 from pydantic import BaseModel
 
+from decision_year import decision_year, with_decision_year
 from mapping import bns_equivalents
 from qa import classify_citations
 from scripts.build_embeddings import chunk_text
@@ -197,7 +198,7 @@ def _with_bns_equivalents(record: dict[str, Any]) -> dict[str, Any]:
 
 def _public_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Retriever records without internal ranking scores (same keys as the old dense records)."""
-    return [{k: v for k, v in record.items() if k not in _INTERNAL_RESULT_KEYS} for record in records]
+    return with_decision_year([{k: v for k, v in record.items() if k not in _INTERNAL_RESULT_KEYS} for record in records])
 
 
 # --- uploaded-document summary (4 sections; the document may not be a judgment) ------------------
@@ -567,7 +568,7 @@ def compare_judgments(
             {
                 "case_name": record.get("case_name", case_name),
                 "court": record.get("court", ""),
-                "year": record.get("year"),
+                "year": decision_year(record),
                 "ipc_sections": ipc_sections,
                 "bns_equivalents": bns_equivalents(list(ipc_sections or [])),
                 **summarize_case(record),
@@ -607,7 +608,7 @@ def get_citation_excerpt(
             {
                 "case_name": record.get("case_name", case_name),
                 "court": record.get("court", ""),
-                "year": record.get("year"),
+                "year": decision_year(record),
                 "summary": summarize_case(record)["summary"],
             }
         )
@@ -648,7 +649,7 @@ def export_case_file(
             continue
 
         doc.add_heading(record.get("case_name", case_name), level=1)
-        meta_parts = [record.get("court", ""), str(record.get("year", ""))]
+        meta_parts = [record.get("court", ""), str(decision_year(record) or "")]
         ipc_sections = record.get("ipc_sections", [])
         if ipc_sections:
             meta_parts.append(f"IPC {', '.join(str(s) for s in ipc_sections)}")

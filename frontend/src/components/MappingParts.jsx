@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import StatusLine from "./StatusLine.jsx";
 import { SectionChip } from "./SectionChip.jsx";
 import { SectionPlate } from "./ResultParts.jsx";
@@ -6,7 +6,7 @@ import { splitCaseName } from "../utils/caseName.js";
 import { baseNumber, coverageText } from "../landing/sectionLookup.js";
 import { collisionMap } from "../mappingData.js";
 import { CORPUS } from "../evidence.js";
-import { changeGroups, opText } from "../diffText.js";
+import { changeGroups, opText, sameWording } from "../diffText.js";
 import { prefersReducedMotion } from "../landing/motion.js";
 
 // IPC <-> BNS page parts (preview D M1-M6; shape-plan 4.3). Every section number, pair and
@@ -50,10 +50,24 @@ export function CodeToggle({ value, onChange, label = "Code" }) {
   );
 }
 
-/* ── M2: collision Caution ────────────────────────────────────────────────────────────────── */
-export function CollisionCaution({ collision, current, onPick }) {
+/* ── M2: collision. Code chosen (toggle, "IPC 302", a link): one Notice line. Bare number: Caution. ── */
+export function CollisionCaution({ collision, current, onPick, explicit = false }) {
   if (!collision) return null;
   const n = collision.number;
+  if (explicit && collision[current]) {
+    const other = current === "IPC" ? "BNS" : "IPC";
+    return (
+      <StatusLine level="notice" as="div" className="map-collision-notice">
+        <span>
+          {other} {collision[other].section} is a different offence: {collision[other].title}
+        </span>{" "}
+        ·{" "}
+        <button type="button" className="text-link" onClick={() => onPick(other, n)}>
+          Show {other} {collision[other].section}
+        </button>
+      </StatusLine>
+    );
+  }
   return (
     <div className="map-collision" role="note" aria-labelledby={`collision-${n}`}>
       <StatusLine level="caution" word="Collision." as="div">
@@ -69,7 +83,7 @@ export function CollisionCaution({ collision, current, onPick }) {
           ))}
         </dl>
         <p className="map-collision-note">
-          In Search, a bare &ldquo;Section {n}&rdquo; is read as IPC {n} (the judgments predate BNS); write
+          In Search, a bare &ldquo;Section {n}&rdquo; is read as IPC {n} ({CORPUS.citesIpcClause}); write
           &ldquo;BNS {n}&rdquo; to search for the BNS section.
         </p>
         <div className="map-collision-actions">
@@ -92,19 +106,36 @@ export function CollisionCaution({ collision, current, onPick }) {
 }
 
 /* ── M3: the map line ─────────────────────────────────────────────────────────────────────── */
-export function MapLine({ mapping, changed }) {
+/**
+ * The tag beside the map line, from the word diff of the stored texts (so it can't contradict the
+ * redline or a "What changed" note about structure or scope): "Same wording (103(1))" or "Wording
+ * changed". Without both texts it falls back to the mapping's changed flag, and says nothing for
+ * an unchanged one.
+ */
+function wordingTag(mapping, changed, diff) {
+  if (Array.isArray(diff)) {
+    return sameWording(diff)
+      ? { text: `Same wording (${mapping.bns_section})`, changed: false }
+      : { text: "Wording changed", changed: true };
+  }
+  return changed ? { text: "Changed", changed: true } : null;
+}
+
+export function MapLine({ mapping, changed, diff, lookedUp = "BNS" }) {
+  const ipcFirst = lookedUp === "IPC";
+  const tag = wordingTag(mapping, changed, diff);
   return (
     <div className="map-line">
       <h2 className="map-line-title">
-        <SectionPlate bns={mapping.bns_section} ipc={mapping.ipc_section} />
+        <SectionPlate bns={mapping.bns_section} ipc={mapping.ipc_section} ipcFirst={ipcFirst} />
         <span className="visually-hidden">
-          IPC {mapping.ipc_section} is BNS {mapping.bns_section}:{" "}
+          {ipcFirst
+            ? `IPC ${mapping.ipc_section} is BNS ${mapping.bns_section}: `
+            : `BNS ${mapping.bns_section} is IPC ${mapping.ipc_section}: `}
         </span>
         <span>{mapping.title}</span>
       </h2>
-      {changed !== null && changed !== undefined && (
-        <span className={`map-tag${changed ? " is-changed" : ""}`}>{changed ? "Changed" : "Unchanged"}</span>
-      )}
+      {tag && <span className={`map-tag${tag.changed ? " is-changed" : ""}`}>{tag.text}</span>}
     </div>
   );
 }
@@ -207,21 +238,109 @@ function SourceLine({ entry }) {
   );
 }
 
-/** What a change says, for the live counter: "removed "by night", added "after sunset"". */
-function describeChange(ops, group) {
-  return group.ops
-    .map((i) => `${ops[i].op === "removed" ? "removed" : "added"} “${ops[i].text.replace(/\n/g, " ")}”`)
-    .join(", ");
+const CONTEXT_WORDS = 4;
+
+/** A few words of shared text before or after a change, on one side ("ipc" or "bns"). */
+function contextWords(op, side, where) {
+  if (!op || op.op !== "equal") return "";
+  const words = opText(op, side).replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  if (words.length === 0) return "";
+  const cut = where === "before" ? words.slice(-CONTEXT_WORDS) : words.slice(0, CONTEXT_WORDS);
+  const more = words.length > CONTEXT_WORDS;
+  return where === "before" ? `${more ? "…" : ""}${cut.join(" ")} ` : ` ${cut.join(" ")}${more ? "…" : ""}`;
+}
+
+/** One side of a change row: context, the changed words (struck or tinted), context. */
+function ChangeSide({ ops, group, side }) {
+  const first = group.ops[0];
+  const last = group.ops[group.ops.length - 1];
+  const kind = side === "ipc" ? "removed" : "added";
+  const words = group.ops.filter((i) => ops[i].op === kind).map((i) => ops[i].text.replace(/\n/g, " ")).join(" ");
+  const Tag = side === "ipc" ? "del" : "ins";
+  return (
+    <span className={`rl-row-side is-${side}`}>
+      <span className="rl-row-code">{side === "ipc" ? "IPC" : "BNS"}</span>
+      <span className="rl-row-text">
+        {contextWords(ops[first - 1], side, "before")}
+        {words ? (
+          <Tag className={side === "ipc" ? "rl-del" : "rl-ins"}>{words}</Tag>
+        ) : (
+          <span className="rl-row-none">{side === "ipc" ? "(not in IPC)" : "(left out)"}</span>
+        )}
+        {contextWords(ops[last + 1], side, "after")}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The Changes list under the redline: one numbered row per change. Hover, focus or click marks that
+ * change in the paragraph above. Focus and click bring it into view only when it is off screen, by
+ * the smallest scroll (block "nearest"); hover never scrolls, so nothing moves under the pointer.
+ * Up / Down (and Home / End) move between rows.
+ */
+function ChangesList({ ops, groups, current, onCurrent, textRef }) {
+  const listRef = useRef(null);
+
+  function reveal(index) {
+    const el = textRef.current?.querySelector(`[data-change="${index}"]`);
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) {
+      el.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
+  }
+
+  function onKeyDown(event, index) {
+    const keys = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: groups.length - 1 };
+    if (!(event.key in keys)) return;
+    event.preventDefault();
+    const next = Math.max(0, Math.min(groups.length - 1, keys[event.key]));
+    listRef.current?.querySelectorAll(".rl-row")[next]?.focus();
+  }
+
+  return (
+    <ol className="rl-rows" ref={listRef} aria-label="Changes" onPointerLeave={() => onCurrent(-1)}>
+      {groups.map((group) => (
+        <li key={group.index}>
+          <button
+            type="button"
+            className={`rl-row${group.index === current ? " is-current" : ""}`}
+            aria-current={group.index === current ? "true" : undefined}
+            onPointerEnter={(event) => {
+              if (event.pointerType === "mouse") onCurrent(group.index);
+            }}
+            onFocus={() => {
+              onCurrent(group.index);
+              reveal(group.index);
+            }}
+            onClick={() => {
+              onCurrent(group.index);
+              reveal(group.index);
+            }}
+            onKeyDown={(event) => onKeyDown(event, group.index)}
+          >
+            <span className="rl-row-n" aria-hidden="true">
+              {group.index + 1}
+            </span>
+            <ChangeSide ops={ops} group={group} side="ipc" />
+            <ChangeSide ops={ops} group={group} side="bns" />
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 /**
  * One paragraph: words only in the IPC text struck in ochre, words only in the BNS text tinted petrol.
- * IPC | Changes | BNS switches to either text exactly as stored. Previous / Next change move through
- * the changes in reading order (a deletion next to its replacement is one change; they wrap around),
- * scroll to each and outline it; the counter is announced. Punctuation alone and a leading clause label such as
- * "(1)" are not changes (backend section_texts.word_diff).
+ * IPC | Changes | BNS switches to either text exactly as stored. Under it, the Changes list (one row
+ * per change, in reading order; a deletion next to its replacement is one change) marks a change in
+ * the paragraph without moving the page under the pointer. Punctuation alone and a leading clause
+ * label such as "(1)" are not changes (backend section_texts.word_diff). `showSources: false` leaves
+ * out the source lines (the landing page shows its own).
  */
-export function Redline({ result }) {
+export function Redline({ result, showSources = true, title }) {
   const { mapping, diff, diff_stats: stats } = result;
   const [view, setView] = useState("changes");
   const [current, setCurrent] = useState(-1);
@@ -230,12 +349,6 @@ export function Redline({ result }) {
   const groups = useMemo(() => changeGroups(diff), [diff]);
   const ipc = `IPC ${mapping.ipc_section}`;
   const bns = `BNS ${mapping.bns_section}`;
-
-  useEffect(() => {
-    if (current < 0 || view !== "changes") return;
-    const el = textRef.current?.querySelector(`[data-change="${current}"]`);
-    if (el) el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  }, [current, view]);
 
   if (!diff) {
     // A text is missing: show what is stored.
@@ -304,19 +417,11 @@ export function Redline({ result }) {
     );
   });
 
-  // Wraps around (after the last change comes the first), so neither button is ever disabled and
-  // keyboard focus stays where it is.
-  const go = (delta) => setCurrent((c) => (c < 0 ? (delta > 0 ? 0 : groups.length - 1) : (c + delta + groups.length) % groups.length));
-  const counter =
-    current < 0
-      ? `${groups.length} ${groups.length === 1 ? "change" : "changes"}`
-      : `Change ${current + 1} of ${groups.length}`;
-
   return (
     <section className="map-panel redline" aria-labelledby={headingId}>
       <div className="rl-head">
         <h3 id={headingId} className="map-panel-title">
-          Official texts: {ipc} → {bns}
+          {title || `Official texts: ${ipc} → ${bns}`}
         </h3>
         <div className="seg" role="group" aria-label="Show">
           {VIEWS.map((v) => (
@@ -338,23 +443,9 @@ export function Redline({ result }) {
           {ipc} and {bns} read the same, word for word (punctuation aside).
         </p>
       ) : view === "changes" ? (
-        <div className="rl-bar">
-          <p className="rl-key">
-            <del className="rl-del">Struck</del> only in {ipc} · <ins className="rl-ins">tinted</ins> only in {bns}
-          </p>
-          <div className="rl-nav" role="group" aria-label="Changes">
-            <button type="button" className="btn-quiet" onClick={() => go(-1)}>
-              Previous change
-            </button>
-            <span className="rl-count" aria-live="polite">
-              {counter}
-              {current >= 0 && <span className="visually-hidden">: {describeChange(diff, groups[current])}</span>}
-            </span>
-            <button type="button" className="btn-quiet" onClick={() => go(1)}>
-              Next change
-            </button>
-          </div>
-        </div>
+        <p className="rl-key">
+          <del className="rl-del">Struck</del> only in {ipc} · <ins className="rl-ins">tinted</ins> only in {bns}
+        </p>
       ) : (
         <p className="rl-key">
           {view === "ipc" ? ipc : bns} as stored, {view === "ipc" ? CODE_NAMES.IPC : CODE_NAMES.BNS}.
@@ -365,16 +456,27 @@ export function Redline({ result }) {
         {nodes}
       </p>
 
+      {!same && view === "changes" && (
+        <>
+          <h4 className="rl-rows-title">
+            {groups.length} {groups.length === 1 ? "change" : "changes"}
+          </h4>
+          <ChangesList ops={diff} groups={groups} current={current} onCurrent={setCurrent} textRef={textRef} />
+        </>
+      )}
+
       {!same && stats && (
         <p className="map-caption">
           {stats.removed} {stats.removed === 1 ? "word" : "words"} only in {ipc}, {stats.added} only in {bns}.
           Punctuation, brackets, capitals and a leading clause label such as “(1)” are not counted as changes.
         </p>
       )}
-      <div className="rl-sources">
-        <SourceLine entry={result.ipc_text} />
-        <SourceLine entry={result.bns_text} />
-      </div>
+      {showSources && (
+        <div className="rl-sources">
+          <SourceLine entry={result.ipc_text} />
+          <SourceLine entry={result.bns_text} />
+        </div>
+      )}
     </section>
   );
 }

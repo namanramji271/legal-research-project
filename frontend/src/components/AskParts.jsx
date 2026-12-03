@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { API_BASE } from "../api";
 import { CORPUS, QA_CHECK } from "../evidence.js";
 import { prefersReducedMotion } from "../landing/motion.js";
-import { remarkCitations, splitAnswerBlocks, unverifiedNumbers } from "../utils/askText.js";
+import { citationDisplay, citedKeys, mentionKey, remarkCitations, splitAnswerBlocks, unverifiedNumbers } from "../utils/askText.js";
 import { splitCaseName } from "../utils/caseName.js";
 import Icon from "./Icon.jsx";
 import MarkdownText from "./MarkdownText.jsx";
@@ -87,7 +87,7 @@ export function CitationsEvidence({ onNavigate }) {
   return (
     <>
       <p>
-        Each case this answer cites was checked against the judgments it was written from. A case that can&apos;t be
+        Each case an answer cites is checked against the judgments it was written from. A case that can&apos;t be
         found is flagged above the answer. It&apos;s never hidden.
       </p>
       {questions.length > 0 && (
@@ -150,6 +150,70 @@ export function CitationsEvidence({ onNavigate }) {
 
 /* ── Q2 Trust line (shape-plan 2.1): read before the answer ─────────────────────────────── */
 
+const OUTCOME = {
+  via_sources: "Quoted inside a retrieved judgment; not itself in this collection.",
+  echoed: "From your question; not found in this collection.",
+};
+
+/** "Citations checked": this answer's citations, one per case, and the judgment each matched. */
+function CitationsChecked({ response, count, onNavigate }) {
+  const mentions = Array.isArray(response?.citation_mentions) ? response.citation_mentions : [];
+  const seen = new Set();
+  const items = mentions.filter((m) => m.status !== "unverified" && !seen.has(mentionKey(m)) && seen.add(mentionKey(m)));
+  return (
+    <>
+      {items.length > 0 ? (
+        <>
+          <p>
+            Each case this answer cites was found in the {count} {count === 1 ? "judgment" : "judgments"} it was written
+            from.
+          </p>
+          <ol className="checked-list">
+            {items.map((m) => {
+              const written = String(m.mark || m.text || "");
+              const full = m.status === "source" && m.case_name ? splitCaseName(m.case_name) : null;
+              return (
+                <li key={mentionKey(m)}>
+                  <span className="checked-cited">{citationDisplay(m, written)}</span>
+                  {full ? (
+                    <span className="checked-match">
+                      <Icon name="check" className="checked-icon" />
+                      <span>
+                        Matched <span className="checked-case">{full.title}</span>
+                        {full.cite && <span className="checked-cite"> {full.cite}</span>}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="checked-match is-quiet">{OUTCOME[m.status] || ""}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : (
+        <p>
+          This answer names no case, so there was nothing to check. It was written from the {count}{" "}
+          {count === 1 ? "judgment" : "judgments"} listed below the answer.
+        </p>
+      )}
+      <p className="ev-caveat">The check confirms a cited case is in the retrieved judgments, not that the legal reasoning is correct.</p>
+      {onNavigate && (
+        <a
+          className="ev-more"
+          href="#how-it-works-answers"
+          onClick={(event) => {
+            event.preventDefault();
+            onNavigate("how-it-works#answers");
+          }}
+        >
+          How the checker was tested →
+        </a>
+      )}
+    </>
+  );
+}
+
 function retrievedCount(response) {
   const details = Array.isArray(response?.source_details) ? response.source_details.length : 0;
   if (details) return details;
@@ -161,14 +225,15 @@ function unverifiedItems(response) {
   const mentions = response?.citation_mentions;
   if (Array.isArray(mentions)) {
     const numbers = unverifiedNumbers(mentions);
+    const seen = new Set();
     return mentions
       .map((m, i) => ({ text: m.text, number: numbers.get(i) }))
-      .filter((m) => m.number !== undefined);
+      .filter((m) => m.number !== undefined && !seen.has(m.number) && seen.add(m.number));
   }
   return (response?.unverified_citations || []).map((text) => ({ text, number: undefined }));
 }
 
-/** Cached (shape-plan 2.1): "Saved answer · generated 1 Dec 2026", inside the trust line. */
+/** Saved (shape-plan 2.1): "Saved answer · generated 1 Dec 2026", inside the trust line. */
 function SavedText({ response }) {
   if (response?.answer_source !== "cache") return null;
   const generated = response.cached_at ? new Date(response.cached_at) : null;
@@ -260,7 +325,7 @@ export function TrustLine({ response, plain = false, idPrefix, onNavigate }) {
             triggerContent={plain ? "Checked against the judgments" : "Citations checked"}
             mountOnOpen
           >
-            <CitationsEvidence onNavigate={onNavigate} />
+            <CitationsChecked response={response} count={count} onNavigate={onNavigate} />
           </Popover>
           {count > 0 && (
             <span className="trust-count">
@@ -466,7 +531,6 @@ export function AnswerText({ text, response, idPrefix, onGoToSource, collapsible
     (response?.source_details || []).forEach((d) => d?.case_name && map.set(d.case_name, d));
     return map;
   }, [response]);
-  const plugins = useMemo(() => [remarkCitations(mentions)], [mentions]);
   const components = useMemo(() => {
     const numbers = unverifiedNumbers(mentions);
     const goToNote = (n) => {
@@ -502,6 +566,9 @@ export function AnswerText({ text, response, idPrefix, onGoToSource, collapsible
 
   const { head, tail } = collapsible ? splitAnswerBlocks(text) : { head: String(text || ""), tail: "" };
   const tailId = `${idPrefix}-rest`;
+  // Only the first mention of each case is marked: the hidden rest knows what the first part marked.
+  const plugins = useMemo(() => [remarkCitations(mentions)], [mentions]);
+  const tailPlugins = useMemo(() => [remarkCitations(mentions, citedKeys(head, mentions))], [mentions, head]);
 
   function toggle() {
     if (!expanded) {
@@ -523,7 +590,7 @@ export function AnswerText({ text, response, idPrefix, onGoToSource, collapsible
       {tail && (
         <>
           <div id={tailId} hidden={!expanded}>
-            <MarkdownText className="answer-text" text={tail} remarkPlugins={plugins} components={components} />
+            <MarkdownText className="answer-text" text={tail} remarkPlugins={tailPlugins} components={components} />
           </div>
           <button
             type="button"

@@ -565,6 +565,19 @@ kbd {
   animation: plate-reveal 420ms var(--ease-out) 120ms both;
 }
 
+/* An IPC lookup: IPC 302 first, then BNS 103(1). */
+.sec-plate.is-ipc-first .sec-plate-ipc {
+  order: -1;
+  border-left: 1.5px solid var(--ipc);
+  border-right: 0;
+  border-radius: var(--r-small) 0 0 var(--r-small);
+  animation: none;
+}
+
+.sec-plate.is-ipc-first .sec-plate-bns {
+  border-radius: 0 var(--r-small) var(--r-small) 0;
+}
+
 /* The BNS number turning into its IPC number: the IPC half slides out from under the BNS half once. */
 @keyframes plate-reveal {
   from {
@@ -593,6 +606,44 @@ kbd {
   padding: 0.6rem 0;
   margin-bottom: 0.3rem;
   font-size: var(--t-sm);
+}
+
+/* One quiet line of info links under the results line; the first carries the icon. */
+.results-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.2rem;
+  margin: 0.45rem 0 0;
+  font-size: var(--t-sm);
+}
+
+.results-info > * + *::before {
+  content: "·";
+  margin: 0 0.35rem 0 0.15rem;
+  color: var(--ink-2);
+}
+
+/* Sections every result cites, shown once above the list. */
+.results-shared {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin: 0.6rem 0 0.2rem;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.results-shared .sec-badges {
+  margin: 0;
+}
+
+/* Touch screens and phones have no keyboard to show shortcuts for. */
+@media (hover: none) and (pointer: coarse), (max-width: 640px) {
+  .hide-on-touch {
+    display: none !important;
+  }
 }
 
 .filter-toggle {
@@ -1389,36 +1440,17 @@ kbd {
   margin-top: 0.3rem;
 }
 
-.upload-input {
+/* The file picker is one quiet button; the chosen file's name is its label. */
+.upload-pick {
   flex: 1 1 18rem;
   min-width: 0;
-  padding: 0.45rem 0.5rem;
-  border: 1.5px dashed var(--ink-2);
-  border-radius: var(--radius);
-  background: var(--paper-2);
-  color: var(--ink);
-  font: var(--t-ui) / 1.4 var(--f-ui);
-  cursor: pointer;
+  justify-content: flex-start;
 }
 
-.upload-input:hover {
-  border-color: var(--ink);
-}
-
-.upload-input:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.upload-input::file-selector-button {
-  margin-right: 0.8rem;
-  padding: 0.4rem 0.8rem;
-  border: 1.5px solid var(--ink);
-  border-radius: var(--r-small);
-  background: transparent;
-  color: var(--ink);
-  font: 700 var(--t-sm) / 1.2 var(--f-ui);
-  cursor: pointer;
+.upload-pick-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .upload-empty {
@@ -1692,6 +1724,63 @@ kbd {
 
 .trust .saved-note {
   margin: 0;
+}
+
+/* "Citations checked": this answer's citations and the judgment each matched. */
+.checked-list {
+  margin: 0.6rem 0 0.8rem;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.checked-list li {
+  display: grid;
+  gap: 0.15rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.checked-list li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.checked-cited {
+  font-family: var(--f-read);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.checked-match {
+  display: flex;
+  gap: 0.35rem;
+  align-items: flex-start;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.checked-match.is-quiet {
+  display: block;
+}
+
+.checked-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.1rem;
+  color: var(--ok);
+}
+
+.checked-case {
+  font-family: var(--f-read);
+  color: var(--ink);
+}
+
+.checked-cite {
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
 }
 
 /* ── Q2 popover: 20 squares by category (X1, X6) ──────────────────────────────────────────── */
@@ -2423,37 +2512,10 @@ li.ev-sq:focus-visible {
   margin: 0;
 }
 
-.rl-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.6rem;
-}
-
 .rl-key {
   margin: 0 0 0.6rem;
   font-size: var(--t-sm);
   color: var(--ink-2);
-}
-
-.rl-bar .rl-key {
-  margin: 0;
-}
-
-.rl-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.rl-count {
-  min-width: 7.5rem;
-  font: 700 var(--t-sm) / 1.3 var(--f-ui);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 
 .rl-same {
@@ -2491,6 +2553,97 @@ li.ev-sq:focus-visible {
 
 .rl-change.is-current {
   box-shadow: 0 0 0 2px var(--paper-2), 0 0 0 4px var(--ink);
+}
+
+/* The Changes list: one row per change, IPC wording | BNS wording (stacked on phones). Rows never
+   change size on hover or focus, so nothing under the pointer moves. */
+.rl-rows-title {
+  margin: 1rem 0 0.4rem;
+  font: 700 var(--t-sm) / 1.3 var(--f-ui);
+  color: var(--ink);
+}
+
+.rl-rows {
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.rl-row {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.4rem 1rem;
+  width: 100%;
+  padding: 0.55rem 0.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 160ms ease-out;
+}
+
+.rl-row:hover,
+.rl-row.is-current {
+  background: color-mix(in oklab, var(--ink) 5%, transparent);
+}
+
+.rl-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.rl-row-n {
+  font: 800 var(--t-sm) / 1.6 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.rl-row-side {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.rl-row-code {
+  font: 700 var(--t-xs) / 1.2 var(--f-ui);
+  letter-spacing: 0.03em;
+}
+
+.rl-row-side.is-ipc .rl-row-code {
+  color: var(--ipc);
+}
+
+.rl-row-side.is-bns .rl-row-code {
+  color: var(--bns-ink);
+}
+
+.rl-row-text {
+  font: 400 1rem / 1.55 var(--f-read);
+  overflow-wrap: anywhere;
+}
+
+.rl-row-none {
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+@media (max-width: 640px) {
+  .rl-row {
+    grid-template-columns: 1.6rem minmax(0, 1fr);
+  }
+
+  .rl-row-side.is-bns {
+    grid-column: 2;
+  }
+}
+
+/* Collision when the reader chose the code: one Notice line. */
+.map-collision-notice {
+  margin-bottom: 1rem;
 }
 
 .rl-sources {

@@ -44,6 +44,10 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
   const [notFound, setNotFound] = useState("");
   const [result, setResult] = useState(null);
   const [last, setLast] = useState(null);
+  // Did the reader choose the code (the toggle, "IPC 302", or a link that names it)? Then a number
+  // both codes use gets a one-line Notice; a bare number keeps the full Caution.
+  const [explicit, setExplicit] = useState(false);
+  const toggled = useRef(false);
   const requestRef = useRef(0);
   const resultRef = useRef(null);
 
@@ -78,6 +82,7 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
     setCode(newCode);
     setSection(String(newSection));
     setInputHint("");
+    setExplicit(true);
     executeLookup(newCode, newSection);
   }
 
@@ -107,6 +112,7 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
     const nextCode = parsed.code || code;
     setCode(nextCode);
     setSection(parsed.section);
+    setExplicit(Boolean(parsed.code) || toggled.current);
     executeLookup(nextCode, parsed.section);
   }
 
@@ -140,7 +146,13 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
 
       {/* M1 */}
       <form className="map-lookup" onSubmit={handleSubmit} noValidate>
-        <CodeToggle value={code} onChange={setCode} />
+        <CodeToggle
+          value={code}
+          onChange={(next) => {
+            toggled.current = true;
+            setCode(next);
+          }}
+        />
         <label className="visually-hidden" htmlFor="map-section">
           {code} section number
         </label>
@@ -196,7 +208,7 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
       {result && (
         <article key={`${result.query.code}-${result.query.section}`} className="map-result">
           {/* M2 */}
-          <CollisionCaution collision={result.collision} current={current} onPick={lookUp} />
+          <CollisionCaution collision={result.collision} current={current} onPick={lookUp} explicit={explicit} />
 
           {!mapping && (
             <>
@@ -216,10 +228,10 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
 
           {mapping && (
             <>
-              {/* M3 */}
-              <MapLine mapping={mapping} changed={result.changed} />
+              {/* Order: plates and map line, the redline, what changed, the cases chart, top cases. */}
+              <MapLine mapping={mapping} changed={result.changed} diff={result.diff} lookedUp={current} />
+              <Redline result={result} />
               <WhatChanged summary={result.summary} notes={mapping.notes} />
-              {/* M4, M5 */}
               {result.cases?.count === 0 ? (
                 <NoCases cases={result.cases} />
               ) : (
@@ -228,8 +240,6 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
                   <TopCases cases={result.cases} onSearchCase={onSearchCase} />
                 </div>
               )}
-              {/* M6: the official texts as a redline */}
-              <Redline result={result} />
             </>
           )}
         </article>

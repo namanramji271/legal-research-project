@@ -12,6 +12,7 @@ from auth import require_role
 
 import config
 from bm25_search import bm25_search, bm25_search_chunks
+from decision_year import with_decision_year
 from embeddings import get_bge_embedding_function, get_embedding_function
 from eval.metrics import collapse_cases, weighted_rrf
 from explainability import STOPWORDS, compute_match_explanation, label_by_score
@@ -233,6 +234,7 @@ def search(
     results = retrieve_cases(q, n_results)
     if not results:
         return results
+    with_decision_year(results)  # shown year = decision year (decision_year.py)
 
     # Relevance label from the BM25 score relative to this query's top result (a UI cue; see
     # explainability.STRONG_MATCH_MIN_RATIO). Other retrievers have no BM25 score: neutral label.

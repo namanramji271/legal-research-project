@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 import config
 import gemini
+from decision_year import years_by_case
 from mapping import bns_equivalents
 from query_translation import prompt_note, translate_query
 from search import retrieve_cases
@@ -600,6 +601,7 @@ def source_details(chunks: list[dict]) -> list[dict]:
     plus court, year and the passage Search shows for that chunk (its snippet, at most 200
     characters) for the citation preview."""
     details, seen = [], set()
+    years = years_by_case()  # decision years for display; the prompt above keeps chunk["year"]
     for chunk in chunks:
         name = chunk.get("case_name")
         if not name or name in seen:
@@ -608,7 +610,7 @@ def source_details(chunks: list[dict]) -> list[dict]:
         sections = list(chunk.get("ipc_sections") or [])
         details.append({"case_name": name, "ipc_sections": sections,
                         "bns_equivalents": bns_equivalents(sections),
-                        "court": chunk.get("court") or "", "year": chunk.get("year"),
+                        "court": chunk.get("court") or "", "year": years.get(name, chunk.get("year")),
                         "passage": (chunk.get("snippet") or "")[:PASSAGE_MAX_CHARS]})
     return details
 

@@ -21,6 +21,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 import config
+from decision_year import decision_year
 import mapping
 import section_texts
 
@@ -95,7 +96,7 @@ def cases_for_ipc(section: str, records=None) -> dict[str, Any] | None:
     hits = [r for r in records if key in {str(s).strip().upper() for s in (r.get("ipc_sections") or [])}]
     hits.sort(key=lambda r: (len(r.get("ipc_sections") or []),
                              tuple(-n for n in _decision_key(r)), r.get("case_name") or ""))
-    years = [int(r["year"]) for r in hits if r.get("year")]
+    years = [y for y in (decision_year(r) for r in hits) if y]
     return {
         "ipc_section": key,
         "count": len(hits),
@@ -107,7 +108,7 @@ def cases_for_ipc(section: str, records=None) -> dict[str, Any] | None:
         "top": [{
             "case_name": r["case_name"],
             "title": r.get("title") or r["case_name"],
-            "year": r.get("year"),
+            "year": decision_year(r),
             "decision_date": r.get("decision_date"),
             "ipc_sections": list(r.get("ipc_sections") or []),
             "search_query": f"{r.get('title') or r['case_name']} section {key} IPC",

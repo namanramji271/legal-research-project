@@ -44,12 +44,12 @@ export function ServiceChip() {
       )}
       {state.cached && (
         <Popover
-          title="Cached answers in use"
+          title="Saved answers in use"
           triggerClassName="service-chip"
           triggerContent={
             <>
               <Icon name="info" />
-              Cached answers in use
+              Saved answers in use
             </>
           }
         >

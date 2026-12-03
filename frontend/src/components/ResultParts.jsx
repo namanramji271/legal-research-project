@@ -4,7 +4,9 @@ import Popover from "./Popover.jsx";
 import StatusLine from "./StatusLine.jsx";
 import { MappingBadge, SectionChip } from "./SectionChip.jsx";
 import { TranslationEvidence } from "./EvidenceVisuals.jsx";
+import { CORPUS } from "../evidence.js";
 import { splitCaseName } from "../utils/caseName.js";
+import { NOT_USER_WORDS } from "../utils/resultWords.js";
 
 /**
  * The pieces of a result row (DESIGN.md "Result rows", shape-plan 2.2-2.4, preview D S2/S6/S7),
@@ -115,10 +117,11 @@ export function SectionBadges({ equivalents, ipcSections, onOpenSection }) {
   );
 }
 
-/** S2 plate: BNS filled petrol, IPC outlined ochre; the IPC half slides out once (reduced: in place). */
-export function SectionPlate({ bns, ipc }) {
+/** S2 plate: BNS filled petrol, IPC outlined ochre; the IPC half slides out once (reduced: in place).
+ * `ipcFirst` puts the IPC half first (an IPC lookup reads IPC 302 → BNS 103(1)). */
+export function SectionPlate({ bns, ipc, ipcFirst = false }) {
   return (
-    <span className="sec-plate" aria-hidden="true">
+    <span className={`sec-plate${ipcFirst ? " is-ipc-first" : ""}`} aria-hidden="true">
       <span className="sec-plate-bns">
         <small>BNS</small>
         {bns}
@@ -132,7 +135,7 @@ export function SectionPlate({ bns, ipc }) {
 }
 
 /**
- * S2 + S3: the translation Notice ("BNS 103 is IPC 302 (Murder). The judgments predate BNS, so this
+ * S2 + S3: the translation Notice ("BNS 103 is IPC 302 (Murder). The judgments cite IPC numbers, so this
  * search used IPC 302.") with "How translation helps"; unmapped BNS numbers get a "Not in this tool" Notice.
  */
 export function TranslationNotice({ translations, onNavigate }) {
@@ -161,7 +164,7 @@ export function TranslationNotice({ translations, onNavigate }) {
                 {t.title ? ` (${t.title}).` : "."}
               </span>
             ))}{" "}
-            The judgments predate BNS, so this search used {used}.
+            {CORPUS.citesIpc} this search used {used}.
           </span>
           <Popover
             title="BNS and IPC numbers often mean different things"
@@ -258,10 +261,15 @@ export function ResultRow({
   onOpenSection,
   className = "",
   rowRef,
+  matchWords = null,
+  hideBadges = false,
   ...rest
 }) {
   const { title, cite } = splitCaseName(result.case_name);
-  const terms = Array.isArray(result.matched_terms) ? result.matched_terms.filter(Boolean) : [];
+  // "Matched on" lists only words the reader typed (matchWords), never "ipc" from a translation.
+  const terms = (Array.isArray(result.matched_terms) ? result.matched_terms : []).filter(
+    (t) => t && !NOT_USER_WORDS.has(String(t).toLowerCase()) && (!matchWords || matchWords.has(String(t).toLowerCase()))
+  );
   return (
     <li
       ref={rowRef}
@@ -287,7 +295,9 @@ export function ResultRow({
         {cite && <span>{cite}</span>}
         {metaExtra}
       </p>
-      <SectionBadges equivalents={result.bns_equivalents} ipcSections={result.ipc_sections} onOpenSection={onOpenSection} />
+      {!hideBadges && (
+        <SectionBadges equivalents={result.bns_equivalents} ipcSections={result.ipc_sections} onOpenSection={onOpenSection} />
+      )}
       <Snippet text={result.snippet} terms={terms} expanded={expanded} onToggle={onToggleExpand} />
       {terms.length > 0 && (
         <p className="result-matched">

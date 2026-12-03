@@ -38,10 +38,42 @@ function formatWord(word, isFirst) {
   return `${lead}${titled}${trail}`;
 }
 
+// Obvious OCR slips in the source titles, fixed for display only (the data and every API key keep
+// the name as stored). Whole words, matched case-insensitively; found by scanning the 481 titles.
+export const OCR_FIXES = new Map([
+  ["B!HAR", "BIHAR"], // MAHABIR CHOUDHARY ETC. versus STATE OF B!HAR
+  ["THROUH", "THROUGH"], // ... versus STATE THROUH DEPUTY SUPERINTENDENT OF POLICE AND ANR.
+]);
+
+function fixOcr(word) {
+  const match = /^([^A-Za-z0-9!]*)(.*?)([^A-Za-z0-9!.]*)$/.exec(word);
+  const fixed = OCR_FIXES.get(match[2].toUpperCase());
+  if (!fixed) return word;
+  const core = match[2] === match[2].toUpperCase() ? fixed : fixed[0] + fixed.slice(1).toLowerCase();
+  return `${match[1]}${core}${match[3]}`;
+}
+
 /** "ABID versus STATE OF U. P." -> "Abid v. State of U. P." (display only). */
 export function displayCaseTitle(title) {
-  const words = String(title || "").trim().split(/\s+/);
+  // "SINGH@ VICKY" and "VICKY &ANR.": the alias sign, and "&" before Anr./Ors., get a space each side.
+  const words = String(title || "").replace(/\s*@\s*/g, " @ ").replace(/\s*&\s*(?=(?:anr|ors)\b)/gi, " & ").trim().split(/\s+/).map(fixOcr);
   return words.map((w, i) => formatWord(w, i === 0 || PARTY_START.has(words[i - 1].toLowerCase()))).join(" ");
+}
+
+// Trailing co-party words a short case name leaves out ("& Anr.", "and Ors.", "Etc.").
+const CO_PARTIES = /(?:\s*,?\s*(?:(?:&\s*|and\s+)(?:anr|ors|others|another)\.?|etc\.?))+\s*$/i;
+
+/**
+ * The short form for citing a case in running text (display only): title-cased, citation dropped,
+ * co-parties dropped on each side. "MITHU versus STATE OF PUNJAB [1983] 2 S.C.R. 690" ->
+ * "Mithu v. State of Punjab"; "RAHIL & ANR. versus STATE (GOVT. OF N.C.T. OF DELHI)" ->
+ * "Rahil v. State (Govt. of N.C.T. of Delhi)".
+ */
+export function shortCaseTitle(name) {
+  const { title } = splitCaseName(name);
+  const parts = title.split(/\s+(v\.|vs\.?)\s+/);
+  if (parts.length !== 3) return title.replace(CO_PARTIES, "");
+  return `${parts[0].replace(CO_PARTIES, "")} v. ${parts[2].replace(CO_PARTIES, "")}`;
 }
 
 /** { title, cite } with the title formatted for display and the citation as written. */

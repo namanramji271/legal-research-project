@@ -1,6 +1,8 @@
 // Display-only helpers for Ask answers (shape-plan 4.2, 4.6.3). Nothing here re-checks a citation:
 // the marks come from /ask `citation_mentions`, the checker's own outcome.
 
+import { displayCaseTitle, shortCaseTitle } from "./caseName.js";
+
 /**
  * The student persona's answer ends with a "Why this matters:" section (qa.py PERSONA_INSTRUCTIONS).
  * Returns { main, why } with the heading line removed from `why`; why is "" when there is none.
@@ -55,7 +57,29 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * way answers often quote case names) in a <cite data-mention="i"> element. Text split across
  * formatting is left unmarked; the trust line and the lists above still report every citation.
  */
-export function remarkCitations(mentions) {
+/** One key per case: a matched source by its corpus name, anything else by its text. */
+export function mentionKey(mention) {
+  if (mention?.status === "source" && mention.case_name) return `case:${mention.case_name}`;
+  return `text:${String(mention?.mark || mention?.text || "").trim().toLowerCase()}`;
+}
+
+const PARTY_NAME = /\s(?:v\.?|vs\.?|versus)\s/i;
+
+/**
+ * What the reader sees for a citation found in the answer (display only; the answer text, the
+ * prompt and the cache are unchanged). A party name of a matched source prints as its short corpus
+ * title ("Mithu v. State of Punjab"); a case quoted inside a judgment or taken from the question is
+ * title-cased; an unverified citation and any bare report citation ("[1983] 2 S.C.R. 690") print
+ * exactly as written.
+ */
+export function citationDisplay(mention, written) {
+  if (!PARTY_NAME.test(` ${written} `)) return written;
+  if (mention?.status === "source" && mention.case_name) return shortCaseTitle(mention.case_name);
+  if (mention?.status === "via_sources" || mention?.status === "echoed") return displayCaseTitle(written);
+  return written;
+}
+
+function citationPattern(mentions) {
   const list = Array.isArray(mentions) ? mentions : [];
   // A case cited by its full corpus name ("ABID versus STATE OF U. P. [1990] 1 S.C.R. 12") is one
   // mark, not its party name and citation separately; the longest mark wins.
@@ -70,6 +94,28 @@ export function remarkCitations(mentions) {
     if (!indexOf.has(m.mark)) indexOf.set(m.mark, m.index);
   });
   const pattern = marks.length ? new RegExp(marks.map((m) => escapeRegExp(m.mark)).join("|"), "g") : null;
+  return { list, pattern, indexOf };
+}
+
+/** The case keys cited in a piece of answer text (raw markdown), e.g. the part shown first. */
+export function citedKeys(text, mentions) {
+  const { list, pattern, indexOf } = citationPattern(mentions);
+  const keys = new Set();
+  if (!pattern) return keys;
+  for (const found of String(text || "").matchAll(pattern)) keys.add(mentionKey(list[indexOf.get(found[0])]));
+  return keys;
+}
+
+/**
+ * A remark plugin that wraps the FIRST mention of each case in the answer's text (and inline code,
+ * the way answers often quote case names) in a <cite data-mention="i"> element and prints every
+ * mention in its display form (citationDisplay). `alreadyMarked` holds keys marked in an earlier
+ * part of the same answer. Text split across formatting is left unmarked; the trust line and the
+ * lists above still report every citation.
+ */
+export function remarkCitations(mentions, alreadyMarked = new Set()) {
+  const { list, pattern, indexOf } = citationPattern(mentions);
+  let marked = new Set(alreadyMarked);
 
   function split(node) {
     const out = [];
@@ -77,11 +123,19 @@ export function remarkCitations(mentions) {
     pattern.lastIndex = 0;
     for (let found = pattern.exec(node.value); found; found = pattern.exec(node.value)) {
       if (found.index > last) out.push({ ...node, value: node.value.slice(last, found.index) });
-      out.push({
-        type: "citeRef",
-        data: { hName: "cite", hProperties: { dataMention: String(indexOf.get(found[0])) } },
-        children: [{ type: "text", value: found[0] }],
-      });
+      const index = indexOf.get(found[0]);
+      const key = mentionKey(list[index]);
+      const shown = citationDisplay(list[index], found[0]);
+      if (marked.has(key)) {
+        out.push({ ...node, value: shown });
+      } else {
+        marked.add(key);
+        out.push({
+          type: "citeRef",
+          data: { hName: "cite", hProperties: { dataMention: String(index), title: found[0] === shown ? undefined : found[0] } },
+          children: [{ type: "text", value: shown }],
+        });
+      }
       last = found.index + found[0].length;
     }
     if (out.length === 0) return [node];
@@ -100,16 +154,22 @@ export function remarkCitations(mentions) {
 
   return function plugin() {
     return (tree) => {
+      marked = new Set(alreadyMarked); // each render marks from the start again
       if (pattern) walk(tree);
     };
   };
 }
 
-/** 1-based footnote numbers for unverified mentions, by index in citation_mentions. */
+/** 1-based footnote numbers for unverified mentions, by index in citation_mentions; the same
+ * citation written twice keeps one number. */
 export function unverifiedNumbers(mentions) {
   const numbers = new Map();
+  const byKey = new Map();
   (Array.isArray(mentions) ? mentions : []).forEach((m, i) => {
-    if (m?.status === "unverified") numbers.set(i, numbers.size + 1);
+    if (m?.status !== "unverified") return;
+    const key = mentionKey(m);
+    if (!byKey.has(key)) byKey.set(key, byKey.size + 1);
+    numbers.set(i, byKey.get(key));
   });
   return numbers;
 }
