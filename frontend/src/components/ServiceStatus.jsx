@@ -109,7 +109,11 @@ export function ErrorNotice({ error, onRetry, what = "This request", retryLabel 
   if (!error) return null;
   let word = "Error.";
   let text = error.message;
-  if (error.busy) {
+  if (error.limited) {
+    // 429 (ratelimit.py): shown like the busy state; the server's text says what to do.
+    word = "Please wait.";
+    text = error.message;
+  } else if (error.busy) {
     word = plain ? "Can’t answer right now." : "AI service busy.";
     text = plain
       ? "Our answer service is busy. Please try again in a while."
@@ -138,7 +142,7 @@ export function ErrorNotice({ error, onRetry, what = "This request", retryLabel 
       }
     >
       <span role="alert">{text}</span>
-      {plain && (error.busy || error.unreachable) && <HelpLine />}
+      {plain && (error.busy || error.limited || error.unreachable) && <HelpLine />}
     </StatusLine>
   );
 }

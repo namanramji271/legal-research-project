@@ -21,6 +21,7 @@ from urllib.parse import unquote
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
+from api_limits import gemini_limits
 from auth import require_role
 import config
 import gemini
@@ -463,6 +464,7 @@ class SummarizeUploadedRequest(BaseModel):
 def summarize_uploaded(
     request: SummarizeUploadedRequest,
     user=Depends(require_role("lawyer", "judge")),
+    _limits: str = Depends(gemini_limits),  # rate limits and daily cap (ratelimit.py)
 ) -> dict[str, str]:
     if not request.extracted_text.strip():
         raise HTTPException(
@@ -531,6 +533,7 @@ get_judgment_by_case_name = find_judgment_by_case_name
 def get_judgment_summary(
     case_name: str,
     user=Depends(require_role("lawyer", "judge")),
+    _limits: str = Depends(gemini_limits),  # rate limits and daily cap (ratelimit.py)
 ) -> dict[str, Any]:
     """Return an AI-generated fixed-section summary for a judgment in the corpus."""
     decoded_case_name = unquote(case_name).strip()
@@ -554,6 +557,7 @@ class CompareCasesRequest(BaseModel):
 def compare_judgments(
     request: CompareCasesRequest,
     user=Depends(require_role("judge")),
+    _limits: str = Depends(gemini_limits),  # rate limits and daily cap (ratelimit.py)
 ) -> dict[str, Any]:
     """Summarize 2-3 judgments side by side for judge case comparison."""
     if not 2 <= len(request.case_names) <= 3:
@@ -593,6 +597,7 @@ def compare_judgments(
 def get_citation_excerpt(
     request: CompareCasesRequest,
     user=Depends(require_role("judge")),
+    _limits: str = Depends(gemini_limits),  # rate limits and daily cap (ratelimit.py)
 ) -> dict[str, Any]:
     """Generate a citable paragraph from already-compared cases. Reuses the
     same summaries as /judgments/compare (cached, so normally no extra call)
@@ -726,6 +731,7 @@ class CounterArgumentsRequest(BaseModel):
 def find_counter_arguments(
     request: CounterArgumentsRequest,
     user=Depends(require_role("lawyer", "judge")),
+    _limits: str = Depends(gemini_limits),  # rate limits and daily cap (ratelimit.py)
 ) -> dict[str, Any]:
     """For each selected case, surface precedent that may argue against it -
     helps a lawyer stress-test their own supporting case list before relying
@@ -784,6 +790,7 @@ class ClientSummaryRequest(BaseModel):
 def get_client_summary(
     request: ClientSummaryRequest,
     user=Depends(require_role("lawyer", "judge")),
+    _limits: str = Depends(gemini_limits),  # rate limits and daily cap (ratelimit.py)
 ) -> dict[str, Any]:
     """Generate a plain-language, jargon-free, citation-free summary of a
     single case, meant for a lawyer to share with a client."""
@@ -832,6 +839,7 @@ def _generate_document_explanation(text: str, max_chars: int = 20000) -> gemini.
 async def explain_image_document(
     file: UploadFile = File(...),
     user=Depends(require_role("public", "student")),
+    _limits: str = Depends(gemini_limits),  # rate limits and daily cap (ratelimit.py)
 ) -> dict[str, Any]:
     """Public/Student: OCR an uploaded image and explain it in plain
     language - no case-law search, unlike the lawyer/judge upload flow."""

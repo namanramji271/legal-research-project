@@ -25,10 +25,12 @@ from typing import Optional
 
 import bcrypt
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
+
+import ratelimit
 
 load_dotenv()
 
@@ -168,7 +170,9 @@ def signup(req: SignupRequest):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(req: LoginRequest):
+def login(req: LoginRequest, request: Request):
+    # S4: attempts per IP per minute, and recent failures per username, before the password check.
+    ratelimit.check_login_allowed(ratelimit.client_ip(request), req.username.strip())
     conn = _get_conn()
     try:
         row = conn.execute(
@@ -179,7 +183,9 @@ def login(req: LoginRequest):
         conn.close()
 
     if not row or not verify_password(req.password, row["password_hash"]):
+        ratelimit.record_login_failure(req.username.strip())
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect username or password")
+    ratelimit.record_login_success(req.username.strip())
 
     token = _create_access_token(
         {"sub": req.username, "user_id": row["id"], "role": row["role"]},

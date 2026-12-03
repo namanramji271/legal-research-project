@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 import config
 import gemini
+from api_limits import gemini_limits
 from auth import CurrentUser, get_current_user
 from decision_year import years_by_case
 from mapping import bns_equivalents
@@ -633,7 +634,7 @@ def persona_for_role(role: str) -> str:
 
 
 @router.post("/ask")
-def ask(request: AskRequest, user: CurrentUser = Depends(get_current_user)):
+def ask(request: AskRequest, user: CurrentUser = Depends(get_current_user), _limits: str = Depends(gemini_limits)):
     """Requires a login (S1). The persona comes from the token's role; request.persona is ignored."""
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty")
