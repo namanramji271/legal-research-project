@@ -75,24 +75,22 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenSection, signedI
                 {signedIn.label}
               </button>
             ) : (
-              <>
-                <button type="button" className="lp-btn lp-btn-quiet" onClick={onSignIn}>
-                  Sign in
-                </button>
-                <button type="button" className="lp-btn lp-btn-create" onClick={onSignUp}>
-                  Create account
-                </button>
-              </>
+              // A4: one Sign in here; "Create account" and "Sign in" follow in the hero, so keyboard
+              // users don't tab through the same pair twice in a row.
+              <button type="button" className="lp-btn lp-btn-quiet" onClick={onSignIn}>
+                Sign in
+              </button>
             )}
           </nav>
         </header>
 
         <main>
           <section className="lp-wrap lp-hero" aria-labelledby="lp-hero-title">
-            <h1 id="lp-hero-title">The number changed. The precedent didn’t.</h1>
+            <h1 id="lp-hero-title">The number changed. Most of the precedent didn’t.</h1>
             <p className="lp-sub">
               {APP_NAME} searches Supreme Court judgments on murder, culpable homicide and private defence. It turns BNS
-              section numbers into the IPC numbers those judgments use, and checks every case an answer cites.
+              section numbers into the IPC numbers those judgments use, and checks that every case an answer cites was among
+              the judgments used.
             </p>
             <Actions onSignIn={onSignIn} onSignUp={onSignUp} signedIn={signedIn} />
             <TracingHero mapping={data.mapping} detail={data.detail302} />
@@ -178,7 +176,7 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenSection, signedI
         <div className="lp-wrap lp-close-inner">
           <h2>Built for one corner of criminal law, and honest about it.</h2>
           <p>
-            {CORPUS.scopeShort} Questions outside that collection are declined, not answered from memory. Search ranks by keyword match, which did at least as well as the other method
+            {CORPUS.scopeShort} Questions outside that collection are usually declined rather than answered from memory. Search ranks by keyword match, which did at least as well as the other method
             tested on {SEARCH_EVAL.questions} hand-judged questions.
           </p>
           <Actions onSignIn={onSignIn} onSignUp={onSignUp} signedIn={signedIn} />

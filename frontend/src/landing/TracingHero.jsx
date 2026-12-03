@@ -119,8 +119,8 @@ export default function TracingHero({ mapping, detail }) {
         max="100"
         value={cover}
         className="lp-tp-range"
-        aria-label="Slide the BNS sheet over the IPC page"
-        aria-valuetext={done ? "BNS sheet in place" : `${cover}% covered`}
+        aria-label="Show IPC 302 turning into BNS 103(1)"
+        aria-valuetext={done ? "BNS 103(1) shown" : `${cover}% of the way from IPC 302 to BNS 103(1)`}
         disabled={!d}
         onChange={(event) => {
           interacted.current = true;

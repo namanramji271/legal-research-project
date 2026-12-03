@@ -71,7 +71,7 @@ export default function HowItWorksPage({ anchor }) {
         </p>
         <p>
           Other offences, High Court judgments and offences tried under the BNS are not covered. Questions outside
-          the collection are declined, not answered from memory.
+          the collection are usually declined rather than answered from memory.
         </p>
       </section>
 
@@ -132,11 +132,14 @@ export default function HowItWorksPage({ anchor }) {
       <section className="how-section" aria-labelledby="answers-title" id="answers" tabIndex={-1}>
         <h2 id="answers-title">Answers and the citation check</h2>
         <p>
-          Every case citation in an answer must be one of the judgments it was written from; one that matches none
+          Every case citation in an answer is checked against the judgments it was written from; one that matches none
           is listed as not found. A case quoted inside a retrieved judgment, or taken from your question, is listed
           separately.
         </p>
-        <p className="how-caveat">It checks citations, not whether the legal reasoning is correct.</p>
+        <p className="how-caveat">
+          It checks that each cited case was among the judgments used, not that the case says what the answer claims,
+          and not whether the legal reasoning is correct.
+        </p>
         <p>
           QA check v2: {QA_CHECK.questions} questions through the production answer path ({categories};{" "}
           {QA_CHECK.model}).
