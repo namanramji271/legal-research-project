@@ -131,7 +131,7 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenSection, signedI
               <Row
                 id="lp-feat-title"
                 cite={`${CORPUS.judgments} judgments`}
-                gloss={`${CORPUS.court} of India, decided before the BNS`}
+                gloss={`${CORPUS.court} of India, ${CORPUS.label}`}
                 title="Four tools, one collection."
               >
                 <FeatureCards showcase={data.showcase} mapping={data.mapping} />
@@ -199,14 +199,12 @@ export default function LandingPage({ onSignIn, onSignUp, onOpenSection, signedI
         <div className="lp-wrap lp-close-inner">
           <h2>Built for one corner of criminal law, and honest about it.</h2>
           <p>
-            {CORPUS.judgments} {CORPUS.court} judgments on murder, culpable homicide and private defence (
-            {CORPUS.sections}), all decided before the BNS. Questions outside that collection are declined, not
-            answered from memory. Search ranks by keywords (BM25), which scored {SEARCH_EVAL.metric}{" "}
+            {CORPUS.scopeShort} Questions outside that collection are declined, not answered from memory. Search ranks by keywords (BM25), which scored {SEARCH_EVAL.metric}{" "}
             {SEARCH_EVAL.bm25} on {SEARCH_EVAL.questions} hand-judged questions.
           </p>
           <Actions onSignIn={onSignIn} onSignUp={onSignUp} signedIn={signedIn} />
           <p className="lp-foot">
-            Judgments from {CORPUS.sourceDatasets} ({CORPUS.passages} passages). Official IPC and BNS texts from India
+            Judgments from {CORPUS.source} ({CORPUS.passages} passages). Official IPC and BNS texts from India
             Code. {EVAL_FOOTNOTE}
           </p>
         </div>

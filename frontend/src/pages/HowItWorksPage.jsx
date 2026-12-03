@@ -67,11 +67,10 @@ export default function HowItWorksPage({ anchor }) {
 
       <section className="how-section" aria-labelledby="how-covers">
         <h2 id="how-covers">What this tool covers</h2>
+        <p>{CORPUS.scopeLong}</p>
         <p>
-          {CORPUS.judgments} {CORPUS.court} of India judgments on murder and culpable homicide (IPC 299–304) and
-          private defence (IPC 96–106), split into {CORPUS.passages} searchable passages and built from the{" "}
-          {CORPUS.sourceDatasets} datasets. All were decided before the Bharatiya Nyaya Sanhita (BNS), so they cite
-          IPC numbers.
+          The judgments are split into {CORPUS.passages} searchable passages. Source: {CORPUS.source}; years shown
+          are decision years, and citations keep the report volume&apos;s year as printed.
         </p>
         <p>
           Other offences, High Court judgments and judgments under the BNS are not covered. Questions outside the

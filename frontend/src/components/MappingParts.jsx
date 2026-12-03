@@ -69,7 +69,7 @@ export function CollisionCaution({ collision, current, onPick }) {
           ))}
         </dl>
         <p className="map-collision-note">
-          In Search, a bare &ldquo;Section {n}&rdquo; is read as IPC {n} (the judgments predate BNS); write
+          In Search, a bare &ldquo;Section {n}&rdquo; is read as IPC {n} ({CORPUS.citesIpcClause}); write
           &ldquo;BNS {n}&rdquo; to search for the BNS section.
         </p>
         <div className="map-collision-actions">

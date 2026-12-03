@@ -55,17 +55,13 @@ function navIdFor(page) {
 function ScopeDetails({ onHowItWorks }) {
   return (
     <>
+      <p>{CORPUS.scopeShort}</p>
       <p>
-        {CORPUS.judgments} {CORPUS.court} of India judgments on murder, culpable homicide (IPC 299–304) and
-        private defence (IPC 96–106), split into {CORPUS.passages} searchable passages. Built from the{" "}
-        {CORPUS.sourceDatasets} datasets.
+        {CORPUS.citesIpc} a BNS section you type is searched as its IPC number. Split into {CORPUS.passages}{" "}
+        searchable passages; source: {CORPUS.source}.
       </p>
       <p>
-        <strong>Pre-BNS:</strong> every judgment was decided before the Bharatiya Nyaya Sanhita, so they cite IPC
-        numbers. A BNS section you type is searched as its IPC number.
-      </p>
-      <p>
-        <strong>Not covered:</strong> other offences, High Court judgments, and judgments under the BNS.
+        <strong>Not covered:</strong> other offences, High Court judgments, and offences tried under the BNS.
       </p>
       <a
         className="popover-more"
@@ -127,7 +123,7 @@ function SidebarBody({ activePage, onNavigate, auth, onLogout, expanded, inSheet
               <span className="sidebar-scope-text">
                 <strong>{CORPUS.judgments}</strong>
                 <span>
-                  {CORPUS.court} judgments · {CORPUS.sections} · pre-BNS
+                  {CORPUS.court} judgments · {CORPUS.label}
                 </span>
               </span>
             ) : (

@@ -2,14 +2,34 @@
 // without changing its source; every value below says where it comes from. These were the
 // Dashboard's EVAL_STATS / V1_STATS / EVAL_FOOTNOTE (removed in Phase 1), moved here unchanged.
 
-// Corpus v2: backend corpus metadata (481 judgments; 5,156 chunks in the BM25/dense index),
-// filtered from ILDC / NyayaAnumana to IPC 299-304 and 96-106, Supreme Court, all pre-BNS.
+// Corpus v2: backend corpus metadata (481 judgments; 5,156 chunks in the BM25/dense index), built by
+// backend/corpus/build_v2.py from the Dattam Labs Indian Supreme Court Judgments dataset (CC-BY-4.0).
+// Split by type in backend/corpus/selection/selected_500_ids.csv: 430 in_scope, 50 distractor, 1 bns_era.
+// Decision dates (source metadata, checked against the judgment PDFs, 2026-12-03): 24 on or after
+// 1 July 2024, all citing the IPC (the bns_era one adds "(Section 103(1) BNS)" once). 20 of the 50
+// distractors cite no IPC section (NDPS, food adulteration, forest, Negotiable Instruments Acts ...).
+const SPLIT = { inScope: 430, other: 50, otherNonIpc: 20, bnsEra: 1, afterBns: 24 };
+const SCOPE_HEAD =
+  `481 Supreme Court criminal judgments: ${SPLIT.inScope} on murder, culpable homicide and private defence ` +
+  `(IPC 299–304, 96–106), ${SPLIT.other} other criminal cases that search must tell apart`;
+const SCOPE_AFTER = `${SPLIT.afterBns} were decided after the BNS came into force on 1 July 2024, for offences committed before it`;
+
 export const CORPUS = {
   judgments: 481,
   passages: "5,156",
   court: "Supreme Court",
   sections: "IPC 299–304, 96–106",
-  sourceDatasets: "ILDC / NyayaAnumana",
+  split: SPLIT,
+  label: "IPC-era cases", // the sidebar's short scope label
+  // The one scope sentence. Long: How it works. Short: landing page and the sidebar's 481 popover.
+  scopeLong:
+    `${SCOPE_HEAD} (${SPLIT.otherNonIpc} of them under other Acts, such as the NDPS Act), and ${SPLIT.bnsEra} that ` +
+    `also cites the BNS. ${SCOPE_AFTER}, so they still apply the IPC.`,
+  scopeShort: `${SCOPE_HEAD}, and ${SPLIT.bnsEra} that also cites the BNS. ${SCOPE_AFTER}.`,
+  // Lead-in for the Search and IPC <-> BNS notes: "The judgments cite IPC numbers, so ...".
+  citesIpcClause: "the judgments cite IPC numbers",
+  citesIpc: "The judgments cite IPC numbers, so",
+  source: "Indian Supreme Court Judgments (Dattam Labs, CC-BY-4.0)",
 };
 
 // Search method: nDCG@5 on the gold v2 set (backend/eval/gold_v2/; hand-judged grades).

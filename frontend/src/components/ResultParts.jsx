@@ -4,6 +4,7 @@ import Popover from "./Popover.jsx";
 import StatusLine from "./StatusLine.jsx";
 import { MappingBadge, SectionChip } from "./SectionChip.jsx";
 import { TranslationEvidence } from "./EvidenceVisuals.jsx";
+import { CORPUS } from "../evidence.js";
 import { splitCaseName } from "../utils/caseName.js";
 
 /**
@@ -132,7 +133,7 @@ export function SectionPlate({ bns, ipc }) {
 }
 
 /**
- * S2 + S3: the translation Notice ("BNS 103 is IPC 302 (Murder). The judgments predate BNS, so this
+ * S2 + S3: the translation Notice ("BNS 103 is IPC 302 (Murder). The judgments cite IPC numbers, so this
  * search used IPC 302.") with "How translation helps"; unmapped BNS numbers get a "Not in this tool" Notice.
  */
 export function TranslationNotice({ translations, onNavigate }) {
@@ -161,7 +162,7 @@ export function TranslationNotice({ translations, onNavigate }) {
                 {t.title ? ` (${t.title}).` : "."}
               </span>
             ))}{" "}
-            The judgments predate BNS, so this search used {used}.
+            {CORPUS.citesIpc} this search used {used}.
           </span>
           <Popover
             title="BNS and IPC numbers often mean different things"

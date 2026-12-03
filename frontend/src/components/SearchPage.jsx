@@ -416,7 +416,7 @@ export default function SearchPage({
             <button type="button" className="example-query example-query-inline" onClick={() => runExample(BNS_EXAMPLE)}>
               {BNS_EXAMPLE}
             </button>
-            . The judgments predate BNS, so BNS numbers are searched as their IPC numbers.
+            . {CORPUS.citesIpc} BNS numbers are searched as their IPC numbers.
           </p>
         </div>
       )}
