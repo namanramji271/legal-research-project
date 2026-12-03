@@ -18,6 +18,7 @@ import MarkdownText from "./MarkdownText.jsx";
 import PageHeader from "./PageHeader.jsx";
 import { TranslationNotice } from "./ResultParts.jsx";
 import { ErrorNotice, SavedNote, ServiceChip } from "./ServiceStatus.jsx";
+import PrivacyNote from "./PrivacyNote.jsx";
 import StatusLine from "./StatusLine.jsx";
 
 /**
@@ -125,9 +126,26 @@ function VoiceButton({ supported, listening, onClick, labelled }) {
 }
 
 /** One answer: question, trust line, translation, answer, sources (shared by single and chat). */
-function AnswerBlock({ response, question, showQuestion = true, plain, student, idPrefix, onNavigate, onOpenSection, speech }) {
+function AnswerBlock({
+  response,
+  question,
+  showQuestion = true,
+  plain,
+  student,
+  idPrefix,
+  onNavigate,
+  onOpenSection,
+  speech,
+  focusOnArrival = false,
+}) {
   const [highlighted, setHighlighted] = useState(null);
   const sourcesRef = useRef(null);
+  const headingRef = useRef(null);
+  // A2: one-shot answers move focus to their heading so a screen reader announces the new answer
+  // (the student chat is a polite live log and keeps focus in its input).
+  useEffect(() => {
+    if (focusOnArrival) headingRef.current?.focus({ preventScroll: true });
+  }, [focusOnArrival, response]);
   const { main, why } = student ? splitWhyThisMatters(response.answer) : { main: response.answer, why: "" };
 
   const goToSource = useCallback((caseName) => {
@@ -140,7 +158,9 @@ function AnswerBlock({ response, question, showQuestion = true, plain, student, 
 
   return (
     <article className="ask-answer" aria-labelledby={`${idPrefix}-q`}>
-      <h2 className="visually-hidden">Answer</h2>
+      <h2 className="visually-hidden" tabIndex={-1} ref={headingRef}>
+        Answer
+      </h2>
       <p id={`${idPrefix}-q`} className={showQuestion ? "ask-question" : "visually-hidden"}>
         <span className="visually-hidden">Question: </span>
         {question}
@@ -380,8 +400,8 @@ function SingleAsk({ role, onNavigate, onOpenSection, prefill }) {
         title="Ask a question"
         purpose={
           plain
-            ? "Plain-English answers about criminal law, from real court judgments. General information, not legal advice."
-            : "Answers are written only from the judgments retrieved for your question, and their citations are checked."
+            ? "Plain-English answers about murder, other killings and self-defence, from real Supreme Court judgments. Other legal problems are outside this tool. General information, not legal advice."
+            : "Answers are written only from the judgments retrieved for your question; each cited case is checked to be one of them."
         }
         aside={<ServiceChip />}
       />
@@ -408,7 +428,9 @@ function SingleAsk({ role, onNavigate, onOpenSection, prefill }) {
             if (hint) setHint("");
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            // U8: on the public form Enter asks and Shift+Enter adds a line; elsewhere Ctrl/Cmd+Enter asks.
+            if (plain ? !event.shiftKey : event.ctrlKey || event.metaKey) {
               event.preventDefault();
               ask(question);
             }
@@ -424,8 +446,9 @@ function SingleAsk({ role, onNavigate, onOpenSection, prefill }) {
             {loading ? "Answering…" : "Ask"}
           </button>
           <VoiceButton supported={voice.supported} listening={voice.listening} onClick={voice.toggle} labelled={plain} />
-          <span className="ask-form-hint ask-kbd">Ctrl+Enter to ask</span>
+          <span className="ask-form-hint ask-kbd">{plain ? "Enter to ask · Shift+Enter for a new line" : "Ctrl+Enter to ask"}</span>
         </div>
+        {voice.supported && <PrivacyNote kind="voice" />}
         {hint && (
           <p id={`${idPrefix}-hint`} className="search-hint">
             {hint}
@@ -461,7 +484,7 @@ function SingleAsk({ role, onNavigate, onOpenSection, prefill }) {
             <span className="visually-hidden">Question: </span>
             {asked}
           </p>
-          <ErrorNotice error={error} what="Ask" onRetry={() => ask(asked || question)} />
+          <ErrorNotice error={error} what="Ask" plain={plain} onRetry={() => ask(asked || question)} />
         </div>
       )}
 
@@ -476,6 +499,7 @@ function SingleAsk({ role, onNavigate, onOpenSection, prefill }) {
           onNavigate={onNavigate}
           onOpenSection={onOpenSection}
           speech={speech}
+          focusOnArrival
         />
       )}
 
@@ -528,6 +552,7 @@ function ImageExplain() {
         Take a photo of a legal notice, FIR, affidavit or other printed document. We read the text and explain it in
         plain English.
       </p>
+      <PrivacyNote kind="photo" />
       <input
         ref={fileRef}
         type="file"
@@ -550,7 +575,9 @@ function ImageExplain() {
           Reading the text → Explaining it
         </p>
       )}
-      {error && <ErrorNotice error={error} what="Image explain" onRetry={lastFile ? () => explain(lastFile) : undefined} />}
+      {error && (
+        <ErrorNotice error={error} what="Image explain" plain onRetry={lastFile ? () => explain(lastFile) : undefined} />
+      )}
       {result && (
         <div className="ask-image-result">
           <p className="result-meta">
@@ -792,6 +819,8 @@ function StudentChat({ onNavigate, onOpenSection, prefill }) {
             {CORPUS.judgments} judgments
           </span>
         </div>
+        {voice.supported && <PrivacyNote kind="voice" />}
+        <PrivacyNote kind="photo" />
         {voice.voiceError && <StatusLine level="notice">{voice.voiceError}</StatusLine>}
       </form>
     </section>

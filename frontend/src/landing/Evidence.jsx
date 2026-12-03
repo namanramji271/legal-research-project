@@ -118,8 +118,9 @@ function CheckerCase({ q, kind, check }) {
         </StatusLine>
       )}
       {check && kind === "ok" && (
-        <StatusLine level="ok" word="Citations checked.">
-          Every case cited is among the {q.sources_used.length} judgments the answer was written from.
+        <StatusLine level="ok" word="Cited cases found in sources.">
+          Every case cited is among the {q.sources_used.length} judgments the answer was written from. That checks the
+          case was used, not that it says what the answer claims.
         </StatusLine>
       )}
       <p className="lp-ck-answer">

@@ -9,6 +9,7 @@ import {
   CodeToggle,
   CollisionCaution,
   MapLine,
+  LegalStatus,
   NoCases,
   MappingOverview,
   NotInTool,
@@ -33,7 +34,7 @@ function LookupSkeleton() {
   );
 }
 
-export default function MappingLookup({ onSearchCase, initialLookup = null }) {
+export default function MappingLookup({ onSearchCase, initialLookup = null, plain = false }) {
   const overview = useMappingAll();
   const [code, setCode] = useState("IPC");
   const [section, setSection] = useState("");
@@ -141,7 +142,12 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
     <section className="work map-page">
       <PageHeader
         title="IPC ↔ BNS"
-        purpose="Look up a section in either code: its counterpart, the official texts and what changed."
+        purpose={
+          plain
+            ? // U7: the public role gets the two codes spelled out on first use.
+              "IPC is the Indian Penal Code, the old criminal law; BNS is the Bharatiya Nyaya Sanhita, which replaced it on 1 July 2024. Look up a section in either to see its number in the other, the official texts and what changed."
+            : "Look up a section in either code: its counterpart, the official texts and what changed."
+        }
       />
 
       {/* M1 */}
@@ -228,8 +234,9 @@ export default function MappingLookup({ onSearchCase, initialLookup = null }) {
 
           {mapping && (
             <>
-              {/* Order: plates and map line, the redline, what changed, the cases chart, top cases. */}
+              {/* Order: plates and map line, legal status, the redline, what changed, the cases chart, top cases. */}
               <MapLine mapping={mapping} changed={result.changed} diff={result.diff} lookedUp={current} />
+              <LegalStatus summary={result.summary} />
               <Redline result={result} />
               <WhatChanged summary={result.summary} notes={mapping.notes} />
               {result.cases?.count === 0 ? (

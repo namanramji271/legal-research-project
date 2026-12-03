@@ -2,7 +2,9 @@
 
 - mapping: the IPC <-> BNS row (CSV + confirmed extras; a plain BNS number N also matches N(1)).
 - texts: the official IPC and BNS texts (section_texts.py) and a word-level diff of the main text.
-- summary: the one-line plain-English summary (reference/mapping_summaries.json) with its basis.
+- summary: the one-line plain-English summary (reference/mapping_summaries.json) with its basis, and
+  where set its key_difference (one line for the translation notice), legal status (status,
+  status_note) and case_notes (shown beside a listed case, e.g. Mithu on IPC 303).
 - changed: the same changed/unchanged rule as the BNS badges (mapping._equivalents_by_ipc).
 - collision: when the looked-up number means something else in the other code.
 - cases: the corpus v2 judgments whose ipc_sections metadata lists the IPC section.
@@ -123,6 +125,22 @@ def _summary(ipc: str) -> dict | None:
     return dict(entry) if entry else None
 
 
+def _with_case_notes(cases: dict[str, Any] | None, ipc: str) -> dict[str, Any] | None:
+    """Add the summary's case note (e.g. "Struck down s.303") to the listed cases it names."""
+    notes = (_summaries().get(ipc.upper()) or {}).get("case_notes") or {}
+    if cases is None:
+        return None
+    for case in cases["top"]:
+        case["note"] = notes.get(case["case_name"])
+    return cases
+
+
+def summary_flags(ipc: str) -> dict[str, Any]:
+    """The display fields /mapping/all carries per row: key_difference, status, status_note."""
+    entry = _summaries().get(ipc.upper()) or {}
+    return {k: entry.get(k) for k in ("key_difference", "status", "status_note")}
+
+
 def detail(code: str, section: str) -> dict[str, Any]:
     code = code.strip().upper()
     if code not in ("IPC", "BNS"):
@@ -159,7 +177,7 @@ def detail(code: str, section: str) -> dict[str, Any]:
         "bns_text": section_texts.public_entry(bns_entry),
         "summary": _summary(ipc),
         "changed": equivalent.get("changed"),
-        "cases": cases_for_ipc(ipc),
+        "cases": _with_case_notes(cases_for_ipc(ipc), ipc),
     })
     if ipc_entry and bns_entry:
         ops = section_texts.word_diff(ipc_entry["text"], bns_entry["text"])
@@ -195,6 +213,7 @@ def all_mappings() -> dict[str, Any]:
             "bns_title": bns_entry["title"] if bns_entry else None,
             "changed": equivalents.get(ipc.upper(), {}).get("changed"),
             "confirmed_extra": ipc in extras,
+            **summary_flags(ipc),
         })
     unmapped = [{"code": e["code"], "section": e["section"], "title": e["title"]}
                 for e in section_texts.all_sections()

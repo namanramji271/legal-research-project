@@ -39,8 +39,8 @@ function ChangedText({ ops }) {
 }
 
 /**
- * The panel beside the sign-in form: one real example, IPC 303 turned into BNS 104 (GET
- * /mapping/detail; a short official text with one real change: life imprisonment added beside death).
+ * The panel beside the sign-in form: one real example, IPC 103 turned into BNS 41 (GET
+ * /mapping/detail; private defence of property: "after sunset and before sunrise", "explosive substance").
  * Static: no carousel, nothing moves. Below 640px only the wordmark row is shown, so the form comes
  * first.
  */
@@ -58,7 +58,7 @@ export default function AuthVisual({ onBack }) {
         </button>
       </div>
 
-      <p className="av-claim">The number changed. The precedent didn’t.</p>
+      <p className="av-claim">The number changed. Most of the precedent didn’t.</p>
 
       <div className="av-stage">
         {d ? (

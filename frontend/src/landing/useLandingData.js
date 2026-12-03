@@ -39,9 +39,10 @@ export default function useLandingData() {
   return { ...state, reload: load };
 }
 
-/** The one example on the sign-in panel: a short official text with one real change
- * (IPC 303 -> BNS 104: imprisonment for life for the rest of natural life added beside death). */
-export const AUTH_PAIRS = ["303"];
+/** The one example on the sign-in panel: an official text with real changes (IPC 103 -> BNS 41:
+ * "after sunset and before sunrise" for "by night", "or any explosive substance" added). Not IPC 303:
+ * it was struck down in Mithu (1983), so "most of the precedent didn't change" would not hold for it. */
+export const AUTH_PAIRS = ["103"];
 
 export function useDetailPairs(sections) {
   const [pairs, setPairs] = useState(null);

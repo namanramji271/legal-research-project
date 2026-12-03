@@ -6,6 +6,7 @@ import CaseSummary, { SummaryBody } from "./components/CaseSummary.jsx";
 import CitationCheck from "./components/CitationCheck.jsx";
 import Icon from "./components/Icon.jsx";
 import PageHeader from "./components/PageHeader.jsx";
+import PrivacyNote from "./components/PrivacyNote.jsx";
 import { ResultAction, ResultRow, SkeletonRows } from "./components/ResultParts.jsx";
 import { ErrorNotice, SavedNote, ServiceChip } from "./components/ServiceStatus.jsx";
 import StatusLine from "./components/StatusLine.jsx";
@@ -180,6 +181,7 @@ export default function DocumentUploadPage({ onOpenSection }) {
         <p id="upload-hint" className="upload-hint">
           {TYPES_TEXT}. Photos work best with clear printed or typed text; handwriting may not be read reliably.
         </p>
+        <PrivacyNote kind="upload" />
         <div className="upload-row">
           <input
             id="upload-file"

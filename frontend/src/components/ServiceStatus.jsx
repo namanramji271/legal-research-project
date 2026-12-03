@@ -3,6 +3,7 @@ import { ServiceContext } from "../serviceState.js";
 import Icon from "./Icon.jsx";
 import Popover from "./Popover.jsx";
 import StatusLine from "./StatusLine.jsx";
+import { OFFICIAL } from "../evidence.js";
 
 export function ServiceProvider({ children }) {
   const [state, setState] = useState({ cached: false, busy: false });
@@ -10,7 +11,8 @@ export function ServiceProvider({ children }) {
   const report = useCallback((kind) => {
     setState((prev) => {
       const next =
-        kind === "busy" ? { ...prev, busy: true } : kind === "cache" ? { ...prev, cached: true } : { cached: false, busy: false };
+        // Any successful response (saved or fresh) clears "busy": the chip must not sit beside a good answer.
+        kind === "busy" ? { ...prev, busy: true } : kind === "cache" ? { cached: true, busy: false } : { cached: false, busy: false };
       return next.cached === prev.cached && next.busy === prev.busy ? prev : next;
     });
   }, []);
@@ -82,19 +84,39 @@ export function SavedNote({ response, what = "summary" }) {
 }
 
 /**
- * Error level in place of the missing content, always with a way forward (shape-plan 2.1, 2.5).
- * `error` is errorState(): busy -> the calm "AI service busy" wording; unreachable -> backend hint.
+ * Where to get real help (fix/legal-trust, audit U2/U4): free legal aid from NALSA (helpline 15100,
+ * listed on nalsa.gov.in and allocated by the Department of Telecommunications) or the District Legal
+ * Services Authority. Shown to the public role when the tool cannot answer.
  */
-export function ErrorNotice({ error, onRetry, what = "This request", retryLabel = "Try again", extra = null }) {
+export function HelpLine() {
+  return (
+    <p className="help-line">
+      Need help with a real situation? Call the free legal aid helpline <strong>{OFFICIAL.nalsaPhone}</strong> (National
+      Legal Services Authority), or contact your District Legal Services Authority.{" "}
+      <a href={OFFICIAL.nalsaUrl} target="_blank" rel="noopener noreferrer">
+        nalsa.gov.in
+      </a>
+    </p>
+  );
+}
+
+/**
+ * Error level in place of the missing content, always with a way forward (shape-plan 2.1, 2.5).
+ * `error` is errorState(): busy -> the calm "AI service busy" wording; unreachable -> "offline" in
+ * plain words (U9). `plain` (public role) drops "quota" and "saved answers" and adds where to get help.
+ */
+export function ErrorNotice({ error, onRetry, what = "This request", retryLabel = "Try again", extra = null, plain = false }) {
   if (!error) return null;
   let word = "Error.";
   let text = error.message;
   if (error.busy) {
-    word = "AI service busy.";
-    text = "The answer service is busy or out of quota; try again later. Saved answers still work.";
+    word = plain ? "Can’t answer right now." : "AI service busy.";
+    text = plain
+      ? "Our answer service is busy. Please try again in a while."
+      : "The answer service is busy or out of quota; try again later. Questions asked before still show their saved answers.";
   } else if (error.unreachable) {
-    word = "Service unreachable.";
-    text = `${what} could not reach the backend. Check that it is running, then try again.`;
+    word = "LexBridge is offline.";
+    text = `${what} isn’t available because LexBridge isn’t responding right now. Please try again in a few minutes.`;
   }
   return (
     <StatusLine
@@ -116,6 +138,7 @@ export function ErrorNotice({ error, onRetry, what = "This request", retryLabel 
       }
     >
       <span role="alert">{text}</span>
+      {plain && (error.busy || error.unreachable) && <HelpLine />}
     </StatusLine>
   );
 }

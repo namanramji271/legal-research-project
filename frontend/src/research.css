@@ -525,6 +525,15 @@ kbd {
   flex: 1 1 22rem;
 }
 
+/* A changed pair's key difference or legal status (mapping_summaries), one line each, below the notice text. */
+.translation-diff {
+  display: block;
+  margin-top: 0.35rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--caution);
+  color: var(--ink);
+}
+
 .sec-plate {
   display: inline-flex;
   align-items: stretch;
@@ -1708,6 +1717,26 @@ kbd {
   color: var(--ink-2);
 }
 
+/* The citation check's limit, inline (audit L4), on its own line under the label. */
+.trust-caveat {
+  flex-basis: 100%;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+}
+
+/* No case cited: nothing was checked, so a neutral line instead of a tick (audit L5). */
+.trust-neutral .status-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.9rem;
+}
+
+.trust-word {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .trust-outside {
   color: var(--caution-ink);
 }
@@ -2494,6 +2523,22 @@ li.ev-sq:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* A note from mapping_summaries case_notes, e.g. Mithu on IPC 303: "Struck down s.303". */
+.map-case-note {
+  justify-self: start;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--caution-ink);
+  background: var(--caution-tint);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+}
+
+/* Legal status of a pair (struck down / not in force), above the redline. */
+.map-status {
+  margin: 0 0 1.2rem;
+}
+
 /* M6: the official texts as a redline (Track changes): IPC | Changes | BNS, Previous / Next change */
 .redline {
   margin: 0 0 1.4rem;
@@ -3124,4 +3169,24 @@ li.ev-sq:focus-visible {
   .qj-backdrop {
     animation: none;
   }
+}
+
+/* Where typed, uploaded or spoken text goes (PrivacyNote, audit P1): small, always visible, never a modal. */
+.privacy-note {
+  margin: 0.5rem 0 0;
+  max-width: 68ch;
+  font-size: var(--t-xs);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.privacy-note strong {
+  color: var(--ink);
+}
+
+/* Free legal aid next step for the public role (HelpLine, audit U2/U4). */
+.help-line {
+  margin: 0.45rem 0 0;
+  font-size: var(--t-sm);
+  color: var(--ink);
 }

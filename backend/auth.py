@@ -105,6 +105,10 @@ class TokenResponse(BaseModel):
     role: str
 
 
+class RoleChangeRequest(BaseModel):
+    role: str
+
+
 class CurrentUser(BaseModel):
     user_id: int
     username: str
@@ -226,3 +230,31 @@ def require_role(*allowed_roles: str):
             )
         return user
     return _check
+
+
+# --- Change role (defined after get_current_user, which it depends on) ------------
+
+@router.patch("/role", response_model=TokenResponse)
+def change_role(req: RoleChangeRequest, user: CurrentUser = Depends(get_current_user)):
+    """Change the signed-in user's own role (fix/legal-trust, audit U1) and return a fresh token for it.
+
+    Like sign-up, the new role is self-declared and NOT verified: anyone can switch to "judge". Roles
+    stay personalisation enforced at the API layer, not a security boundary (see module docstring).
+    """
+    if req.role not in VALID_ROLES:
+        raise HTTPException(400, f"role must be one of {VALID_ROLES}")
+    conn = _get_conn()
+    try:
+        cursor = conn.execute("UPDATE users SET role = ? WHERE id = ? AND username = ?",
+                              (req.role, user.user_id, user.username))
+        conn.commit()
+        updated = cursor.rowcount
+    finally:
+        conn.close()
+    if not updated:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
+    token = _create_access_token(
+        {"sub": user.username, "user_id": user.user_id, "role": req.role},
+        timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+    return TokenResponse(access_token=token, username=user.username, role=req.role)

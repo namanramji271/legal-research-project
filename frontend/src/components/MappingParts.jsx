@@ -5,7 +5,7 @@ import { SectionPlate } from "./ResultParts.jsx";
 import { splitCaseName } from "../utils/caseName.js";
 import { baseNumber, coverageText } from "../landing/sectionLookup.js";
 import { collisionMap } from "../mappingData.js";
-import { CORPUS } from "../evidence.js";
+import { CORPUS, OFFICIAL } from "../evidence.js";
 import { changeGroups, opText, sameWording } from "../diffText.js";
 import { prefersReducedMotion } from "../landing/motion.js";
 
@@ -137,6 +137,21 @@ export function MapLine({ mapping, changed, diff, lookedUp = "BNS" }) {
       </h2>
       {tag && <span className={`map-tag${tag.changed ? " is-changed" : ""}`}>{tag.text}</span>}
     </div>
+  );
+}
+
+const STATUS_WORDS = {
+  struck_down: "Struck down.",
+  partly_not_in_force: "Partly not in force.",
+};
+
+/** The pair's legal status (mapping_summaries status / status_note), e.g. IPC 303 struck down in 1983. */
+export function LegalStatus({ summary }) {
+  if (!summary?.status_note) return null;
+  return (
+    <StatusLine level="caution" word={STATUS_WORDS[summary.status] || "Legal status."} as="div" className="map-status">
+      {summary.status_note}
+    </StatusLine>
   );
 }
 
@@ -552,13 +567,12 @@ export function YearChart({ cases }) {
   );
 }
 
-/** No judgment in the collection lists this IPC section: an honest Notice, not an empty chart. */
+/** The section metadata does not list this IPC section: say so, without implying no judgment applies it. */
 export function NoCases({ cases }) {
   return (
-    <StatusLine level="notice" word="No cases in this collection." as="div" className="map-no-cases">
-      None of the {cases.corpus_size} judgments lists IPC {cases.ipc_section} in its section metadata, so there is no
-      chart or case list. The collection was gathered for {CORPUS.sections}; a judgment there may still apply IPC{" "}
-      {cases.ipc_section} without listing it.
+    <StatusLine level="notice" word="Not tagged in this collection." as="div" className="map-no-cases">
+      Section metadata covers only {CORPUS.sections}; IPC {cases.ipc_section} is not tagged, so there is no chart or
+      case list. Judgments in the collection may still apply IPC {cases.ipc_section}.
     </StatusLine>
   );
 }
@@ -579,13 +593,14 @@ export function TopCases({ cases, onSearchCase }) {
                   type="button"
                   className="map-case-title map-case-link"
                   onClick={() => onSearchCase(item)}
-                  aria-label={`${title}: search this case`}
+                  aria-label={`${title}${item.note ? ` (${item.note})` : ""}: search this case`}
                 >
                   {title}
                 </button>
               ) : (
                 <span className="map-case-title">{title}</span>
               )}
+              {item.note && <span className="map-case-note">{item.note}</span>}
               <span className="map-case-meta">
                 {item.year} · IPC {item.ipc_sections.join(", ")}
               </span>
@@ -799,7 +814,12 @@ export function NotInTool({ message, data }) {
   return (
     <StatusLine level="notice" word="Not in this tool." as="div" className="map-not-in">
       {/\.\s*$/.test(message || "") ? message : `${message}.`}
-      {data?.rows?.length > 0 && <> This tool maps {coverageText(data.rows)}, listed below.</>}
+      {data?.rows?.length > 0 && <> This tool maps {coverageText(data.rows)}, listed below.</>} Every BNS section is
+      in the{" "}
+      <a href={OFFICIAL.bnsActUrl} target="_blank" rel="noopener noreferrer">
+        official BNS text on India Code
+      </a>
+      .
     </StatusLine>
   );
 }
