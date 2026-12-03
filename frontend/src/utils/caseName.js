@@ -55,12 +55,13 @@ function fixOcr(word) {
 
 /** "ABID versus STATE OF U. P." -> "Abid v. State of U. P." (display only). */
 export function displayCaseTitle(title) {
-  const words = String(title || "").trim().split(/\s+/).map(fixOcr);
+  // "SINGH@ VICKY" and "VICKY &ANR.": the alias sign, and "&" before Anr./Ors., get a space each side.
+  const words = String(title || "").replace(/\s*@\s*/g, " @ ").replace(/\s*&\s*(?=(?:anr|ors)\b)/gi, " & ").trim().split(/\s+/).map(fixOcr);
   return words.map((w, i) => formatWord(w, i === 0 || PARTY_START.has(words[i - 1].toLowerCase()))).join(" ");
 }
 
 // Trailing co-party words a short case name leaves out ("& Anr.", "and Ors.", "Etc.").
-const CO_PARTIES = /(?:\s*,?\s*(?:(?:&|and)\s+(?:anr|ors|others|another)\.?|etc\.?))+\s*$/i;
+const CO_PARTIES = /(?:\s*,?\s*(?:(?:&\s*|and\s+)(?:anr|ors|others|another)\.?|etc\.?))+\s*$/i;
 
 /**
  * The short form for citing a case in running text (display only): title-cased, citation dropped,
