@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -17,18 +19,26 @@ from auth import router as auth_router, init_users_db
 from request_limits import BodySizeLimit
 
 
-app = FastAPI()
+# S7: LEXBRIDGE_ENV=production turns off the interactive docs and the OpenAPI schema.
+PRODUCTION = os.environ.get("LEXBRIDGE_ENV", "").strip().lower() == "production"
+# S7: browsers may call the API only from these origins (comma-separated); default the local frontend.
+CORS_ORIGINS = [o.strip() for o in os.environ.get(
+    "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+
+app = FastAPI(**({"docs_url": None, "redoc_url": None, "openapi_url": None} if PRODUCTION else {}))
 init_users_db()
 app.include_router(auth_router)
 
+# S3: 413 for bodies over the limit, before they are read (request_limits.py).
+# Added before CORS, so CORS wraps it and a 413 still carries the CORS headers the browser needs.
+app.add_middleware(BodySizeLimit)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["Retry-After"],
 )
-# S3: 413 for bodies over the limit, before they are read (request_limits.py).
-app.add_middleware(BodySizeLimit)
 app.include_router(mapping_router)
 app.include_router(mapping_detail_router)
 app.include_router(landing_router)
