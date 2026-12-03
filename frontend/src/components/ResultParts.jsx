@@ -7,6 +7,7 @@ import { TranslationEvidence } from "./EvidenceVisuals.jsx";
 import { CORPUS } from "../evidence.js";
 import { splitCaseName } from "../utils/caseName.js";
 import { NOT_USER_WORDS } from "../utils/resultWords.js";
+import { useMappingAll } from "../mappingData.js";
 
 /**
  * The pieces of a result row (DESIGN.md "Result rows", shape-plan 2.2-2.4, preview D S2/S6/S7),
@@ -138,12 +139,37 @@ export function SectionPlate({ bns, ipc, ipcFirst = false }) {
  * S2 + S3: the translation Notice ("BNS 103 is IPC 302 (Murder). The judgments cite IPC numbers, so this
  * search used IPC 302.") with "How translation helps"; unmapped BNS numbers get a "Not in this tool" Notice.
  */
+/**
+ * What the reader must know about a translated pair, from /mapping/all (mapping_summaries.json):
+ * the key difference when the pair changed, and its legal status (IPC 303 struck down, BNS 106(2)
+ * not in force). Display only: the /ask and /search requests and the Gemini prompt are unchanged.
+ */
+function pairNotes(t, rowsByIpc) {
+  const row = rowsByIpc[String(t.ipc).toUpperCase()];
+  if (!row) return [];
+  const notes = [];
+  if (row.changed && row.key_difference) {
+    notes.push(`BNS ${t.bns} differs from IPC ${t.ipc}: ${row.key_difference}; the judgments discuss the IPC wording.`);
+  }
+  if (row.status_note) notes.push(row.status_note);
+  return notes;
+}
+
+/** The status note of the row whose note names this unmapped BNS sub-section (BNS 106(2)). */
+function unmappedNote(t, rows) {
+  return rows.find((r) => r.status_note && r.status_note.includes(`BNS ${t.bns}`))?.status_note || null;
+}
+
 export function TranslationNotice({ translations, onNavigate }) {
+  const mappingAll = useMappingAll();
   const items = Array.isArray(translations) ? translations : [];
   if (items.length === 0) return null;
   const mapped = items.filter((t) => t.ipc);
   const unmapped = items.filter((t) => !t.ipc);
   const used = mapped.map((t) => `IPC ${t.ipc}`).join(", ");
+  const rows = mappingAll.data?.rows || [];
+  const rowsByIpc = Object.fromEntries(rows.map((r) => [String(r.ipc_section).toUpperCase(), r]));
+  const notes = mapped.flatMap((t) => pairNotes(t, rowsByIpc));
 
   return (
     <>
@@ -165,6 +191,11 @@ export function TranslationNotice({ translations, onNavigate }) {
               </span>
             ))}{" "}
             {CORPUS.citesIpc} this search used {used}.
+            {notes.map((note) => (
+              <span key={note} className="translation-diff">
+                {note}
+              </span>
+            ))}
           </span>
           <Popover
             title="BNS and IPC numbers often mean different things"
@@ -184,6 +215,7 @@ export function TranslationNotice({ translations, onNavigate }) {
       {unmapped.map((t) => (
         <StatusLine key={t.bns} level="notice" word="Not in this tool.">
           BNS {t.bns} has no IPC mapping in this tool, so it was searched as typed.
+          {unmappedNote(t, rows) && <> {unmappedNote(t, rows)}</>}
         </StatusLine>
       ))}
     </>

@@ -525,6 +525,15 @@ kbd {
   flex: 1 1 22rem;
 }
 
+/* A changed pair's key difference or legal status (mapping_summaries), one line each, below the notice text. */
+.translation-diff {
+  display: block;
+  margin-top: 0.35rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--caution);
+  color: var(--ink);
+}
+
 .sec-plate {
   display: inline-flex;
   align-items: stretch;
