@@ -125,13 +125,13 @@
 .av-num-ipc {
   color: var(--field-ipc);
 }
+/* Before the turn the BNS number is quiet (on-field-2, still AA), then petrol. */
 .av-num-bns {
-  color: var(--field-bns);
-  opacity: 0.4;
-  transition: opacity 420ms ease-out;
+  color: var(--on-field-2);
+  transition: color 420ms ease-out;
 }
 .av-num-bns.is-on {
-  opacity: 1;
+  color: var(--field-bns);
 }
 .av-arrow {
   width: 1.4rem;
@@ -167,11 +167,11 @@
 .av-text.is-ipc .av-added {
   display: none;
 }
-/* BNS wording: removed words struck and faded, added words in petrol. */
+/* BNS wording: removed words struck (full colour: faded text fell below AA on the field), added
+   words in petrol. */
 .av-text.is-bns .av-removed {
   color: var(--field-ipc);
   text-decoration: line-through 1.5px;
-  opacity: 0.6;
 }
 .av-text.is-bns .av-added {
   color: var(--field);

@@ -21,6 +21,8 @@ SECTION_TEXTS_FILE = Path(__file__).resolve().parent / "reference" / "section_te
 
 _TOKEN = re.compile(r"\n|[^\s]+")
 _SUB_SECTION = re.compile(r"^(\d+[A-Z]*)\(\d+\)$")
+_EDGE_PUNCT = re.compile(r"^\W+|\W+$")
+_CLAUSE_LABEL = re.compile(r"^\((\d+|[a-z])\)$")
 # Typographic variants that are not a change in wording.
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-"})
 
@@ -55,41 +57,107 @@ def get(code: str, section: str) -> dict | None:
 
 
 def _compare_key(token: str) -> str:
-    """Brackets (IPC amendment marks), typographic quotes and case are not wording changes."""
-    return token.translate(_QUOTES).strip("[]").casefold()
+    """What a word is compared by: punctuation and brackets around it (IPC amendment marks, a comma
+    or full stop after it), typographic quotes and case are not wording changes. Punctuation inside
+    a word stays ("3(5)", "house-breaking")."""
+    return _EDGE_PUNCT.sub("", token.translate(_QUOTES)).casefold()
+
+
+def _words(text: str) -> list[str]:
+    """Tokens: words with the punctuation attached to them, and "\n" for a paragraph break. A token
+    that is only punctuation (a dash, a stray ".") joins the word before it, so it is never a change
+    of its own."""
+    tokens: list[str] = []
+    for token in _TOKEN.findall(text or ""):
+        if token != "\n" and not _compare_key(token) and tokens and tokens[-1] != "\n":
+            tokens[-1] += " " + token
+        else:
+            tokens.append(token)
+    return tokens
+
+
+def _split_label(tokens: list[str]) -> tuple[str | None, list[str]]:
+    """A clause label at the very start of an extract ("(1)" of BNS 103(1)) is a label, not wording."""
+    if tokens and _CLAUSE_LABEL.match(tokens[0]):
+        return tokens[0], tokens[1:]
+    return None, tokens
+
+
+def _glue(left: str, right: str) -> str:
+    if not left:
+        return right
+    return left + ("" if left.endswith("\n") or right.startswith("\n") else " ") + right
+
+
+def _join(tokens: list[str]) -> str:
+    out = ""
+    for token in tokens:
+        out = _glue(out, token)
+    return out
 
 
 def word_diff(old: str, new: str) -> list[dict[str, str]]:
-    """Word-level diff of two texts: [{"op": "equal" | "removed" | "added", "text": ...}] in reading
-    order. Tokens are words with their punctuation, and "\\n" for a paragraph break; "equal" spans
-    carry the new text's tokens. Joining one side's spans with spaces gives that side's text."""
-    old_tokens, new_tokens = _TOKEN.findall(old or ""), _TOKEN.findall(new or "")
+    """Word-level diff of two texts, in reading order:
+      {"op": "equal", "text": <new side's words>, "old_text": <old side's words>}
+      {"op": "removed" | "added", "text": ...}
+      {"op": "label", "side": "old" | "new", "text": "(1)"}: a leading clause label on one side only
+    Words are compared without the punctuation around them (_compare_key), so punctuation alone is
+    never a change; each side keeps its own text for display (side_text rebuilds either side)."""
+    old_label, old_tokens = _split_label(_words(old))
+    new_label, new_tokens = _split_label(_words(new))
     matcher = difflib.SequenceMatcher(a=[_compare_key(t) for t in old_tokens],
                                       b=[_compare_key(t) for t in new_tokens], autojunk=False)
     ops: list[dict[str, str]] = []
 
-    def push(op: str, tokens: list[str]) -> None:
+    def push(op: str, tokens: list[str], old_side: list[str] | None = None) -> None:
         if not tokens:
             return
-        text = " ".join(tokens).replace(" \n ", "\n").replace("\n ", "\n").replace(" \n", "\n")
         if ops and ops[-1]["op"] == op:
-            ops[-1]["text"] += ("" if ops[-1]["text"].endswith("\n") or text.startswith("\n") else " ") + text
-        else:
-            ops.append({"op": op, "text": text})
+            ops[-1]["text"] = _glue(ops[-1]["text"], _join(tokens))
+            if old_side is not None:
+                ops[-1]["old_text"] = _glue(ops[-1]["old_text"], _join(old_side))
+            return
+        entry = {"op": op, "text": _join(tokens)}
+        if old_side is not None:
+            entry["old_text"] = _join(old_side)
+        ops.append(entry)
 
+    if old_label and new_label and _compare_key(old_label) == _compare_key(new_label):
+        push("equal", [new_label], [old_label])
+    else:
+        for side, label in (("old", old_label), ("new", new_label)):
+            if label:
+                ops.append({"op": "label", "side": side, "text": label})
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
-            push("equal", new_tokens[j1:j2])
+            push("equal", new_tokens[j1:j2], old_tokens[i1:i2])
         else:
             push("removed", old_tokens[i1:i2])
             push("added", new_tokens[j1:j2])
     return ops
 
 
+def side_text(ops: list[dict[str, str]], side: str) -> str:
+    """One side's text ("old" or "new") rebuilt from word_diff's spans."""
+    out = ""
+    for op in ops:
+        if op["op"] == "label":
+            text = op["text"] if op["side"] == side else ""
+        elif op["op"] == "equal":
+            text = op["old_text"] if side == "old" else op["text"]
+        else:
+            text = op["text"] if op["op"] == ("removed" if side == "old" else "added") else ""
+        if text:
+            out = _glue(out, text)
+    return out
+
+
 def diff_stats(ops: list[dict[str, str]]) -> dict[str, int]:
+    """Words per op; labels and punctuation are not counted."""
     counts = {"equal": 0, "removed": 0, "added": 0}
     for op in ops:
-        counts[op["op"]] += len([t for t in _TOKEN.findall(op["text"]) if t != "\n"])
+        if op["op"] in counts:
+            counts[op["op"]] += len([t for t in _TOKEN.findall(op["text"]) if t != "\n" and _compare_key(t)])
     return counts
 
 
