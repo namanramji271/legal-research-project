@@ -156,7 +156,6 @@
 .av-removed,
 .av-added {
   border-radius: var(--r-chip);
-  transition: opacity 420ms ease-out, background-color 420ms ease-out, color 420ms ease-out;
 }
 /* IPC wording: removed words marked in ochre, added words not there yet. */
 .av-text.is-ipc .av-removed {
@@ -174,6 +173,7 @@
   text-decoration: line-through 1.5px;
 }
 .av-text.is-bns .av-added {
+  text-decoration: none;
   color: var(--field);
   background: var(--field-bns);
   font-weight: 600;
@@ -211,37 +211,6 @@
 }
 .av-k-add {
   background: var(--field-bns);
-}
-.av-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-.av-ctl {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 50%;
-  border: 1px solid color-mix(in oklab, var(--on-field) 35%, transparent);
-  background: transparent;
-  color: var(--on-field);
-  cursor: pointer;
-  transition: background-color 160ms ease-out;
-}
-.av-ctl:hover {
-  background: var(--field-2);
-}
-.av-ctl .icon {
-  width: 1.05rem;
-  height: 1.05rem;
-}
-.av-count {
-  margin-left: 0.4rem;
-  font-size: var(--t-sm);
-  font-weight: 600;
-  color: var(--on-field-2);
-  font-variant-numeric: tabular-nums;
 }
 .av-source {
   margin: 0;
@@ -575,8 +544,7 @@
   .av-key,
   .av-source,
   .av-text,
-  .av-title,
-  .av-count {
+  .av-title {
     display: none;
   }
   .av-foot {
@@ -601,13 +569,19 @@
   .av-wordmark {
     font-size: 1.15rem;
   }
-  .av-ctl {
-    width: 2.75rem;
-    height: 2.75rem;
-  }
   .au-main {
     align-items: start;
     padding-top: 1.4rem;
+  }
+}
+/* Below 640px the example is hidden: only the wordmark row stays above the form. */
+@media (max-width: 640px) {
+  .av-stage,
+  .av-foot {
+    display: none;
+  }
+  .av {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 420px) {
