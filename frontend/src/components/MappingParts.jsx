@@ -141,7 +141,10 @@ export function MapLine({ mapping, changed, diff, lookedUp = "BNS" }) {
 }
 
 /** "What changed", in plain words, with the summary's basis kept. */
-export function WhatChanged({ summary, notes }) {
+export function WhatChanged({ summary, notes: rawNotes }) {
+  // A summary built from the CSV note already says what the note says: showing both only repeats it.
+  // Notes the summary was not built from (the confirmed extras' source line) still add something.
+  const notes = summary?.based_on?.includes("csv_note") ? null : rawNotes;
   if (!summary && !notes) return null;
   return (
     <div className="map-what">

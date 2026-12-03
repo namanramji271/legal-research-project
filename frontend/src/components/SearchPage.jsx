@@ -548,8 +548,8 @@ export default function SearchPage({
           )}
 
           {allStrong && (
-            <StatusLine level="notice" word="All results scored about the same.">
-              This query may not match the collection well.
+            <StatusLine level="notice">
+              These results scored close together, so their order is approximate.
             </StatusLine>
           )}
 
