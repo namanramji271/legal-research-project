@@ -2012,6 +2012,127 @@ li.ev-sq:focus-visible {
   text-decoration-color: var(--ink-3);
 }
 
+/* Claim support (feat/claim-support): a small marker after each statement, a shape per label
+   (tick, half circle, ringed ?, dash); only a statement nothing backs is underlined, dotted in amber.
+   No fills, no red: unsupported reads as Caution, the rest stay in Slate Ink. */
+.claim-unsupported {
+  text-decoration: underline dotted var(--caution);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.28em;
+}
+
+.claim-mark-host {
+  display: inline;
+}
+
+.claim-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0 0 0 0.15em;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  line-height: 1;
+  vertical-align: -0.2em;
+  cursor: pointer;
+}
+
+.claim-mark:hover,
+.claim-mark[aria-expanded="true"] {
+  background: var(--paper-3);
+}
+
+.claim-mark:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.claim-mark-static {
+  cursor: default;
+  margin: 0 0.25em 0 0;
+}
+
+.claim-glyph {
+  width: 0.9em;
+  height: 0.9em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.claim-glyph-fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.claim-mark-unsupported {
+  color: var(--caution-ink);
+}
+
+.claim-mark-unsupported .claim-glyph circle {
+  stroke: var(--caution);
+}
+
+.claim-summary {
+  margin: 1rem 0 0;
+  font: 0.86rem / 1.5 var(--f-ui);
+  color: var(--ink-2);
+}
+
+.claim-summary > p {
+  margin: 0 0 0.2rem;
+}
+
+.claim-summary-count {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.claim-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+}
+
+.claim-legend-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.claim-evidence {
+  margin: 0 0 0.6rem;
+}
+
+.claim-evidence .cite-preview-passage {
+  margin: 0;
+}
+
+.claim-evidence > p {
+  margin: 0 0 0.35rem;
+}
+
+.claim-evidence-case {
+  font-weight: 600;
+}
+
+.claim-evidence-label {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.claim-caveat {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+}
+
 .cite-note {
   margin-left: 0.1em;
   font: 700 0.7em / 1 var(--f-ui);

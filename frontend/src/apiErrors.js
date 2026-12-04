@@ -31,12 +31,23 @@ export function isUnreachable(error) {
   return error instanceof TypeError;
 }
 
-/** Plain state for a caught error: { message, busy, limited, unreachable }. */
+/** Plain state for a caught error: { message, busy, limited, retryAfter, unreachable }. */
 export function errorState(error, fallback = "Something went wrong.") {
   return {
     message: error?.message || fallback,
     busy: Boolean(error?.busy),
     limited: Boolean(error?.limited),
+    retryAfter: Number(error?.retryAfter) > 0 ? Number(error.retryAfter) : null,
     unreachable: isUnreachable(error),
   };
+}
+
+/** "in about 40 seconds" / "in about 3 minutes" / "in about 9 hours" for a Retry-After in seconds. */
+export function waitText(seconds) {
+  const s = Math.max(1, Math.round(Number(seconds) || 0));
+  if (s < 90) return `in about ${s} second${s === 1 ? "" : "s"}`;
+  const m = Math.round(s / 60);
+  if (m < 90) return `in about ${m} minute${m === 1 ? "" : "s"}`;
+  const h = Math.round(s / 3600);
+  return `in about ${h} hour${h === 1 ? "" : "s"}`;
 }

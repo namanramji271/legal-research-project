@@ -1,0 +1,41 @@
+{
+  "method": "lexical-v1",
+  "seed": 2026,
+  "rule": "weak = p90, supported = p99 of hard-negative scores, rounded up to 0.01",
+  "judgments_used": 431,
+  "claims": 1293,
+  "hard_negative_quantiles": {
+    "p10": 0.1429,
+    "p25": 0.1667,
+    "p50": 0.3333,
+    "p75": 0.5,
+    "p90": 0.5714,
+    "p95": 0.6667,
+    "p99": 0.8571
+  },
+  "same_judgment_quantiles": {
+    "p10": 0.4444,
+    "p25": 0.6667,
+    "p50": 0.8333,
+    "p75": 1.0,
+    "p90": 1.0,
+    "p95": 1.0,
+    "p99": 1.0
+  },
+  "same_judgment_at_or_above": {
+    "weak": 0.7734,
+    "supported": 0.3875
+  },
+  "thresholds": {
+    "supported": 0.86,
+    "weak": 0.58
+  },
+  "inputs_sha256": {
+    "judgments": "84881174f95ebd246c03d13e8ddcb387d580bb42776e79a398947b80879ecfa5",
+    "chunks": "d21eda4e2796441ab7e2516f2b15b4db764a1f8f290e78750f103d146b8aafb5"
+  },
+  "module_params": {
+    "stem_chars": 6,
+    "min_window_tokens": 30
+  }
+}

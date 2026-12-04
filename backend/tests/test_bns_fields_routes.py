@@ -77,7 +77,7 @@ def test_ask_adds_source_details_and_keeps_old_fields(monkeypatch: pytest.Monkey
     chunks = [_case(ABID, ["302", "300"]), _case(KEHAR, ["97"])]
     result = _ask(monkeypatch, chunks, f"See {ABID}.")
     assert set(result) == ASK_OLD_KEYS | {"source_details", "answer_source", "echoed_from_question",
-                                          "answer_kind", "citation_mentions"}
+                                          "answer_kind", "citation_mentions", "claim_support"}
     assert result["sources_used"] == [ABID] and result["verified"] is True
     assert [(d["case_name"], d["ipc_sections"]) for d in result["source_details"]] == [
         (ABID, ["302", "300"]), (KEHAR, ["97"])]
@@ -90,7 +90,7 @@ def test_ask_with_no_chunks_has_empty_source_details(monkeypatch: pytest.MonkeyP
     assert result["source_details"] == []
     # This path never had retrieved_sources; its other fields are unchanged.
     assert set(result) == ASK_OLD_KEYS - {"retrieved_sources"} | {"source_details", "echoed_from_question",
-                                                                  "answer_kind", "citation_mentions"}
+                                                                  "answer_kind", "citation_mentions", "claim_support"}
 
 
 def test_source_details_dedupes_cases_and_handles_missing_sections() -> None:

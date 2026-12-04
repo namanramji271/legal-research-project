@@ -170,13 +170,21 @@ function AnswerBlock({
       <div className="ask-answer-tools">
         <ReadAloud id={idPrefix} text={response.answer} activeId={speech.activeId} onToggle={speech.toggle} />
       </div>
-      <AnswerText text={main} response={response} idPrefix={idPrefix} onGoToSource={goToSource} collapsible={!student} />
+      <AnswerText text={main} response={response} idPrefix={idPrefix} onGoToSource={goToSource} collapsible={!student} plain={plain} />
       {why && (
         <aside className="ask-why" aria-labelledby={`${idPrefix}-why`}>
           <h3 id={`${idPrefix}-why`} className="ask-why-title">
             Why this matters
           </h3>
-          <AnswerText text={why} response={response} idPrefix={`${idPrefix}-why`} onGoToSource={goToSource} collapsible={false} />
+          <AnswerText
+            text={why}
+            response={response}
+            idPrefix={`${idPrefix}-why`}
+            onGoToSource={goToSource}
+            collapsible={false}
+            plain={plain}
+            showClaimSummary={false}
+          />
         </aside>
       )}
       {plain && (
