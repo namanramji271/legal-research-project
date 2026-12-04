@@ -15,13 +15,15 @@ import re
 import time
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from google import genai
 from google.genai import types
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import config
 import gemini
+from api_limits import gemini_limits
+from auth import CurrentUser, get_current_user
 from decision_year import years_by_case
 from mapping import bns_equivalents
 from query_translation import prompt_note, translate_query
@@ -47,16 +49,25 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 router = APIRouter()
 
 
+# Request bounds (fix/security, audit S2/S3). Over-long input is rejected with a 422, never trimmed,
+# so every accepted request builds exactly the prompt (and answer-cache key) it built before.
+QUESTION_MAX_CHARS = 2000
+HISTORY_ANSWER_MAX_CHARS = 20000
+HISTORY_MAX_TURNS_ACCEPTED = 20  # what a request may carry; MAX_HISTORY_TURNS below is what reaches Gemini
+N_RESULTS_MAX = 10
+
+
 class ConversationTurn(BaseModel):
-    question: str
-    answer: str
+    question: str = Field(max_length=QUESTION_MAX_CHARS)
+    answer: str = Field(max_length=HISTORY_ANSWER_MAX_CHARS)
 
 
 class AskRequest(BaseModel):
-    question: str
-    n_results: int = 5  # number of cases; one best chunk each
+    question: str = Field(max_length=QUESTION_MAX_CHARS)
+    n_results: int = Field(5, ge=1, le=N_RESULTS_MAX)  # number of cases; one best chunk each
+    # Accepted for older clients and ignored: /ask takes the persona from the login token's role.
     persona: str | None = None
-    conversation_history: list[ConversationTurn] = []
+    conversation_history: list[ConversationTurn] = Field(default_factory=list, max_length=HISTORY_MAX_TURNS_ACCEPTED)
 
 
 MAX_HISTORY_TURNS = 5  # cap forwarded to Gemini; older turns stay in the UI only
@@ -615,14 +626,22 @@ def source_details(chunks: list[dict]) -> list[dict]:
     return details
 
 
+def persona_for_role(role: str) -> str:
+    """The persona /ask uses for a signed-in role (fix/security, audit S2): the same string the
+    frontend sent before (QuestionPage: the role itself; Student Chat: "student"), so prompts and
+    saved answers are unchanged. Lawyer and judge have no PERSONA_INSTRUCTIONS entry, as before."""
+    return role
+
+
 @router.post("/ask")
-def ask(request: AskRequest):
+def ask(request: AskRequest, user: CurrentUser = Depends(get_current_user), _limits: str = Depends(gemini_limits)):
+    """Requires a login (S1). The persona comes from the token's role; request.persona is ignored."""
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty")
     return ask_question(
         request.question,
         request.n_results,
-        persona=request.persona,
+        persona=persona_for_role(user.role),
         conversation_history=request.conversation_history,
     )
 

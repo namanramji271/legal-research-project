@@ -1,4 +1,6 @@
-export const API_BASE = "http://localhost:8000";
+// S8: set VITE_API_BASE at build time (e.g. https://api.example.org) for a deployment; the default
+// is the local backend. A trailing slash is dropped so `${API_BASE}/path` stays well-formed.
+export const API_BASE = (import.meta.env.VITE_API_BASE || "http://localhost:8000").replace(/\/+$/, "");
 export const AUTH_EXPIRED_EVENT = "lexbridge:auth-expired";
 
 export async function authFetch(url, options = {}) {

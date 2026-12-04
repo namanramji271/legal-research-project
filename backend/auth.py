@@ -18,17 +18,22 @@ Design notes (see AGENTS.md / project_status_checklist.md, Stage 2):
 """
 
 import os
+import re
 import sqlite3
+from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 import bcrypt
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic_core import PydanticCustomError
+
+import ratelimit
 
 load_dotenv()
 
@@ -87,10 +92,66 @@ def _get_conn() -> sqlite3.Connection:
 
 # --- Schemas ------------------------------------------------------------------
 
+# --- Sign-up rules for NEW accounts (fix/security, audit S5) ---------------------------------------
+# Existing accounts keep working: login trims the input and finds old names (any case, spaces,
+# 8-character passwords) as before; these rules apply only when an account is created.
+USERNAME_PATTERN = re.compile(r"^[a-z0-9._-]{3,50}$")
+NEW_PASSWORD_MIN = 10
+PASSWORD_MAX = 128
+COMMON_PASSWORDS_FILE = Path(__file__).resolve().parent / "reference" / "common_passwords.txt"
+
+
+@lru_cache(maxsize=1)
+def _common_passwords() -> frozenset[str]:
+    """SecLists' 10,000 most common passwords (reference/common_passwords.README.md), lower-cased."""
+    try:
+        lines = COMMON_PASSWORDS_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return frozenset()
+    return frozenset(line.strip().lower() for line in lines if line.strip())
+
+
+def new_username(raw: str) -> str:
+    """The stored form of a new username: trimmed and lower-cased."""
+    return raw.strip().lower()
+
+
 class SignupRequest(BaseModel):
-    username: str = Field(min_length=3, max_length=50)
-    password: str = Field(min_length=8, max_length=128)
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=PASSWORD_MAX)
     role: str
+
+    @field_validator("username")
+    @classmethod
+    def _username_rules(cls, value: str) -> str:
+        name = new_username(value)
+        if not name:
+            raise PydanticCustomError("username", "Enter a username.")
+        if not 3 <= len(name) <= 50:
+            raise PydanticCustomError("username", "Use 3 to 50 characters.")
+        if not USERNAME_PATTERN.match(name):
+            raise PydanticCustomError(
+                "username", "Use only letters, numbers, dots, underscores and hyphens (no spaces).")
+        return name
+
+    @model_validator(mode="after")
+    def _password_rules(self) -> "SignupRequest":
+        password = self.password
+        if len(password) < NEW_PASSWORD_MIN:
+            raise _password_error(f"Use at least {NEW_PASSWORD_MIN} characters.")
+        lowered = password.strip().lower()
+        if lowered in _common_passwords():
+            raise _password_error("This password is too common. Choose a less guessable one.")
+        if self.username and self.username in lowered:
+            raise _password_error("The password must not contain the username.")
+        return self
+
+
+def _password_error(message: str) -> ValidationError:
+    return ValidationError.from_exception_data(
+        "SignupRequest",
+        [{"type": PydanticCustomError("password", message), "loc": ("password",), "input": "***"}],
+    )
 
 
 class LoginRequest(BaseModel):
@@ -135,6 +196,21 @@ def _create_access_token(data: dict, expires_delta: timedelta) -> str:
     return jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
 
+def _find_login_account(conn: sqlite3.Connection, typed: str):
+    """The account a login means (S5), so no existing account is locked out: the name exactly as
+    typed (old accounts may contain spaces or capitals), then trimmed, then trimmed and ignoring case
+    when exactly one account matches that way."""
+    columns = "SELECT id, username, password_hash, role FROM users"
+    row = conn.execute(f"{columns} WHERE username = ?", (typed,)).fetchone()
+    trimmed = typed.strip()
+    if row is None and trimmed:
+        row = conn.execute(f"{columns} WHERE username = ?", (trimmed,)).fetchone()
+    if row is None and trimmed:
+        rows = conn.execute(f"{columns} WHERE lower(trim(username)) = ?", (trimmed.lower(),)).fetchall()
+        row = rows[0] if len(rows) == 1 else None
+    return row
+
+
 # --- Routes ------------------------------------------------------------------
 
 @router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -144,8 +220,9 @@ def signup(req: SignupRequest):
 
     conn = _get_conn()
     try:
+        # S5: a new name may not differ from an existing one only in case or spaces.
         existing = conn.execute(
-            "SELECT id FROM users WHERE username = ?", (req.username,)
+            "SELECT id FROM users WHERE lower(trim(username)) = ?", (req.username,)
         ).fetchone()
         if existing:
             raise HTTPException(400, "Username already taken")
@@ -168,24 +245,25 @@ def signup(req: SignupRequest):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(req: LoginRequest):
+def login(req: LoginRequest, request: Request):
+    # S4: attempts per IP per minute, and recent failures per username, before the password check.
+    ratelimit.check_login_allowed(ratelimit.client_ip(request), req.username.strip())
     conn = _get_conn()
     try:
-        row = conn.execute(
-            "SELECT id, password_hash, role FROM users WHERE username = ?",
-            (req.username,),
-        ).fetchone()
+        row = _find_login_account(conn, req.username)
     finally:
         conn.close()
 
     if not row or not verify_password(req.password, row["password_hash"]):
+        ratelimit.record_login_failure(req.username.strip())
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect username or password")
+    ratelimit.record_login_success(req.username.strip())
 
     token = _create_access_token(
-        {"sub": req.username, "user_id": row["id"], "role": row["role"]},
+        {"sub": row["username"], "user_id": row["id"], "role": row["role"]},
         timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
     )
-    return TokenResponse(access_token=token, username=req.username, role=row["role"])
+    return TokenResponse(access_token=token, username=row["username"], role=row["role"])
 
 
 # --- Dependencies for role-gating other routers ------------------------------

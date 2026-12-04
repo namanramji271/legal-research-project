@@ -222,7 +222,7 @@ def retrieve_cases(
 @router.get("/search")
 def search(
     q: str = Query(..., min_length=1, description="Natural-language legal query"),
-    n_results: int = Query(5, ge=1, description="Number of matching cases to return"),
+    n_results: int = Query(5, ge=1, le=20, description="Number of matching cases to return (1-20)"),
     user=Depends(require_role("lawyer", "judge")),
 ) -> list[dict[str, Any]]:
     """Return the top cases from the configured retriever, with badge metadata.

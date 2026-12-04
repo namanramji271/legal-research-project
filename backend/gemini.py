@@ -24,6 +24,7 @@ from typing import Any
 from fastapi import HTTPException
 
 import answer_cache
+import ratelimit
 import config
 
 MODEL_NAME = "gemini-3.6-flash"
@@ -75,11 +76,15 @@ def cached_generate(prompt: str, generate: Callable[[str], Any], model: str = MO
     otherwise ``generate(prompt)`` (saved in read_write when its .text is non-empty)."""
     mode = answer_cache_mode()
     if mode == "off":
+        ratelimit.charge_gemini_call()
         return generate(prompt)
     key = answer_cache.cache_key(model, prompt)
     entry = answer_cache.read_cached_entry(key, answer_cache.APP_CACHE_DIR)
     if entry is not None:
         return SimpleNamespace(text=entry["answer"], answer_source="cache", cached_at=entry["cached_at"])
+    # Only a request that reaches Gemini counts toward the signed-in user's daily cap (ratelimit.py);
+    # saved answers above never do.
+    ratelimit.charge_gemini_call()
     response = generate(prompt)
     text = getattr(response, "text", None)
     if mode == "read_write" and isinstance(text, str) and text.strip():

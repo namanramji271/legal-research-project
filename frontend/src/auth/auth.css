@@ -94,10 +94,15 @@
   box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.7);
   animation: av-in 420ms var(--ease-out);
 }
+/* Movement only: fading the text in left it below AA contrast mid-animation (fix/security UI note). */
 @keyframes av-in {
   from {
-    opacity: 0;
     transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .av-pair {
+    animation: none;
   }
 }
 .av-head {
@@ -171,6 +176,11 @@
 .av-text.is-bns .av-removed {
   color: var(--field-ipc);
   text-decoration: line-through 1.5px;
+}
+/* Renumbering ("(a)" for "First.—", a cross-referenced section number): plain and quieter than a
+   real change, still AA on the panel (on-field-2 on field-2). */
+.av-text .av-label {
+  color: var(--on-field-2);
 }
 .av-text.is-bns .av-added {
   text-decoration: none;

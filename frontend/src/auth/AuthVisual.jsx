@@ -11,28 +11,84 @@ import { AUTH_PAIRS, useDetailPairs } from "../landing/useLandingData.js";
  */
 export const AUTH_PHOTO = null;
 
-/** The word diff from /mapping/detail as one text: words the BNS dropped struck, words it added tinted. */
+// IPC clause labels ("First.—", "Secondly.—") and BNS ones ("(a)", "(b)"), and a bare section number
+// in a cross-reference ("99," -> "37,"): renumbering, not a change in wording.
+const IPC_LABEL = /^(First|Secondly|Thirdly|Fourthly|Fifthly|Sixthly|Seventhly|Eighthly|Ninthly|Tenthly)\.\s*[—-]\s*/;
+const BNS_LABEL = /^\([a-z]{1,4}\)\s*/;
+const SECTION_REF = /^\d+[A-Z]?[,.;]?$/;
+
+const words = (text) => text.split(/\s+/).filter(Boolean);
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * One removed op and the added op after it, split for display (fix/security UI note): the clause label
+ * and words that differ only in case are shown plain; only the words that really changed are struck or
+ * tinted. Returns [{ kind: "label" | "same" | "removed" | "added", text }].
+ */
+function refinePair(removed, added) {
+  if (SECTION_REF.test(removed.trim()) && SECTION_REF.test(added.trim())) {
+    return [{ kind: "label", text: added }];
+  }
+  const label = (added.match(BNS_LABEL) || [""])[0];
+  const oldWords = words(removed.replace(IPC_LABEL, ""));
+  const newWords = words(added.replace(BNS_LABEL, ""));
+  let head = 0;
+  while (head < oldWords.length && head < newWords.length && same(oldWords[head], newWords[head])) head += 1;
+  let tail = 0;
+  while (tail < oldWords.length - head && tail < newWords.length - head &&
+         same(oldWords[oldWords.length - 1 - tail], newWords[newWords.length - 1 - tail])) tail += 1;
+  const parts = [];
+  if (label) parts.push({ kind: "label", text: label.trim() });
+  if (head) parts.push({ kind: "same", text: newWords.slice(0, head).join(" ") });
+  const gone = oldWords.slice(head, oldWords.length - tail).join(" ");
+  const put = newWords.slice(head, newWords.length - tail).join(" ");
+  if (gone) parts.push({ kind: "removed", text: gone });
+  if (put) parts.push({ kind: "added", text: put });
+  if (tail) parts.push({ kind: "same", text: newWords.slice(newWords.length - tail).join(" ") });
+  return parts;
+}
+
+/** The ops as display parts: plain words, quiet renumbering, and the real removals and additions. */
+function displayParts(ops) {
+  const parts = [];
+  for (let i = 0; i < ops.length; i += 1) {
+    const o = ops[i];
+    const next = ops[i + 1];
+    if (o.op === "removed" && next?.op === "added") {
+      parts.push(...refinePair(o.text, next.text));
+      i += 1;
+    } else if (o.op === "removed" || o.op === "added") {
+      parts.push({ kind: o.op, text: o.text });
+    } else {
+      const own = opText(o, "bns");
+      if (own) parts.push({ kind: "same", text: own });
+    }
+  }
+  return parts;
+}
+
+/** The word diff from /mapping/detail as one text: words the BNS dropped struck, words it added
+ * tinted, renumbering (clause labels, cross-referenced section numbers, case only) plain and quiet. */
 function ChangedText({ ops }) {
   return (
     <p className="av-text is-bns">
-      {ops.map((o, i) => {
-        // Shared words show the BNS side's punctuation; a clause label only on its side.
-        if (o.op === "removed" || o.op === "added") {
-          const Tag = o.op === "removed" ? "del" : "ins";
+      {displayParts(ops).map((part, i) => {
+        const gap = i > 0 ? " " : "";
+        if (part.kind === "removed" || part.kind === "added") {
+          const Tag = part.kind === "removed" ? "del" : "ins";
           return (
             <span key={i}>
-              {i > 0 ? " " : ""}
-              <Tag className={`av-${o.op}`}>{o.text}</Tag>
+              {gap}
+              <Tag className={`av-${part.kind}`}>{part.text}</Tag>
             </span>
           );
         }
-        const own = opText(o, "bns");
-        return own ? (
-          <span key={i}>
-            {i > 0 ? " " : ""}
-            {own}
+        return (
+          <span key={i} className={part.kind === "label" ? "av-label" : undefined}>
+            {gap}
+            {part.text}
           </span>
-        ) : null;
+        );
       })}
     </p>
   );
@@ -92,6 +148,7 @@ export default function AuthVisual({ onBack }) {
             <i className="av-k-add" aria-hidden="true" />
             tinted: added by the BNS
           </span>
+          <span>renumbered clauses and cross-references shown plain</span>
         </p>
       </div>
       <p className="av-source">Official texts: India Code. Word changes computed by {APP_NAME}.</p>
