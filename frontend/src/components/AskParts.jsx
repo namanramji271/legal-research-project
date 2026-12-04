@@ -638,7 +638,7 @@ function ClaimMarker({ claim, number, plain }) {
   );
 }
 
-/** "7 of 9 statements backed by a passage · 2 general statements", then the one-line legend. */
+/** "4 of 5 statements match a judgment passage (1 closely) · 1 not found · …", then the one-line legend. */
 export function ClaimSummary({ response }) {
   const claims = visibleClaims(response);
   const text = claimSummaryText(response?.claim_support?.summary);

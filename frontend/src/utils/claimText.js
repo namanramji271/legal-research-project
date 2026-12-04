@@ -2,29 +2,42 @@
 // come from the backend (claim_support.py, word matching against the passages the answer used).
 
 /** Plain words per label: `word` heads the popover, `legend` is the legend line, `sr` follows the marker
- * for screen readers. */
+ * for screen readers. "weak" mostly means the passage says it in other words (the thresholds are strict),
+ * so it is worded as a match, not a doubt. */
 export const CLAIM_LABELS = {
-  supported: { word: "Backed by a judgment passage", legend: "backed by a passage", sr: "backed by a judgment passage" },
-  weak: { word: "Partly backed", legend: "partly backed", sr: "only partly backed by a judgment passage" },
+  supported: {
+    word: "Closely matches a judgment passage",
+    legend: "closely matches a passage",
+    sr: "closely matches a judgment passage",
+  },
+  weak: {
+    word: "Similar passage found (different wording)",
+    legend: "similar passage, different wording",
+    sr: "a similar judgment passage was found, in different wording",
+  },
   unsupported: {
-    word: "Not found in the judgments used",
-    legend: "not found in the judgments used",
-    sr: "not found in the judgments used",
+    word: "No matching passage found in the judgments used",
+    legend: "no matching passage found",
+    sr: "no matching passage found in the judgments used",
   },
   "no-source": { word: "General statement, no source", legend: "general statement", sr: "general statement, no source" },
 };
 
 export const CLAIM_ORDER = ["supported", "weak", "unsupported", "no-source"];
 
-/** What one cited judgment does for a statement (popover, when a statement cites several). */
-export const LINK_WORDS = { supported: "backs it", weak: "partly backs it", unsupported: "doesn’t back it" };
+/** What one cited judgment's passage does for a statement (popover, when a statement cites several). */
+export const LINK_WORDS = {
+  supported: "closely matches",
+  weak: "similar, different wording",
+  unsupported: "no matching passage",
+};
 
 export const CLAIM_REASONS = {
   reported_from_other_case: (name) =>
     `This passage reports it as the ruling in ${name}, not as this judgment's own.`,
   cited_case_not_in_sources: () => "It cites a case that was not among the judgments used.",
-  uncited_passage: () => "The answer doesn't cite a case here; this passage has the same words.",
-  partial_overlap: () => "Some of its words appear in the passage, not all.",
+  uncited_passage: () => "The answer doesn't cite a case here; this passage uses the same words.",
+  partial_overlap: () => "The passage says something similar, in different words or only in part.",
   no_overlap: () => "Few of its words appear in any passage the answer was built from.",
 };
 
@@ -35,15 +48,25 @@ export function visibleClaims(response) {
   return claims.filter((c) => c && CLAIM_LABELS[c.label] && typeof c.text === "string" && c.text);
 }
 
-/** "7 of 9 statements backed by a passage" (+ " · 2 general statements"), or "" when nothing was checked. */
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** "4 of 5 statements match a judgment passage (1 closely) · 1 not found · 1 general statement": supported
+ * and weak both count as a match; parts with nothing to report are left out; "" when nothing was checked. */
 export function claimSummaryText(summary) {
   const checked = Number(summary?.checked) || 0;
   const general = Number(summary?.no_source) || 0;
   if (!checked && !general) return "";
-  const backed = Number(summary?.supported) || 0;
+  const closely = Number(summary?.supported) || 0;
+  const match = closely + (Number(summary?.weak) || 0);
+  const notFound = Number(summary?.unsupported) || 0;
   const parts = [];
-  if (checked) parts.push(`${backed} of ${checked} statement${checked === 1 ? "" : "s"} backed by a passage`);
-  if (general) parts.push(`${general} general statement${general === 1 ? "" : "s"}`);
+  if (checked) {
+    parts.push(`${match} of ${plural(checked, "statement")} ${checked === 1 ? "matches" : "match"} a judgment passage (${closely} closely)`);
+  }
+  if (notFound) parts.push(`${notFound} not found`);
+  if (general) parts.push(plural(general, "general statement"));
   return parts.join(" · ");
 }
 

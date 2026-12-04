@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { claimSummaryText, locateClaims, remarkClaims, visibleClaims } from "./claimText.js";
+import { CLAIM_LABELS, LINK_WORDS, claimSummaryText, locateClaims, remarkClaims, visibleClaims } from "./claimText.js";
 
 const MITHU = "MITHU, ETC., ETC. versus STATE OF PUNJAB ETC. ETC. [1983] 2 S.C.R. 690";
 const ANSWER = [
@@ -62,13 +62,24 @@ test("claims not in the segment are skipped; order is kept", () => {
 });
 
 test("summary text and visibility", () => {
-  assert.equal(claimSummaryText({ supported: 7, weak: 1, unsupported: 1, no_source: 2, checked: 9 }),
-    "7 of 9 statements backed by a passage · 2 general statements");
-  assert.equal(claimSummaryText({ supported: 1, checked: 1, no_source: 0 }), "1 of 1 statement backed by a passage");
+  assert.equal(claimSummaryText({ supported: 1, weak: 3, unsupported: 1, no_source: 1, checked: 5 }),
+    "4 of 5 statements match a judgment passage (1 closely) · 1 not found · 1 general statement");
+  assert.equal(claimSummaryText({ supported: 1, weak: 0, unsupported: 0, checked: 1, no_source: 0 }),
+    "1 of 1 statement matches a judgment passage (1 closely)");
+  assert.equal(claimSummaryText({ supported: 0, weak: 0, unsupported: 2, checked: 2, no_source: 2 }),
+    "0 of 2 statements match a judgment passage (0 closely) · 2 not found · 2 general statements");
   assert.equal(claimSummaryText({ checked: 0, no_source: 0 }), "");
   const response = { answer_kind: "answer", claim_support: { claims: CLAIMS } };
   assert.equal(visibleClaims(response).length, 3);
   assert.deepEqual(visibleClaims({ ...response, answer_kind: "declined" }), []);
   assert.deepEqual(visibleClaims({ claim_support: null }), []);
   assert.deepEqual(visibleClaims({}), []);
+});
+
+test("plain words: weak reads as a match in other words, nothing says entailment", () => {
+  assert.equal(CLAIM_LABELS.supported.word, "Closely matches a judgment passage");
+  assert.equal(CLAIM_LABELS.weak.word, "Similar passage found (different wording)");
+  assert.equal(CLAIM_LABELS.unsupported.word, "No matching passage found in the judgments used");
+  const all = JSON.stringify([CLAIM_LABELS, LINK_WORDS]).toLowerCase();
+  assert.ok(!/entail|backed/.test(all));
 });
