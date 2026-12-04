@@ -144,13 +144,16 @@ def claim_rows(entry: dict[str, Any], support: dict[str, Any], chunks: list[dict
         weakest = (max(claim["evidence"], key=lambda e: claim_support.LABEL_ORDER.index(e["label"]))
                    if claim["cited_cases"] and claim["evidence"] else best)
         shown = claim["cited_cases"] or list(blocks)
+        fired = next((e for e in claim["evidence"] if e.get("attributed_to")), None)
         rows.append({
             "question_id": entry["id"], "category": entry["category"], "claim_index": claim["index"],
             "claim_sha": claim_sha(entry["id"], claim["text"]), "claim_text": claim["text"],
             "cited_cases": " | ".join(claim["cited_cases"]), "label": claim["label"], "reason": claim["reason"],
             "score": claim["score"], "best_case": weakest["case_name"] if weakest else "",
             "excerpt": weakest["excerpt"] if weakest else "",
-            "attributed_to": next((e["attributed_to"] for e in claim["evidence"] if e.get("attributed_to")), ""),
+            "attributed_to": fired["attributed_to"] if fired else "",
+            "attributed_case": fired["case_name"] if fired else "",
+            "attributed_score": fired["score"] if fired else "",
             "blind_excerpt": "\n\n".join(blocks[n] for n in shown if n in blocks),
             "human_label": "", "notes": "",
         })
@@ -234,8 +237,8 @@ def score(questions: list[dict[str, Any]], out_dir: Path, *, cache_dir: Path = q
         out(f"Sensitivity (thresholds {name}): " + ", ".join(f"{label} {counts[label]}" for label in LABELS))
     out(f"'Reported from another case' fired on {len(fired)} claim(s):")
     for r in fired:
-        out(f"  {r['question_id']} claim {r['claim_index']} [{r['label']}] cited {r['best_case']} "
-            f"-> attributed to {r['attributed_to']}: {r['claim_text']}")
+        out(f"  {r['question_id']} claim {r['claim_index']} [claim {r['label']}] cited {r['attributed_case']} "
+            f"(link score {r['attributed_score']}) -> passage credits {r['attributed_to']}: {r['claim_text']}")
     out(("B1 check OK: " if b1_ok else "WARNING: B1 check FAILED: ") + b1_text)
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -246,8 +249,8 @@ def score(questions: list[dict[str, Any]], out_dir: Path, *, cache_dir: Path = q
         "answers": len(answers), "claims": len(rows), "labels": dict(overall),
         "per_category": {k: dict(v) for k, v in per_category.items()}, "reasons": dict(reasons),
         "sensitivity": {k: dict(v) for k, v in sensitivity.items()},
-        "reported_from_other_case": [{k: r[k] for k in ("question_id", "claim_index", "claim_text", "best_case",
-                                                        "attributed_to", "label")} for r in fired],
+        "reported_from_other_case": [{k: r[k] for k in ("question_id", "claim_index", "claim_text", "attributed_case",
+                                                        "attributed_score", "attributed_to", "label")} for r in fired],
         "b1_check": {"ok": b1_ok, "detail": b1_text},
         "rows": [{k: r[k] for k in CSV_COLUMNS if k not in ("human_label", "notes")} for r in rows],
     }
