@@ -37,8 +37,8 @@ METHOD = "lexical-v1"
 
 # Frozen from calibrate_claim_support.py (see the module docstring); a test checks they match the
 # committed calibration file.
-SUPPORTED_MIN = 0.75
-WEAK_MIN = 0.50
+SUPPORTED_MIN = 0.86
+WEAK_MIN = 0.58
 
 STEM_CHARS = 6
 MIN_WINDOW_TOKENS = 30
