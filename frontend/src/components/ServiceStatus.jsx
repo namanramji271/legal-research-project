@@ -1,4 +1,5 @@
 import { useCallback, useContext, useMemo, useState } from "react";
+import { waitText } from "../apiErrors.js";
 import { ServiceContext } from "../serviceState.js";
 import Icon from "./Icon.jsx";
 import Popover from "./Popover.jsx";
@@ -109,10 +110,13 @@ export function ErrorNotice({ error, onRetry, what = "This request", retryLabel 
   if (!error) return null;
   let word = "Error.";
   let text = error.message;
+  let level = "error";
   if (error.limited) {
-    // 429 (ratelimit.py): shown like the busy state; the server's text says what to do.
+    // 429 (ratelimit.py): a calm Notice, not an error. The server's text says what to do and its
+    // Retry-After (exposed by CORS in main.py) says when.
     word = "Please wait.";
-    text = error.message;
+    level = "notice";
+    text = error.retryAfter ? `${error.message} Ready again ${waitText(error.retryAfter)}.` : error.message;
   } else if (error.busy) {
     word = plain ? "Can’t answer right now." : "AI service busy.";
     text = plain
@@ -124,7 +128,7 @@ export function ErrorNotice({ error, onRetry, what = "This request", retryLabel 
   }
   return (
     <StatusLine
-      level="error"
+      level={level}
       word={word}
       as="div"
       className="error-notice"
@@ -141,7 +145,7 @@ export function ErrorNotice({ error, onRetry, what = "This request", retryLabel 
         ) : null
       }
     >
-      <span role="alert">{text}</span>
+      <span role={error.limited ? "status" : "alert"}>{text}</span>
       {plain && (error.busy || error.limited || error.unreachable) && <HelpLine />}
     </StatusLine>
   );
