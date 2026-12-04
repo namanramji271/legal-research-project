@@ -124,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     report["module_params"] = {"stem_chars": claim_support.STEM_CHARS,
                                "min_window_tokens": claim_support.MIN_WINDOW_TOKENS}
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({k: report[k] for k in ("claims", "judgments_used", "hard_negative_quantiles",
                                              "same_judgment_quantiles", "same_judgment_at_or_above",
                                              "thresholds")}, indent=2))
