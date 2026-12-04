@@ -559,6 +559,7 @@ def ask_question(
             "source_details": [],
             "answer_kind": "declined",
             "citation_mentions": [],
+            "claim_support": _claim_support("", []),
         }
 
     prompt = build_prompt(
@@ -597,6 +598,8 @@ def ask_question(
         "answer_kind": "declined" if is_insufficient_context(answer_text) else "answer",
         "citation_mentions": citation_mentions(answer_text, known_case_names, source_texts,
                                                question=question),
+        # Additive: per-claim support from the answer text and these same chunks (no Gemini call).
+        "claim_support": _claim_support(answer_text, chunks),
     }
     if from_cache:
         result["cached_at"] = response.cached_at
@@ -604,6 +607,19 @@ def ask_question(
 
 
 PASSAGE_MAX_CHARS = 400
+
+
+def _claim_support(answer_text: str, chunks: list[dict]) -> dict | None:
+    """claim_support.score_claims() for the response, or None if it fails (it must never break /ask).
+    Imported here because claim_support uses this module's citation helpers."""
+    import claim_support
+    try:
+        if not chunks:
+            return claim_support.empty()
+        return claim_support.score_claims(answer_text, chunks, years=years_by_case())
+    except Exception as error:  # noqa: BLE001
+        print(f"claim_support failed: {type(error).__name__}: {error}")
+        return None
 
 
 def source_details(chunks: list[dict]) -> list[dict]:
