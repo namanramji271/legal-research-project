@@ -24,11 +24,12 @@ def _main(monkeypatch, tmp_path, **env):
     for name, value in env.items():
         monkeypatch.setenv(name, value)
     import auth
+    import config
     monkeypatch.setattr(auth, "DB_PATH", tmp_path / "users_test.db")
-    try:
-        import main
-    except SystemExit as error:  # the corpus is not built on this machine
-        pytest.skip(f"main.py needs the built corpus: {error}")
+    # main.py calls config.check_corpus_built() at import; CI has no built corpus, and these tests
+    # only exercise app config (CORS, docs, body limit), so the startup check is a no-op here.
+    monkeypatch.setattr(config, "check_corpus_built", lambda *args, **kwargs: None)
+    import main
     return importlib.reload(main)
 
 
