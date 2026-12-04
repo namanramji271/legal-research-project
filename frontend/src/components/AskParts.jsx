@@ -4,7 +4,8 @@ import { API_BASE } from "../api";
 import { CORPUS, QA_CHECK } from "../evidence.js";
 import { prefersReducedMotion } from "../landing/motion.js";
 import { citationDisplay, citedKeys, mentionKey, remarkCitations, splitAnswerBlocks, unverifiedNumbers } from "../utils/askText.js";
-import { splitCaseName } from "../utils/caseName.js";
+import { shortCaseTitle, splitCaseName } from "../utils/caseName.js";
+import { CLAIM_LABELS, CLAIM_ORDER, CLAIM_REASONS, LINK_WORDS, claimSummaryText, remarkClaims, visibleClaims } from "../utils/claimText.js";
 import Icon from "./Icon.jsx";
 import MarkdownText from "./MarkdownText.jsx";
 import Popover from "./Popover.jsx";
@@ -558,15 +559,127 @@ function CitationRef({ mention, detail, footnote, onGoToSource, onGoToNote, chil
   );
 }
 
+/* ── Claim support (feat/claim-support): a quiet marker after each statement ───────────────── */
+
+/** A 12px shape per label, so the state never rests on colour alone. */
+function ClaimGlyph({ label }) {
+  const common = { viewBox: "0 0 16 16", className: `claim-glyph claim-glyph-${label}`, "aria-hidden": true, focusable: "false" };
+  if (label === "supported") return <svg {...common}><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>;
+  if (label === "weak") {
+    return (
+      <svg {...common}>
+        <circle cx="8" cy="8" r="5" />
+        <path className="claim-glyph-fill" d="M8 3a5 5 0 0 0 0 10z" />
+      </svg>
+    );
+  }
+  if (label === "unsupported") {
+    return (
+      <svg {...common}>
+        <circle cx="8" cy="8" r="6" />
+        <path d="M6.3 6.4a1.8 1.8 0 1 1 2.5 1.6c-.5.2-.8.6-.8 1.1v.5M8 11.6v.1" />
+      </svg>
+    );
+  }
+  return <svg {...common}><path d="M5 8h6" /></svg>;
+}
+
+function caseLine(link, plain) {
+  const year = link.year ? String(link.year) : "";
+  if (plain) return year ? `A Supreme Court judgment, decided ${year}` : "A Supreme Court judgment";
+  return [shortCaseTitle(link.case_name), year].filter(Boolean).join(" · ");
+}
+
+function ClaimEvidence({ claim, plain }) {
+  const links = (claim.evidence || []).slice(0, 3);
+  const reason = claim.reason !== "reported_from_other_case" && CLAIM_REASONS[claim.reason];
+  return (
+    <>
+      {claim.label === "no-source" && (
+        <p>The answer gives no source for this sentence. It reads as framing or general advice, so it was not matched.</p>
+      )}
+      {reason && <p>{reason()}</p>}
+      {links.map((link) => (
+        <div key={link.case_name} className="claim-evidence">
+          <p className="claim-evidence-case">
+            {caseLine(link, plain)}
+            {links.length > 1 && <span className="claim-evidence-label"> — {LINK_WORDS[link.label]}</span>}
+          </p>
+          {link.attributed_to && <p>{CLAIM_REASONS.reported_from_other_case(link.attributed_to)}</p>}
+          {link.excerpt && (
+            <blockquote className="cite-preview-passage">
+              <span className="cite-preview-label">Closest passage</span>
+              {link.excerpt}
+            </blockquote>
+          )}
+        </div>
+      ))}
+      <p className="claim-caveat">
+        Checked by matching words against the passages this answer was built from, not by a lawyer.
+      </p>
+    </>
+  );
+}
+
+function ClaimMarker({ claim, number, plain }) {
+  const words = CLAIM_LABELS[claim.label];
+  return (
+    <Popover
+      inline
+      openOnHover
+      className="claim-mark-host"
+      triggerClassName={`claim-mark claim-mark-${claim.label}`}
+      triggerLabel={`Statement ${number}: ${words.sr}. Show details`}
+      triggerContent={<ClaimGlyph label={claim.label} />}
+      title={words.word}
+    >
+      <ClaimEvidence claim={claim} plain={plain} />
+    </Popover>
+  );
+}
+
+/** "7 of 9 statements backed by a passage · 2 general statements", then the one-line legend. */
+export function ClaimSummary({ response }) {
+  const claims = visibleClaims(response);
+  const text = claimSummaryText(response?.claim_support?.summary);
+  if (!claims.length || !text) return null;
+  return (
+    <div className="claim-summary">
+      <p className="claim-summary-count">{text}</p>
+      <p className="claim-legend">
+        <span className="visually-hidden">Marks after each statement: </span>
+        {CLAIM_ORDER.map((label) => (
+          <span key={label} className="claim-legend-item">
+            <span className={`claim-mark claim-mark-${label} claim-mark-static`}>
+              <ClaimGlyph label={label} />
+            </span>
+            {CLAIM_LABELS[label].legend}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
 /* ── Q4 Answer: Literata, citations marked, "Show full answer" ──────────────────────────── */
 
-export function AnswerText({ text, response, idPrefix, onGoToSource, collapsible = true, className = "" }) {
+export function AnswerText({
+  text,
+  response,
+  idPrefix,
+  onGoToSource,
+  collapsible = true,
+  className = "",
+  plain = false,
+  showClaimSummary = true,
+}) {
   const [expanded, setExpanded] = useState(false);
   const moreRef = useRef(null);
   const mentions = useMemo(
     () => (Array.isArray(response?.citation_mentions) ? response.citation_mentions : []),
     [response]
   );
+  const claims = useMemo(() => visibleClaims(response), [response]);
   const details = useMemo(() => {
     const map = new Map();
     (response?.source_details || []).forEach((d) => d?.case_name && map.set(d.case_name, d));
@@ -586,6 +699,17 @@ export function AnswerText({ text, response, idPrefix, onGoToSource, collapsible
       h4: ({ node: _node, ...rest }) => <h4 {...rest} />,
       h5: ({ node: _node, ...rest }) => <h4 {...rest} />,
       h6: ({ node: _node, ...rest }) => <h4 {...rest} />,
+      // Claim support: <u data-claim> wraps a statement (styled only when nothing backs it), <small
+      // data-claim> is its marker (remarkClaims in utils/claimText.js).
+      u: ({ node: _node, children, ...props }) => {
+        const claim = claims[Number(props["data-claim"])];
+        return <span className={claim ? `claim claim-${claim.label}` : undefined}>{children}</span>;
+      },
+      small: ({ node: _node, ...props }) => {
+        const index = Number(props["data-claim"]);
+        const claim = claims[index];
+        return claim ? <ClaimMarker claim={claim} number={index + 1} plain={plain} /> : null;
+      },
       cite: ({ node: _node, children, ...props }) => {
         const index = Number(props["data-mention"]);
         const mention = mentions[index];
@@ -603,13 +727,17 @@ export function AnswerText({ text, response, idPrefix, onGoToSource, collapsible
         );
       },
     };
-  }, [mentions, details, idPrefix, onGoToSource]);
+  }, [mentions, details, idPrefix, onGoToSource, claims, plain]);
 
   const { head, tail } = collapsible ? splitAnswerBlocks(text) : { head: String(text || ""), tail: "" };
   const tailId = `${idPrefix}-rest`;
   // Only the first mention of each case is marked: the hidden rest knows what the first part marked.
-  const plugins = useMemo(() => [remarkCitations(mentions)], [mentions]);
-  const tailPlugins = useMemo(() => [remarkCitations(mentions, citedKeys(head, mentions))], [mentions, head]);
+  // Claims first: remarkClaims reads source positions, which remarkCitations does not keep.
+  const plugins = useMemo(() => [remarkClaims(head, claims), remarkCitations(mentions)], [head, claims, mentions]);
+  const tailPlugins = useMemo(
+    () => [remarkClaims(tail, claims), remarkCitations(mentions, citedKeys(head, mentions))],
+    [tail, claims, mentions, head]
+  );
 
   function toggle() {
     if (!expanded) {
@@ -646,6 +774,7 @@ export function AnswerText({ text, response, idPrefix, onGoToSource, collapsible
           </button>
         </>
       )}
+      {showClaimSummary && <ClaimSummary response={response} />}
     </div>
   );
 }
