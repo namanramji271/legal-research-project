@@ -158,3 +158,43 @@ export function highlightNotice(highlight, paragraphs, opinions = 1) {
   const tail = highlight.in_other_report ? " Part of it runs into text from the next case in the law report." : "";
   return { level: "notice", word: "Passage marked.", text: `The passage you followed is in ${where}.${tail}` };
 }
+
+// --- export (feat/judgment-reader P5): GET /judgments/export --------------------------------------
+
+export const EXPORT_FORMATS = ["docx", "txt"];
+export const EXPORT_MAX_KEYS = 300; // backend judgment_export.MAX_EXPORT_KEYS
+const EXPORT_DOC_ID = /^[A-Za-z0-9_]{1,64}$/;
+const EXPORT_KEY = /^[a-z0-9-]{1,20}$/;
+const NOT_EXPORTED = "other-report"; // text from the next case in the law report
+
+/** The blocks that can be chosen for download: every block but the next report's text. */
+export function isExportable(paragraph) {
+  return Boolean(paragraph) && paragraph.kind !== "other_report" && paragraph.key !== NOT_EXPORTED;
+}
+
+/**
+ * The export request path: the whole judgment (no keys) or the chosen blocks (an array of block
+ * keys, sent in the order given; the server puts them in the judgment's order). Null when there is
+ * nothing valid to ask for: a bad doc id or format, an empty or oversized choice, the next
+ * report's text, or a key twice.
+ */
+export function exportQuery({ docId, format = "docx", keys = null }) {
+  if (!EXPORT_DOC_ID.test(String(docId || "")) || !EXPORT_FORMATS.includes(format)) return null;
+  const params = new URLSearchParams({ doc_id: docId, format });
+  if (keys !== null && keys !== undefined) {
+    const list = [...keys].map((k) => String(k));
+    if (list.length === 0 || list.length > EXPORT_MAX_KEYS) return null;
+    if (new Set(list).size !== list.length) return null;
+    if (list.some((k) => k === NOT_EXPORTED || !EXPORT_KEY.test(k))) return null;
+    params.set("keys", list.join(","));
+  }
+  return `/judgments/export?${params.toString()}`;
+}
+
+/** The downloaded file's name, as the server's Content-Disposition gives it (which fetch cannot
+ * read across origins): "1983_2_690_698.docx", "1983_2_690_698_selected.txt". */
+export function exportFileName(docId, format, selected = false) {
+  const safe = String(docId || "").replace(/[^A-Za-z0-9_]/g, "") || "judgment";
+  const ext = EXPORT_FORMATS.includes(format) ? format : "docx";
+  return `${safe}${selected ? "_selected" : ""}.${ext}`;
+}

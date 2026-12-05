@@ -2,13 +2,15 @@ import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, us
 import { API_BASE, authFetch } from "../api.js";
 import { apiError, errorState } from "../apiErrors.js";
 import { pageTitle } from "../brand.js";
+import Icon from "../components/Icon.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import { SectionBadges } from "../components/ResultParts.jsx";
 import { ErrorNotice } from "../components/ServiceStatus.jsx";
 import StatusLine from "../components/StatusLine.jsx";
 import { prefersReducedMotion } from "../landing/motion.js";
 import {
-  blockLabel, copiedCitation, findMatches, pageLabel, highlightNotice, readerHash, readerHeader, readerQuery, segmentText, stepMatch,
+  blockLabel, copiedCitation, exportFileName, exportQuery, findMatches, isExportable, pageLabel, highlightNotice, readerHash,
+  readerHeader, readerQuery, segmentText, stepMatch,
 } from "../utils/reader.js";
 import "./judgmentReader.css";
 
@@ -29,6 +31,20 @@ function scrollToBlock(key, { toMark = false, instant = false } = {}) {
   const target = (toMark && el.querySelector(".jr-hl")) || el;
   target.scrollIntoView({ block: "start", behavior: instant || prefersReducedMotion() ? "auto" : "smooth" });
   el.focus({ preventScroll: true });
+}
+
+const FORMAT_NAMES = { docx: "Word", txt: "text" };
+
+/** Save a downloaded file (the blob way, as Search's case-file export does). */
+function saveBlob(blob, name) {
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 }
 
 async function copyText(text) {
@@ -63,6 +79,9 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
   const [current, setCurrent] = useState(-1);
   const [copied, setCopied] = useState("");
   const [copiedKey, setCopiedKey] = useState(null); // the button that says "Copied" for a moment
+  const [selected, setSelected] = useState(() => new Set()); // block keys chosen for "Download selected"
+  const [downloading, setDownloading] = useState(null); // "whole|docx", "selected|txt", ...
+  const [downloadError, setDownloadError] = useState(null); // {where: "whole"|"selected", error}
   const deferredQuery = useDeferredValue(query);
   const searchRef = useRef(null);
   const scrolledFor = useRef(null);
@@ -86,6 +105,12 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
 
   const data = state.data;
   const docId = data?.doc_id || linkDocId;
+
+  // Another judgment: nothing chosen, no old download error.
+  useEffect(() => {
+    setSelected(new Set());
+    setDownloadError(null);
+  }, [docId]);
 
   // A link by case name (Compare) becomes the doc_id link once the judgment is known.
   useEffect(() => {
@@ -151,6 +176,37 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
     setCopiedKey(ok ? buttonKey : null);
   }
 
+  function toggleSelected(key) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  /** Download the whole judgment (keys null) or the chosen blocks, in the judgment's order. */
+  async function download(format, keys = null) {
+    const where = keys ? "selected" : "whole";
+    const path = exportQuery({ docId, format, keys });
+    if (!path || downloading) return;
+    const name = exportFileName(docId, format, Boolean(keys));
+    setDownloading(`${where}|${format}`);
+    setDownloadError(null);
+    setCopied(`Preparing the ${FORMAT_NAMES[format]} file…`);
+    try {
+      const response = await authFetch(`${API_BASE}${path}`);
+      if (!response.ok) throw await apiError(response, "The download failed");
+      saveBlob(await response.blob(), name);
+      setCopied(`Downloaded ${name}`);
+    } catch (error) {
+      setDownloadError({ where, format, keys, error: errorState(error, "The download failed.") });
+      setCopied("");
+    } finally {
+      setDownloading(null);
+    }
+  }
+
   if (state.status === "loading") {
     return (
       <div className="jr-page">
@@ -180,6 +236,24 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
   const plain = role === "public";
   const wholeCitation = copiedCitation(data, null, role);
   const meta = [data.court, data.year ? `decided ${data.year}` : null].filter(Boolean).join(" · ");
+  const chosenKeys = paragraphs.filter((p) => selected.has(p.key) && isExportable(p)).map((p) => p.key);
+
+  const downloadButtons = (where, keys) =>
+    ["docx", "txt"].map((format) => (
+      <button key={format} type="button" className="result-action" onClick={() => download(format, keys)}>
+        <Icon name="download" />
+        {downloading === `${where}|${format}` ? "Preparing…" : format === "docx" ? "Word (.docx)" : "Text (.txt)"}
+      </button>
+    ));
+  const downloadErrorFor = (where) =>
+    downloadError?.where === where && (
+      <ErrorNotice
+        error={downloadError.error}
+        what="The download"
+        plain={plain}
+        onRetry={() => download(downloadError.format, downloadError.keys)}
+      />
+    );
 
   return (
     <div className="jr-page">
@@ -200,6 +274,16 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
       </div>
       {header.note && <p className="jr-public-note">{header.note}</p>}
       <SectionBadges equivalents={data.bns_equivalents} ipcSections={data.ipc_sections} onOpenSection={onOpenSection} />
+
+      <div className="jr-download" role="group" aria-labelledby="jr-download-label" aria-describedby="jr-download-hint">
+        <span id="jr-download-label" className="jr-download-label">Download the judgment</span>
+        {downloadButtons("whole", null)}
+        <span id="jr-download-hint" className="jr-download-hint">
+          Or tick “Select” beside passages to download only those.
+          {data.has_other_report && " Text from the next case in the law report is left out."}
+        </span>
+      </div>
+      {downloadErrorFor("whole")}
 
       {data.headnote && (
         <details className="jr-headnote">
@@ -289,6 +373,13 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
                     </a>
                   )}
                   {pageLabel(p) && <span className="jr-page-no">{pageLabel(p)}</span>}
+                  {isExportable(p) && (
+                    <label className="jr-pick">
+                      <input type="checkbox" checked={selected.has(p.key)} onChange={() => toggleSelected(p.key)} />
+                      <span>Select</span>
+                      <span className="visually-hidden"> {label || "the opening of the judgment"} for download</span>
+                    </label>
+                  )}
                 </div>
                 <div className="jr-body">
                   <p className="jr-para">
@@ -321,6 +412,20 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
           );
         })}
       </article>
+
+      {chosenKeys.length > 0 && (
+        <div className="jr-selbar" role="region" aria-label="Selected passages">
+          <span className="jr-selbar-count">
+            {chosenKeys.length} {chosenKeys.length === 1 ? "passage" : "passages"} selected
+          </span>
+          <span className="jr-selbar-label">Download selected:</span>
+          {downloadButtons("selected", chosenKeys)}
+          <button type="button" className="result-action" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </button>
+          {downloadErrorFor("selected")}
+        </div>
+      )}
 
       <p className="visually-hidden" role="status" aria-live="polite">{copied}</p>
       <footer className="jr-foot">

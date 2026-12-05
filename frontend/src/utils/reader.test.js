@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   CASE_NAME_MAX_CHARS, EXCERPT_MAX_CHARS, PAGE_MAX_SPAN, docIdOfChunk, readerLinkFor, blockLabel, copiedCitation, pageLabel, findMatches, highlightNotice, parseReaderHash, readerHash,
-  readerHeader, readerQuery, segmentText, stepMatch, toUtf16Index,
+  readerHeader, readerQuery, segmentText, stepMatch, toUtf16Index, EXPORT_MAX_KEYS, exportFileName, exportQuery, isExportable,
 } from "./reader.js";
 
 const ABID = {
@@ -217,4 +217,46 @@ test("by-name links: empty or too long names are not reader links", () => {
   assert.equal(parseReaderHash("#/judgment/by-name"), null);
   assert.equal(parseReaderHash("#/judgment/by-name?case=%20"), null);
   assert.equal(parseReaderHash(`#/judgment/by-name?case=${"A".repeat(CASE_NAME_MAX_CHARS + 1)}`), null);
+});
+
+test("export: the whole judgment, each format", () => {
+  assert.equal(exportQuery({ docId: "1983_2_690_698", format: "docx" }), "/judgments/export?doc_id=1983_2_690_698&format=docx");
+  assert.equal(exportQuery({ docId: "S_2003_3_528_537", format: "txt" }), "/judgments/export?doc_id=S_2003_3_528_537&format=txt");
+  assert.equal(exportQuery({ docId: "1983_2_690_698" }), "/judgments/export?doc_id=1983_2_690_698&format=docx");
+});
+
+test("export: chosen blocks", () => {
+  const path = exportQuery({ docId: "1983_2_690_698", format: "txt", keys: ["para-3", "para-4", "op2-para-1", "intro"] });
+  assert.equal(path, "/judgments/export?doc_id=1983_2_690_698&format=txt&keys=para-3%2Cpara-4%2Cop2-para-1%2Cintro");
+  const params = new URLSearchParams(path.split("?")[1]);
+  assert.equal(params.get("keys"), "para-3,para-4,op2-para-1,intro");
+  assert.equal(new URLSearchParams(exportQuery({ docId: "1952_1_567_572", keys: new Set(["part-2"]) }).split("?")[1]).get("keys"), "part-2");
+});
+
+test("export: nothing valid to ask for gives null", () => {
+  assert.equal(exportQuery({ docId: "1983_2_690_698", format: "pdf" }), null);
+  assert.equal(exportQuery({ docId: "../etc", format: "txt" }), null);
+  assert.equal(exportQuery({ docId: "", format: "txt" }), null);
+  assert.equal(exportQuery({ docId: "1983_2_690_698", keys: [] }), null);
+  assert.equal(exportQuery({ docId: "1983_2_690_698", keys: ["para-1", "other-report"] }), null);
+  assert.equal(exportQuery({ docId: "1983_2_690_698", keys: ["para-1", "para-1"] }), null);
+  assert.equal(exportQuery({ docId: "1983_2_690_698", keys: ["para-1,para-2"] }), null);
+  assert.equal(exportQuery({ docId: "1983_2_690_698", keys: ["<b>"] }), null);
+  const many = Array.from({ length: EXPORT_MAX_KEYS + 1 }, (_, i) => `para-${i + 1}`);
+  assert.equal(exportQuery({ docId: "1983_2_690_698", keys: many }), null);
+  assert.ok(exportQuery({ docId: "1983_2_690_698", keys: many.slice(0, EXPORT_MAX_KEYS) }));
+});
+
+test("export: file names match the server's", () => {
+  assert.equal(exportFileName("1983_2_690_698", "docx"), "1983_2_690_698.docx");
+  assert.equal(exportFileName("1983_2_690_698", "txt", true), "1983_2_690_698_selected.txt");
+  assert.equal(exportFileName("../a b", "txt"), "ab.txt");
+  assert.equal(exportFileName("", "exe"), "judgment.docx");
+});
+
+test("export: the next report's text cannot be chosen", () => {
+  assert.equal(isExportable(PARA_3), true);
+  assert.equal(isExportable({ key: "intro", kind: "intro" }), true);
+  assert.equal(isExportable({ key: "other-report", kind: "other_report" }), false);
+  assert.equal(isExportable(null), false);
 });
