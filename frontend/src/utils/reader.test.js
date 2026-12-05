@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  EXCERPT_MAX_CHARS, blockLabel, copiedCitation, findMatches, highlightNotice, parseReaderHash, readerHash,
+  EXCERPT_MAX_CHARS, PAGE_MAX_SPAN, blockLabel, copiedCitation, pageLabel, findMatches, highlightNotice, parseReaderHash, readerHash,
   readerHeader, readerQuery, segmentText, stepMatch, toUtf16Index,
 } from "./reader.js";
 
@@ -160,4 +160,22 @@ test("highlight notice: where the passage is, and the next report's text", () =>
   assert.equal(opening.text, "The passage you followed is in the opening of the judgment.");
   assert.equal(highlightNotice({ found: false, reason: "text_not_found", ranges: [] }, PARAS).word, "Passage not found.");
   assert.equal(highlightNotice(null, PARAS), null);
+});
+
+test("page beside a block: exact or two pages, nothing for a wide range (the pinpoint rule)", () => {
+  assert.equal(PAGE_MAX_SPAN, 2);
+  assert.equal(pageLabel({ page_from: 571, page_to: 571 }), "p. 571");
+  assert.equal(pageLabel({ page_from: 571, page_to: null }), "p. 571");
+  assert.equal(pageLabel({ page_from: 571, page_to: 572 }), "pp. 571–572");
+  assert.equal(pageLabel({ page_from: 571, page_to: 573 }), "");
+  assert.equal(pageLabel({ page_from: 690, page_to: 698 }), "");
+  assert.equal(pageLabel({ page_from: null, page_to: null }), "");
+});
+
+test("copied citation for a part with a wide page range is the citation alone", () => {
+  const mithu = { case_name: "MITHU, ETC., ETC. versus STATE OF PUNJAB ETC. ETC. [1983] 2 S.C.R. 690", citation: "[1983] 2 S.C.R. 690" };
+  const part = { key: "part-1", kind: "part", label: "part 1", page_from: 690, page_to: 698, pinpoint: "[1983] 2 S.C.R. 690" };
+  assert.equal(copiedCitation(mithu, part, "lawyer"), "Mithu v. State of Punjab, [1983] 2 S.C.R. 690");
+  assert.equal(copiedCitation(mithu, part, "public"), "[1983] 2 S.C.R. 690");
+  assert.equal(pageLabel(part), "");
 });

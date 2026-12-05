@@ -697,11 +697,17 @@ def display_ranges(split: SplitJudgment, raw_from: int, raw_to: int) -> list[dic
 # --- pinpoints ---------------------------------------------------------------------------------
 
 
+# A part or intro's page goes into its pinpoint only when it spans at most this many pages.
+PINPOINT_MAX_PAGES = 2
+
+
 def pinpoint(citation: str, paragraph: Paragraph, opinions: int = 1) -> str | None:
     """"[1983] 2 S.C.R. 690, para 12" for the court's numbers ("paras 8-9" where OCR lost one,
     "opinion 2, para 3" in a judgment with separate opinions); "[1952] 1 S.C.R. 567, at 571" for
-    a generated part or intro when its page is known ("at 571-572" when only a range is known);
-    otherwise the citation alone. None for text from another report: it is not this judgment."""
+    a generated part or intro when its page is known ("at 571-572" when it spans two pages);
+    otherwise the citation alone, also when the page is only known as a wider range (the page
+    headers are missing there, so "at 690-698" would say little). The reader shows a page on the
+    same rule. None for text from another report: it is not this judgment."""
     citation = (citation or "").strip()
     if paragraph.kind == "other_report":
         return None
@@ -709,9 +715,12 @@ def pinpoint(citation: str, paragraph: Paragraph, opinions: int = 1) -> str | No
         opinion = f"opinion {paragraph.opinion}, " if opinions > 1 else ""
         return f"{citation}, {opinion}{paragraph.label}"
     if paragraph.page_from is not None:
-        if paragraph.page_to is not None and paragraph.page_to != paragraph.page_from:
-            return f"{citation}, at {paragraph.page_from}–{paragraph.page_to}"
-        return f"{citation}, at {paragraph.page_from}"
+        page_to = paragraph.page_to if paragraph.page_to is not None else paragraph.page_from
+        span = page_to - paragraph.page_from + 1
+        if span == 1:
+            return f"{citation}, at {paragraph.page_from}"
+        if span <= PINPOINT_MAX_PAGES:
+            return f"{citation}, at {paragraph.page_from}–{page_to}"
     return citation
 
 

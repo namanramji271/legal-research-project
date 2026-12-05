@@ -391,6 +391,11 @@ def _para(**fields) -> jr.Paragraph:
     (_para(kind="part", label="part 4", page_from=571, page_to=571), 1, "[1983] 2 S.C.R. 690, at 571"),
     (_para(kind="part", label="part 4", page_from=571, page_to=572), 1, "[1983] 2 S.C.R. 690, at 571–572"),
     (_para(kind="part", label="part 4"), 1, "[1983] 2 S.C.R. 690"),
+    # a wider range (page headers missing): the citation alone, as the reader shows no page
+    (_para(kind="part", label="part 4", page_from=571, page_to=573), 1, "[1983] 2 S.C.R. 690"),
+    (_para(kind="part", label="part 1", page_from=690, page_to=698), 1, "[1983] 2 S.C.R. 690"),
+    (_para(kind="intro", label="", page_from=690, page_to=698), 1, "[1983] 2 S.C.R. 690"),
+    (_para(kind="intro", label="", page_from=690, page_to=None), 1, "[1983] 2 S.C.R. 690, at 690"),
     (_para(kind="intro", label="", page_from=690, page_to=690), 1, "[1983] 2 S.C.R. 690, at 690"),
 ])
 def test_pinpoint(paragraph, opinions, expected):

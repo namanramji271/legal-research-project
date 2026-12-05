@@ -8,23 +8,14 @@ import { ErrorNotice } from "../components/ServiceStatus.jsx";
 import StatusLine from "../components/StatusLine.jsx";
 import { prefersReducedMotion } from "../landing/motion.js";
 import {
-  blockLabel, copiedCitation, findMatches, highlightNotice, readerHash, readerHeader, readerQuery, segmentText, stepMatch,
+  blockLabel, copiedCitation, findMatches, pageLabel, highlightNotice, readerHash, readerHeader, readerQuery, segmentText, stepMatch,
 } from "../utils/reader.js";
 import "./judgmentReader.css";
 
 const OTHER_REPORT_NOTE = "The text below seems to be from the next case in the law report, not this judgment.";
 const PARA_1_NOTE = "Paragraph 1 is not marked in this text.";
 const PARTS_NOTE =
-  "The court’s paragraph numbers are not marked in this text, so LexBridge splits it into parts. Part numbers are ours, not the court’s; a copied citation gives the pages instead.";
-
-/** "p. 571" or "pp. 571–572"; nothing when the block's page is only known as a wide range (the
- * page headers are missing from that part of the text), which would just repeat on every block. */
-function pageText(p) {
-  if (!p.page_from) return "";
-  const to = p.page_to || p.page_from;
-  if (to === p.page_from) return `p. ${p.page_from}`;
-  return to - p.page_from === 1 ? `pp. ${p.page_from}–${to}` : "";
-}
+  "The court’s paragraph numbers are not marked in this text, so LexBridge splits it into parts. Part numbers are ours, not the court’s, so a copied citation gives the page where it is known, or else the citation alone.";
 
 function blockId(key) {
   return `jr-${key}`;
@@ -288,7 +279,7 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
                       {label}
                     </a>
                   )}
-                  {pageText(p) && <span className="jr-page-no">{pageText(p)}</span>}
+                  {pageLabel(p) && <span className="jr-page-no">{pageLabel(p)}</span>}
                 </div>
                 <div className="jr-body">
                   <p className="jr-para">

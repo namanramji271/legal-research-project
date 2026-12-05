@@ -27,6 +27,19 @@ export function copiedCitation(judgment, paragraph, role) {
   return title ? `${title}, ${pinpoint}` : pinpoint;
 }
 
+// A block's page is shown (and goes into its pinpoint, backend judgment_reader.pinpoint) only when
+// it spans at most this many pages; a wider range means the page headers are missing there.
+export const PAGE_MAX_SPAN = 2;
+
+/** "p. 571" or "pp. 571–572" beside a block; "" when its page is unknown or only a wide range. */
+export function pageLabel(paragraph) {
+  const from = paragraph?.page_from;
+  if (!from) return "";
+  const to = paragraph.page_to || from;
+  if (to === from) return `p. ${from}`;
+  return to - from + 1 <= PAGE_MAX_SPAN ? `pp. ${from}–${to}` : "";
+}
+
 /** What the header shows. Public: no party names, with a note that the names are in the text. */
 export function readerHeader(judgment, role) {
   const year = judgment?.year || null;
