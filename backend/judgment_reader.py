@@ -768,6 +768,61 @@ def _chunk_texts(chunks_path: str) -> dict[str, tuple[str, str]]:
     return {c["chunk_id"]: (c["doc_id"], c["text"]) for c in read_chunks(Path(chunks_path))}
 
 
+# --- from_other_report: a display-only flag on /search results and /ask source_details ----------
+
+# A chunk is "from another case" when at least this share of its text lies in the other_report
+# block. On corpus v2: 10 chunks (2001_3_409_423_c004-c011, S_2003_3_528_537_c006 at 94%,
+# 1960_3_427_431_c002 at 55%); 4 more only touch it (7-42%) and stay False; the reader still says
+# when a highlight reaches into that text.
+OTHER_REPORT_SHARE = 0.5
+_CHUNK_ID = re.compile(r"^(?P<doc>[A-Za-z0-9_]+)_c\d{3,}$")
+_in_other_report: dict[tuple[str, str], bool] = {}
+
+
+def doc_id_of(chunk_id: str | None) -> str | None:
+    """"2001_3_409_423_c004" -> "2001_3_409_423"; None for anything else."""
+    match = _CHUNK_ID.match(chunk_id or "")
+    return match.group("doc") if match else None
+
+
+@lru_cache(maxsize=None)
+def _other_report_from(judgments_path: str, doc_id: str) -> int | None:
+    """Where the next report's text starts in this judgment, or None (about 3 ms a judgment; only
+    the few with such text are then split)."""
+    record = _record_by_doc_id(doc_id)
+    if record is None:
+        return None
+    raw = record.get("full_text") or ""
+    lines, _ = _lines(raw)
+    return _other_report_start(raw, lines, record.get("title") or "")
+
+
+def from_other_report(chunk_id: str | None, chunk_text: str | None) -> bool:
+    """True when this retrieved chunk is mostly text from the next case in the law report (see
+    OTHER_REPORT_SHARE). Display only: never part of a prompt, cache key or claim label. False on
+    corpus v1, for an unknown chunk, or when the corpus cannot be read."""
+    doc_id = doc_id_of(chunk_id)
+    if not doc_id or not chunk_text:
+        return False
+    try:
+        if config.corpus_paths().version != "v2":
+            return False
+        path = str(_judgments_path())
+        if _other_report_from(path, doc_id) is None:
+            return False
+        key = (path, chunk_id)
+        if key not in _in_other_report:
+            record, split, normalised = _parsed(path, doc_id)  # the cached split
+            start = split.other_report_from
+            span = locate_text(record.get("full_text") or "", chunk_text, normalised)
+            inside = bool(span and start is not None and span[1] > start
+                          and (span[1] - max(span[0], start)) / max(span[1] - span[0], 1) >= OTHER_REPORT_SHARE)
+            _in_other_report[key] = inside
+        return _in_other_report[key]
+    except (OSError, KeyError, ValueError):
+        return False
+
+
 def _highlight(record: dict[str, Any], split: SplitJudgment, normalised: tuple[str, list[int]],
                chunk_id: str | None, excerpt: str | None) -> dict[str, Any]:
     """Where a chunk (or a claim excerpt inside it, or an excerpt alone) is in the judgment."""

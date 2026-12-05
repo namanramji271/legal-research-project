@@ -26,6 +26,7 @@ from api_limits import gemini_limits
 from auth import CurrentUser, get_current_user
 from decision_year import years_by_case
 from mapping import bns_equivalents
+from judgment_reader import from_other_report
 from query_translation import prompt_note, translate_query
 from search import retrieve_cases
 from eval.refusal_patterns import is_insufficient_context
@@ -639,8 +640,10 @@ def source_details(chunks: list[dict]) -> list[dict]:
                         "bns_equivalents": bns_equivalents(sections),
                         "court": chunk.get("court") or "", "year": years.get(name, chunk.get("year")),
                         "passage": (chunk.get("snippet") or "")[:PASSAGE_MAX_CHARS],
-                        # additive (feat/judgment-reader): open the judgment reader at this chunk
-                        "chunk_id": chunk.get("chunk_id")})
+                        # additive (feat/judgment-reader): open the judgment reader at this chunk,
+                        # and whether the chunk is text from the next case in the law report
+                        "chunk_id": chunk.get("chunk_id"),
+                        "from_other_report": from_other_report(chunk.get("chunk_id"), chunk.get("chunk_text"))})
     return details
 
 

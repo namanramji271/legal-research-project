@@ -76,7 +76,7 @@ def _corpus_records() -> tuple[dict[str, Any], ...] | None:
             if line.strip():
                 record = json.loads(line)
                 records.append({k: record.get(k) for k in
-                                ("case_name", "title", "year", "decision_date", "ipc_sections")})
+                                ("doc_id", "case_name", "title", "year", "decision_date", "ipc_sections")})
     return tuple(records)
 
 
@@ -114,6 +114,7 @@ def cases_for_ipc(section: str, records=None) -> dict[str, Any] | None:
             "decision_date": r.get("decision_date"),
             "ipc_sections": list(r.get("ipc_sections") or []),
             "search_query": f"{r.get('title') or r['case_name']} section {key} IPC",
+            "doc_id": r.get("doc_id"),  # additive (feat/judgment-reader): open the judgment reader
         } for r in hits[:TOP_CASES]],
     }
 

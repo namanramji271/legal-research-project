@@ -79,17 +79,21 @@ def corpus(tmp_path, monkeypatch):
         _chunk(numbered, 1, "4. Paragraph 4 on the right of private defence. " + BODY),
         _chunk(next_report, 0, "4. Paragraph 4 of this judgment. " + BODY + "B.K.M Appeal dismissed. M.N. DAMANI v. S.K. SINHA"),
         _chunk(next_report, 1, "S.K. SINHA AND ORS. MAY 2, 2001"),
+        _chunk(next_report, 4, "M.N. DAMANI v. S.K. SINHA AND ORS. MAY 2, 2001 [D.P. MOHAPATRA AND SHIVARAJ V. PATIL, JJ.] "
+                               "Code of Criminal Procedure, 1973-Section 482."),
     ]
     (tmp_path / "judgments.jsonl").write_text("\n".join(json.dumps(r) for r in records), encoding="utf-8")
     (tmp_path / "chunks.jsonl").write_text("\n".join(json.dumps(c) for c in chunks), encoding="utf-8")
     paths = dataclasses.replace(config.corpus_paths("v2", "exclude"), judgments=tmp_path / "judgments.jsonl",
                                 chunks=tmp_path / "chunks.jsonl")
     monkeypatch.setattr(config, "corpus_paths", lambda *a, **k: paths)
-    for cached in (documents._load_judgments_index_for, jr._parsed, jr._chunk_texts):
+    for cached in (documents._load_judgments_index_for, jr._parsed, jr._chunk_texts, jr._other_report_from):
         cached.cache_clear()
+    jr._in_other_report.clear()
     yield tmp_path
-    for cached in (documents._load_judgments_index_for, jr._parsed, jr._chunk_texts):
+    for cached in (documents._load_judgments_index_for, jr._parsed, jr._chunk_texts, jr._other_report_from):
         cached.cache_clear()
+    jr._in_other_report.clear()
 
 
 @pytest.fixture(autouse=True)
@@ -252,3 +256,90 @@ def test_reading_writes_nothing_to_the_corpus(client, corpus):
     after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in corpus.glob("*.jsonl")}
     assert before == after
     assert sorted(p.name for p in corpus.iterdir()) == ["chunks.jsonl", "judgments.jsonl", "users_test.db"]
+
+
+# --- from_other_report (P4): display-only flag on /search results and /ask source_details -------
+
+RAJU_TAIL = "M.N. DAMANI v. S.K. SINHA AND ORS. MAY 2, 2001 [D.P. MOHAPATRA AND SHIVARAJ V. PATIL, JJ.] Code of Criminal Procedure, 1973-Section 482."
+RAJU_OWN = "4. Paragraph 4 of this judgment. " + " ".join(BODY.split()) + " B.K.M Appeal dismissed. M.N. DAMANI v. S.K. SINHA"
+
+
+def test_from_other_report_chunk_in_the_next_reports_text(corpus):
+    assert jr.doc_id_of("2001_3_409_423_c004") == "2001_3_409_423"
+    assert jr.doc_id_of("S_2003_3_528_537_c006") == "S_2003_3_528_537"
+    assert jr.from_other_report("2001_3_409_423_c004", RAJU_TAIL) is True
+    # mostly the judgment's own text, touching the next report at its end: not flagged
+    assert jr.from_other_report("2001_3_409_423_c000", RAJU_OWN) is False
+    assert jr.from_other_report("1990_1_12_20_c000", "2. Paragraph 2 on the right of private defence.") is False
+
+
+@pytest.mark.parametrize("chunk_id, text", [
+    (None, RAJU_TAIL), ("", RAJU_TAIL), ("2001_3_409_423_c004", None), ("not a chunk id", RAJU_TAIL),
+    ("1999_1_1_2_c000", RAJU_TAIL),  # no such judgment
+    ("2001_3_409_423_c004", "words that are not in the judgment at all"),
+])
+def test_from_other_report_is_false_when_unknown(corpus, chunk_id, text):
+    assert jr.from_other_report(chunk_id, text) is False
+
+
+def test_from_other_report_is_false_on_v1_and_without_a_corpus(corpus, monkeypatch, tmp_path):
+    v1 = dataclasses.replace(config.corpus_paths(), version="v1")
+    monkeypatch.setattr(config, "corpus_paths", lambda *a, **k: v1)
+    assert jr.from_other_report("2001_3_409_423_c004", RAJU_TAIL) is False
+    missing = dataclasses.replace(v1, version="v2", judgments=tmp_path / "missing.jsonl")
+    monkeypatch.setattr(config, "corpus_paths", lambda *a, **k: missing)
+    documents._load_judgments_index_for.cache_clear()
+    assert jr.from_other_report("2001_3_409_423_c004", RAJU_TAIL) is False
+
+
+def test_source_details_and_search_carry_the_flag(corpus, monkeypatch):
+    import search
+
+    chunks = [
+        {"case_name": "RAJU versus STATE OF HARYANA [2001] 3 S.C.R. 409", "court": "Supreme Court of India",
+         "year": 2001, "ipc_sections": ["302"], "snippet": RAJU_TAIL[:200], "chunk_text": RAJU_TAIL,
+         "chunk_id": "2001_3_409_423_c004", "score": 9.0},
+        {"case_name": "ABID versus STATE OF U. P. [1990] 1 S.C.R. 12", "court": "Supreme Court of India",
+         "year": 1990, "ipc_sections": ["302"], "snippet": "Paragraph 2", "chunk_id": "1990_1_12_20_c000",
+         "chunk_text": "2. Paragraph 2 on the right of private defence.", "score": 5.0},
+    ]
+    details = qa.source_details(chunks)
+    assert [(d["chunk_id"], d["from_other_report"]) for d in details] == [
+        ("2001_3_409_423_c004", True), ("1990_1_12_20_c000", False)]
+    monkeypatch.setattr(search, "retrieve_cases", lambda q, n: [dict(c) for c in chunks])
+    monkeypatch.setattr(search, "bm25_search", lambda q, n_results: [])
+    monkeypatch.setattr(search, "search_judgments", lambda q, n: [])
+    results = search.search(q="cheque complaint", n_results=5, user=None)
+    assert [(r["chunk_id"], r["from_other_report"]) for r in results] == [
+        ("2001_3_409_423_c004", True), ("1990_1_12_20_c000", False)]
+    assert all("chunk_text" not in r for r in results)
+
+
+def test_build_prompt_ignores_the_flag(corpus):
+    chunks = [{"case_name": "RAJU versus STATE OF HARYANA [2001] 3 S.C.R. 409", "court": "SC", "year": 2001,
+               "ipc_sections": ["302"], "snippet": RAJU_TAIL, "chunk_text": RAJU_TAIL, "chunk_id": "2001_3_409_423_c004"}]
+    flagged = [dict(c, from_other_report=True) for c in chunks]
+    for mode in ("full", "snippet"):
+        assert qa.build_prompt("q?", flagged, context_mode=mode).encode() == qa.build_prompt("q?", chunks, context_mode=mode).encode()
+
+
+REAL_JUDGMENTS = BACKEND_DIR / "data" / "corpora" / "v2" / "judgments.jsonl"
+REAL_CHUNKS = BACKEND_DIR / "data" / "corpora" / "v2" / "chunks.jsonl"
+
+
+@pytest.mark.skipif(not (REAL_JUDGMENTS.exists() and REAL_CHUNKS.exists()), reason="corpus v2 is not on this machine")
+@pytest.mark.parametrize("chunk_id, expected", [
+    ("2001_3_409_423_c004", True),   # M.N. Damani v. S.K. Sinha, printed after Raju in the report
+    ("2001_3_409_423_c001", False),  # Raju's own text
+    ("2001_3_409_423_c003", False),  # mostly Raju (17% in the next report)
+    ("S_2003_3_528_537_c006", True),
+])
+def test_from_other_report_on_the_real_corpus(monkeypatch, chunk_id, expected):
+    """Read-only, through the app's loaders (config.corpus_paths, documents, corpus.v2_records)."""
+    real = config.corpus_paths("v2", "exclude")
+    monkeypatch.setattr(config, "corpus_paths", lambda *a, **k: real)
+    for cached in (documents._load_judgments_index_for, jr._parsed, jr._chunk_texts, jr._other_report_from):
+        cached.cache_clear()
+    jr._in_other_report.clear()
+    text = jr._chunk_texts(str(real.chunks))[chunk_id][1]
+    assert jr.from_other_report(chunk_id, text) is expected

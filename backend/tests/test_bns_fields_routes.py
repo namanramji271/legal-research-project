@@ -23,7 +23,8 @@ ABID = "ABID versus STATE OF U. P. [1990] 1 S.C.R. 12"
 KEHAR = "KEHAR SINGH AND ORS versus STATE (DELHI ADMN.) [1988] SUPP. 2 S.C.R. 24"
 SEARCH_OLD_KEYS = {"case_name", "court", "year", "ipc_sections", "snippet",
                    "matched_methods", "matched_terms", "relevance_label"}
-SOURCE_DETAIL_KEYS = {"case_name", "ipc_sections", "bns_equivalents", "court", "year", "passage", "chunk_id"}
+SOURCE_DETAIL_KEYS = {"case_name", "ipc_sections", "bns_equivalents", "court", "year", "passage", "chunk_id",
+                      "from_other_report"}
 ASK_OLD_KEYS = {"answer", "verified", "sources_used", "unverified_citations", "cited_via_sources",
                 "retrieved_sources", "translations"}
 
@@ -46,7 +47,7 @@ def test_search_adds_bns_equivalents_and_keeps_old_fields(two_cases: None) -> No
     results = search.search(q="private defence", n_results=5, user=None)
     assert isinstance(results, list) and len(results) == 2
     for result in results:
-        assert set(result) == SEARCH_OLD_KEYS | {"bns_equivalents", "chunk_id"}
+        assert set(result) == SEARCH_OLD_KEYS | {"bns_equivalents", "chunk_id", "from_other_report"}
     first, second = results
     assert (first["chunk_id"], second["chunk_id"]) == ("doc_ABID_c000", "doc_KEHA_c000")
     assert [(e["ipc"], e["bns"], e["changed"]) for e in first["bns_equivalents"]] == [
@@ -61,7 +62,7 @@ def test_search_fallback_path_also_has_bns_equivalents(two_cases: None, monkeypa
 
     monkeypatch.setattr(search, "bm25_search", broken)
     results = search.search(q="private defence", n_results=5, user=None)
-    assert all(set(r) == SEARCH_OLD_KEYS | {"bns_equivalents", "chunk_id"} for r in results)
+    assert all(set(r) == SEARCH_OLD_KEYS | {"bns_equivalents", "chunk_id", "from_other_report"} for r in results)
     assert results[0]["bns_equivalents"][0]["bns"] == "103(1)"
 
 
