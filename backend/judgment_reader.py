@@ -24,7 +24,14 @@ import bisect
 import difflib
 import re
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+import config
+from auth import CurrentUser, get_current_user
 
 SPLITTER_VERSION = "paras_v1"
 
@@ -706,3 +713,146 @@ def pinpoint(citation: str, paragraph: Paragraph, opinions: int = 1) -> str | No
             return f"{citation}, at {paragraph.page_from}–{paragraph.page_to}"
         return f"{citation}, at {paragraph.page_from}"
     return citation
+
+
+# --- GET /judgments/read -----------------------------------------------------------------------
+
+router = APIRouter()
+
+ATTRIBUTION = "Source: Dattam Labs / AWS Open Data, CC-BY-4.0"
+# Same bound as an /ask question (qa.QUESTION_MAX_CHARS); claim excerpts are at most ~400 chars.
+EXCERPT_MAX_CHARS = 2000
+NOT_V2 = "The judgment reader covers the Supreme Court collection (corpus v2) only."
+GIVE_ONE = "Give either doc_id or case, not both."
+
+
+def _judgments_path() -> Path:
+    return config.corpus_paths().judgments
+
+
+def _record_by_doc_id(doc_id: str) -> dict[str, Any] | None:
+    import documents  # the app's loader (lazy: documents imports qa, which needs Gemini settings)
+
+    return next((r for r in documents._load_judgments_index().values() if r.get("doc_id") == doc_id), None)
+
+
+def _record_by_case(case_name: str) -> dict[str, Any] | None:
+    import documents
+
+    return documents.find_judgment_by_case_name(case_name.strip())
+
+
+@lru_cache(maxsize=64)
+def _parsed(judgments_path: str, doc_id: str) -> tuple[dict[str, Any], SplitJudgment, tuple[str, list[int]]]:
+    """The record, its paragraphs and its normalised text, once per judgment per process."""
+    record = _record_by_doc_id(doc_id)
+    if record is None:
+        raise KeyError(doc_id)
+    return record, split_judgment(record), normalise_with_offsets(record.get("full_text") or "")
+
+
+@lru_cache(maxsize=1)
+def _chunk_texts(chunks_path: str) -> dict[str, tuple[str, str]]:
+    """chunk_id -> (doc_id, text) for the active corpus's chunk file (read-only)."""
+    from corpus.v2_records import read_chunks
+
+    return {c["chunk_id"]: (c["doc_id"], c["text"]) for c in read_chunks(Path(chunks_path))}
+
+
+def _highlight(record: dict[str, Any], split: SplitJudgment, normalised: tuple[str, list[int]],
+               chunk_id: str | None, excerpt: str | None) -> dict[str, Any]:
+    """Where a chunk (or a claim excerpt inside it, or an excerpt alone) is in the judgment."""
+    raw = record.get("full_text") or ""
+    chunk_range, reason = None, None
+    if chunk_id:
+        entry = _chunk_texts(str(config.corpus_paths().chunks)).get(chunk_id)
+        if entry is None:
+            reason = "chunk_not_found"
+        elif entry[0] != record.get("doc_id"):
+            reason = "chunk_not_in_this_judgment"
+        else:
+            chunk_range = locate_text(raw, entry[1], normalised)
+            reason = None if chunk_range else "text_not_found"
+    found, source = chunk_range, "chunk" if chunk_range else None
+    if excerpt:
+        hit = locate_text(raw, excerpt, normalised, within=chunk_range) if chunk_range else None
+        hit = hit or locate_text(raw, excerpt, normalised)
+        if hit:
+            found, source, reason = hit, "excerpt", None
+        elif found is None:
+            reason = reason or "text_not_found"
+    if found is None:
+        return {"found": False, "source": None, "reason": reason, "ranges": [], "first_key": None,
+                "in_other_report": False, "only_other_report": False}
+    ranges = display_ranges(split, *found)
+    kinds = {p.key: p.kind for p in split.paragraphs}
+    other = [kinds[r["key"]] == "other_report" for r in ranges]
+    return {"found": bool(ranges), "source": source, "reason": None if ranges else "text_not_found",
+            "ranges": ranges, "first_key": ranges[0]["key"] if ranges else None,
+            "in_other_report": any(other), "only_other_report": bool(other) and all(other)}
+
+
+def reader_payload(record: dict[str, Any], split: SplitJudgment) -> dict[str, Any]:
+    """The read response without a highlight (also what exports are built from)."""
+    from decision_year import decision_year
+    from mapping import bns_equivalents
+
+    ipc = list(record.get("ipc_sections") or [])
+    citation = record.get("citation") or ""
+    return {
+        "splitter_version": split.splitter_version,
+        "doc_id": record.get("doc_id"),
+        "case_name": record.get("case_name"),
+        "title": record.get("title"),
+        "citation": citation,
+        "year": decision_year(record),
+        "court": record.get("court") or "",
+        "ipc_sections": ipc,
+        "bns_sections": list(record.get("bns_sections") or []),
+        "bns_equivalents": bns_equivalents(ipc),
+        "headnote": record.get("headnote") or "",
+        "numbering": split.numbering,
+        "opinions": split.opinions,
+        # False: the court numbers its paragraphs but "1." is not in this text (para 1 is in the
+        # opening block, which has no "para 1" pinpoint). None for judgments without numbering.
+        "para_1_marked": (split.first_number == 1) if split.numbering == "court" else None,
+        "has_other_report": split.other_report_from is not None,
+        "page_range": list(split.page_range) if split.page_range else None,
+        "paragraphs": [
+            {"key": p.key, "kind": p.kind, "n": p.n, "n_to": p.n_to, "opinion": p.opinion, "label": p.label,
+             "page_from": p.page_from, "page_to": p.page_to, "text": p.text,
+             "pinpoint": pinpoint(citation, p, split.opinions)}
+            for p in split.paragraphs
+        ],
+        "attribution": ATTRIBUTION,
+    }
+
+
+@router.get("/judgments/read")
+def read_judgment(
+    doc_id: str | None = Query(None, min_length=1, max_length=64),
+    case: str | None = Query(None, min_length=1, max_length=500, description="case_name, for older links"),
+    chunk_id: str | None = Query(None, min_length=1, max_length=80),
+    excerpt: str | None = Query(None, min_length=1, max_length=EXCERPT_MAX_CHARS),
+    user: CurrentUser = Depends(get_current_user),  # any signed-in role; no Gemini, so no Gemini limits
+) -> dict[str, Any]:
+    """The whole judgment as paragraphs, with an optional highlight from a chunk_id and/or a claim
+    excerpt. Display only: the corpus is read through the app's loaders and never written."""
+    if (doc_id is None) == (case is None):
+        raise HTTPException(status_code=422, detail=GIVE_ONE)
+    if config.corpus_paths().version != "v2":
+        raise HTTPException(status_code=404, detail=NOT_V2)
+    import documents
+
+    if case is not None:
+        record = _record_by_case(case)
+        doc_id = record.get("doc_id") if record else None
+    if not doc_id:
+        raise HTTPException(status_code=404, detail=documents.NO_SUCH_JUDGMENT)
+    try:
+        record, split, normalised = _parsed(str(_judgments_path()), doc_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=documents.NO_SUCH_JUDGMENT) from None
+    payload = reader_payload(record, split)
+    payload["highlight"] = _highlight(record, split, normalised, chunk_id, excerpt) if (chunk_id or excerpt) else None
+    return payload
