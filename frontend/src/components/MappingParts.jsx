@@ -1,13 +1,14 @@
 import { useId, useMemo, useRef, useState } from "react";
 import StatusLine from "./StatusLine.jsx";
 import { SectionChip } from "./SectionChip.jsx";
-import { SectionPlate } from "./ResultParts.jsx";
+import { ReaderLink, SectionPlate } from "./ResultParts.jsx";
 import { splitCaseName } from "../utils/caseName.js";
 import { baseNumber, coverageText } from "../landing/sectionLookup.js";
 import { collisionMap } from "../mappingData.js";
 import { CORPUS, OFFICIAL } from "../evidence.js";
 import { changeGroups, opText, sameWording } from "../diffText.js";
 import { prefersReducedMotion } from "../landing/motion.js";
+import { readerLinkFor } from "../utils/readerLink.js";
 
 // IPC <-> BNS page parts (preview D M1-M6; shape-plan 4.3). Every section number, pair and
 // collision comes from the API (/mapping/detail, /mapping/all); none is written here.
@@ -604,6 +605,11 @@ export function TopCases({ cases, onSearchCase }) {
               <span className="map-case-meta">
                 {item.year} · IPC {item.ipc_sections.join(", ")}
               </span>
+              <ReaderLink
+                className="map-case-read"
+                href={readerLinkFor({ docId: item.doc_id })}
+                aria-label={`Read the judgment: ${title}`}
+              />
             </li>
           );
         })}

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  EXCERPT_MAX_CHARS, PAGE_MAX_SPAN, blockLabel, copiedCitation, pageLabel, findMatches, highlightNotice, parseReaderHash, readerHash,
+  CASE_NAME_MAX_CHARS, EXCERPT_MAX_CHARS, PAGE_MAX_SPAN, docIdOfChunk, readerLinkFor, blockLabel, copiedCitation, pageLabel, findMatches, highlightNotice, parseReaderHash, readerHash,
   readerHeader, readerQuery, segmentText, stepMatch, toUtf16Index,
 } from "./reader.js";
 
@@ -13,9 +13,9 @@ const PARA_3 = { key: "para-3", kind: "court", n: 3, n_to: 3, opinion: 1, label:
 
 test("hash: the plain deep link", () => {
   assert.deepEqual(parseReaderHash("#/judgment/2015_7_268_290/para-12"),
-    { docId: "2015_7_268_290", key: "para-12", chunkId: null, excerpt: null });
+    { docId: "2015_7_268_290", caseName: null, key: "para-12", chunkId: null, excerpt: null });
   assert.deepEqual(parseReaderHash("#/judgment/S_2003_3_528_537"),
-    { docId: "S_2003_3_528_537", key: null, chunkId: null, excerpt: null });
+    { docId: "S_2003_3_528_537", caseName: null, key: null, chunkId: null, excerpt: null });
 });
 
 test("hash: every block key form, and unknown keys dropped", () => {
@@ -35,7 +35,7 @@ test("hash: not a reader link, or a bad doc id", () => {
 });
 
 test("hash: round trip with chunk and excerpt", () => {
-  const target = { docId: "2001_3_409_423", key: "para-4", chunkId: "2001_3_409_423_c005",
+  const target = { docId: "2001_3_409_423", caseName: null, key: "para-4", chunkId: "2001_3_409_423_c005",
     excerpt: "…the complaint & the cheque? 50% = ok #1…" };
   const hash = readerHash(target);
   assert.ok(hash.startsWith("#/judgment/2001_3_409_423/para-4?"));
@@ -178,4 +178,43 @@ test("copied citation for a part with a wide page range is the citation alone", 
   assert.equal(copiedCitation(mithu, part, "lawyer"), "Mithu v. State of Punjab, [1983] 2 S.C.R. 690");
   assert.equal(copiedCitation(mithu, part, "public"), "[1983] 2 S.C.R. 690");
   assert.equal(pageLabel(part), "");
+});
+
+test("doc id of a chunk id", () => {
+  assert.equal(docIdOfChunk("2001_3_409_423_c004"), "2001_3_409_423");
+  assert.equal(docIdOfChunk("S_2003_3_528_537_c006"), "S_2003_3_528_537");
+  assert.equal(docIdOfChunk("2022_16_743_854_c1030"), "2022_16_743_854");
+  for (const bad of [null, "", "2001_3_409_423", "2001_3_409_423_c4", "a b_c001", "x_c001/../y"]) {
+    assert.equal(docIdOfChunk(bad), null, String(bad));
+  }
+});
+
+test("entry links: Search / Ask sources, claim popover, IPC <-> BNS, Compare", () => {
+  // Search card and Ask source: doc id from the chunk, the chunk to highlight
+  assert.equal(readerLinkFor({ chunkId: "2001_3_409_423_c004" }), "#/judgment/2001_3_409_423?chunk=2001_3_409_423_c004");
+  // claim popover: the claim's excerpt too (searched inside the chunk by the API)
+  const claim = readerLinkFor({ chunkId: "1983_2_690_713_c006", excerpt: "…the normal sentence is life imprisonment…" });
+  assert.deepEqual(parseReaderHash(claim), { docId: "1983_2_690_713", caseName: null, key: null,
+    chunkId: "1983_2_690_713_c006", excerpt: "…the normal sentence is life imprisonment…" });
+  // IPC <-> BNS linked case: a doc id, no chunk
+  assert.equal(readerLinkFor({ docId: "1983_2_690_713" }), "#/judgment/1983_2_690_713");
+  // Compare: only a case name; the reader loads by name
+  const byName = readerLinkFor({ caseName: "MITHU, ETC., ETC. versus STATE OF PUNJAB ETC. ETC. [1983] 2 S.C.R. 690" });
+  assert.ok(byName.startsWith("#/judgment/by-name?case="));
+  assert.deepEqual(parseReaderHash(byName), { docId: null, caseName: "MITHU, ETC., ETC. versus STATE OF PUNJAB ETC. ETC. [1983] 2 S.C.R. 690",
+    key: null, chunkId: null, excerpt: null });
+  assert.equal(readerQuery(parseReaderHash(byName)),
+    "/judgments/read?case=MITHU%2C+ETC.%2C+ETC.+versus+STATE+OF+PUNJAB+ETC.+ETC.+%5B1983%5D+2+S.C.R.+690");
+  // nothing to open
+  assert.equal(readerLinkFor({}), null);
+  assert.equal(readerLinkFor({ chunkId: "junk", caseName: " " }), null);
+  // a chunk that is not this judgment's is not used for it
+  assert.equal(readerLinkFor({ chunkId: "2001_3_409_423_c004", docId: "1983_2_690_713" }), "#/judgment/1983_2_690_713");
+  assert.equal(parseReaderHash("#/judgment/1983_2_690_713?chunk=2001_3_409_423_c004").chunkId, null);
+});
+
+test("by-name links: empty or too long names are not reader links", () => {
+  assert.equal(parseReaderHash("#/judgment/by-name"), null);
+  assert.equal(parseReaderHash("#/judgment/by-name?case=%20"), null);
+  assert.equal(parseReaderHash(`#/judgment/by-name?case=${"A".repeat(CASE_NAME_MAX_CHARS + 1)}`), null);
 });

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { AUTH_EXPIRED_EVENT } from "./api.js";
 import { changeRole } from "./pages/authRequests.js";
 import QuickJump from "./components/QuickJump.jsx";
@@ -70,8 +70,15 @@ function App() {
   // Logged in: the wordmark opens the public landing page without logging out.
   const [landingOpen, setLandingOpen] = useState(false);
   const [activePage, setActivePage] = useState(() => (auth && reader ? "reader" : landingPageFor(auth?.role)));
-  // The page the reader returns to on "Close judgment".
+  // The page the reader returns to on "Close judgment". It stays mounted (hidden) while the reader
+  // is open, so an Ask conversation, Search results or a comparison are still there, at the same
+  // scroll position, when the judgment is closed.
   const [readerReturn, setReaderReturn] = useState(null);
+  const returnScroll = useRef(0);
+  const activePageRef = useRef(activePage);
+  useEffect(() => {
+    activePageRef.current = activePage;
+  }, [activePage]);
   const [compareNames, setCompareNames] = useState([]);
   const [counterArgumentNames, setCounterArgumentNames] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -97,10 +104,11 @@ function App() {
       }
       if (auth) {
         setLandingOpen(false);
-        setActivePage((page) => {
-          if (page !== "reader") setReaderReturn(page);
-          return "reader";
-        });
+        if (activePageRef.current !== "reader") {
+          setReaderReturn(activePageRef.current);
+          returnScroll.current = window.scrollY;
+        }
+        setActivePage("reader");
       }
     }
     window.addEventListener("hashchange", onHash);
@@ -118,8 +126,10 @@ function App() {
   function closeReader() {
     clearHash();
     setReader(null);
+    const y = readerReturn ? returnScroll.current : 0;
     setActivePage(readerReturn || landingPageFor(auth?.role));
     setReaderReturn(null);
+    requestAnimationFrame(() => window.scrollTo(0, y));
   }
 
   useEffect(() => {
@@ -409,6 +419,9 @@ function App() {
     }
   }
 
+  // While the reader is open, the page it was opened from stays mounted underneath, hidden.
+  const basePage = activePage === "reader" ? readerReturn : activePage;
+
   return (
     <ServiceProvider>
       <div className="app-layout">
@@ -429,7 +442,12 @@ function App() {
         />
         <div className="app-content">
           <main className={`app-main${activePage === "compare" ? " app-main-wide" : ""}`}>
-            <ErrorBoundary key={activePage}>{renderPage(activePage)}</ErrorBoundary>
+            {basePage && (
+              <div className="app-page" hidden={activePage === "reader"}>
+                <ErrorBoundary key={basePage}>{renderPage(basePage)}</ErrorBoundary>
+              </div>
+            )}
+            {activePage === "reader" && <ErrorBoundary key="reader">{renderPage("reader")}</ErrorBoundary>}
           </main>
         </div>
       </div>

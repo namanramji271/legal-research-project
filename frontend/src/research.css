@@ -3311,3 +3311,21 @@ li.ev-sq:focus-visible {
   font-size: var(--t-sm);
   color: var(--ink);
 }
+
+/* Judgment reader links (feat/judgment-reader P4): an <a> that looks like the result actions. */
+a.result-action {
+  text-decoration: none;
+}
+
+.result-other-report {
+  margin: 0.4rem 0 0.2rem;
+  max-width: 68ch;
+}
+
+.claim-evidence .reader-link {
+  margin: 0.15rem 0 0 -0.5rem;
+}
+
+.map-case-read {
+  margin-left: -0.5rem;
+}

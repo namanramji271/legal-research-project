@@ -10,10 +10,11 @@ import Icon from "./Icon.jsx";
 import MarkdownText from "./MarkdownText.jsx";
 import Popover from "./Popover.jsx";
 import { computeLayout } from "./popoverLayout.js";
-import { ResultRow } from "./ResultParts.jsx";
+import { ReaderLink, ResultRow } from "./ResultParts.jsx";
 import { MappingBadge } from "./SectionChip.jsx";
 import StatusLine from "./StatusLine.jsx";
 import { HelpLine } from "./ServiceStatus.jsx";
+import { readerLinkFor } from "../utils/readerLink.js";
 
 /**
  * The Ask page's parts (shape-plan 2.1, 4.2, 4.6.3; preview D Q2-Q5): the trust line with its
@@ -612,6 +613,12 @@ function ClaimEvidence({ claim, plain }) {
               {link.excerpt}
             </blockquote>
           )}
+          <ReaderLink
+            href={readerLinkFor({ chunkId: link.chunk_id, excerpt: link.excerpt, caseName: link.case_name })}
+            aria-label={plain ? "Open the judgment at this passage" : `Open ${shortCaseTitle(link.case_name)} at this passage`}
+          >
+            Open at this passage
+          </ReaderLink>
         </div>
       ))}
       <p className="claim-caveat">
@@ -807,6 +814,7 @@ export function SourcesList({ response, plain = false, highlighted, onOpenSectio
                 result={{ ...d, snippet: d.passage }}
                 flag={cited.has(d.case_name) ? "Cited in the answer" : null}
                 className={highlighted === d.case_name ? "is-focus" : ""}
+                readerHref={readerLinkFor({ chunkId: d.chunk_id, caseName: d.case_name })}
                 expanded={Boolean(expandedRows[d.case_name])}
                 onToggleExpand={() => setExpandedRows((prev) => ({ ...prev, [d.case_name]: !prev[d.case_name] }))}
                 onOpenSection={onOpenSection}

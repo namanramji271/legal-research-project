@@ -5,11 +5,12 @@ import { reportResponses, useService } from "../serviceState.js";
 import CaseSummary, { SummaryBody } from "../components/CaseSummary.jsx";
 import CitationCheck from "../components/CitationCheck.jsx";
 import PageHeader from "../components/PageHeader.jsx";
-import { ResultAction, SectionBadges } from "../components/ResultParts.jsx";
+import { ReaderLink, ResultAction, SectionBadges } from "../components/ResultParts.jsx";
 import { ErrorNotice, SavedNote, ServiceChip } from "../components/ServiceStatus.jsx";
 import StatusLine from "../components/StatusLine.jsx";
 import { splitCaseName } from "../utils/caseName.js";
 import { isSpeechSynthesisSupported, speakText, stopSpeaking } from "../utils/speech.js";
+import { readerLinkFor } from "../utils/readerLink.js";
 
 const NOT_STATED = "Not stated in the summary";
 
@@ -69,6 +70,7 @@ function CaseHead({ item, speaking, onListen, onOpenSection }) {
         {cite && <span>{cite}</span>}
       </p>
       <SectionBadges equivalents={item.bns_equivalents} ipcSections={item.ipc_sections} onOpenSection={onOpenSection} />
+      <ReaderLink href={readerLinkFor({ caseName: item.case_name })} aria-label={`Read the judgment: ${title}`} />
       {isSpeechSynthesisSupported() && item.summary && (
         <ResultAction icon={speaking ? STOP : SPEAKER} aria-pressed={speaking} onClick={onListen}>
           {speaking ? "Stop reading" : "Read summary aloud"}

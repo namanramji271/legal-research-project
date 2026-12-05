@@ -277,6 +277,20 @@ export function ResultAction({ icon, children, ...props }) {
   );
 }
 
+/** A link that opens the judgment reader (an ordinary link: keyboard, new tab and copy link all
+ * work). `href` is a #/judgment/... link from readerLinkFor; nothing when there is none. */
+export function ReaderLink({ href, children = "Read the judgment", className = "", ...rest }) {
+  if (!href) return null;
+  return (
+    <a className={`result-action reader-link${className ? ` ${className}` : ""}`} href={href} {...rest}>
+      <Icon name="book" />
+      <span>{children}</span>
+    </a>
+  );
+}
+
+export const OTHER_REPORT_NOTE = "This passage is from another case printed in the same law report.";
+
 /**
  * S6: one numbered row (the number comes from the <ol> counter). `meter` is the relevance label
  * (Search only), `metaExtra` extra meta spans, `flag` a label such as "Opened from IPC ↔ BNS".
@@ -295,6 +309,7 @@ export function ResultRow({
   rowRef,
   matchWords = null,
   hideBadges = false,
+  readerHref = null,
   ...rest
 }) {
   const { title, cite } = splitCaseName(result.case_name);
@@ -330,6 +345,9 @@ export function ResultRow({
       {!hideBadges && (
         <SectionBadges equivalents={result.bns_equivalents} ipcSections={result.ipc_sections} onOpenSection={onOpenSection} />
       )}
+      {result.from_other_report && (
+        <StatusLine level="caution" className="result-other-report">{OTHER_REPORT_NOTE}</StatusLine>
+      )}
       <Snippet text={result.snippet} terms={terms} expanded={expanded} onToggle={onToggleExpand} />
       {terms.length > 0 && (
         <p className="result-matched">
@@ -337,7 +355,12 @@ export function ResultRow({
           {terms.join(" · ")}
         </p>
       )}
-      {actions && <div className="result-actions">{actions}</div>}
+      {(actions || readerHref) && (
+        <div className="result-actions">
+          <ReaderLink href={readerHref} aria-label={`Read the judgment: ${title}`} />
+          {actions}
+        </div>
+      )}
       {children}
     </li>
   );

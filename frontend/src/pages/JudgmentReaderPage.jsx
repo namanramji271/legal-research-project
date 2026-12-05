@@ -56,7 +56,7 @@ async function copyText(text) {
  * and a copied citation with the paragraph. Reached by #/judgment/<doc_id>[/<block>] (utils/reader.js).
  */
 export default function JudgmentReaderPage({ target, role, onClose, onOpenSection }) {
-  const { docId, key: targetKey, chunkId, excerpt } = target;
+  const { docId: linkDocId, caseName, key: targetKey, chunkId, excerpt } = target;
   const [state, setState] = useState({ status: "loading", data: null, error: null });
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
@@ -71,7 +71,8 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
     let cancelled = false;
     setState({ status: "loading", data: null, error: null });
     scrolledFor.current = null;
-    authFetch(`${API_BASE}${readerQuery({ docId, chunkId, excerpt })}`)
+    window.scrollTo(0, 0); // opened over a scrolled page (Search, Ask): start at the top
+    authFetch(`${API_BASE}${readerQuery({ docId: linkDocId, caseName, chunkId, excerpt })}`)
       .then(async (response) => {
         if (!response.ok) throw await apiError(response, "Opening the judgment failed");
         return response.json();
@@ -81,9 +82,17 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
     return () => {
       cancelled = true;
     };
-  }, [docId, chunkId, excerpt, attempt]);
+  }, [linkDocId, caseName, chunkId, excerpt, attempt]);
 
   const data = state.data;
+  const docId = data?.doc_id || linkDocId;
+
+  // A link by case name (Compare) becomes the doc_id link once the judgment is known.
+  useEffect(() => {
+    if (caseName && data?.doc_id) {
+      window.history.replaceState(window.history.state, "", readerHash({ docId: data.doc_id }));
+    }
+  }, [caseName, data]);
   const header = useMemo(() => (data ? readerHeader(data, role) : null), [data, role]);
 
   useEffect(() => {

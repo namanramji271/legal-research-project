@@ -4,7 +4,9 @@
 
 import { shortCaseTitle } from "./caseName.js";
 
-export { EXCERPT_MAX_CHARS, parseReaderHash, readerHash, readerQuery } from "./readerLink.js";
+export {
+  CASE_NAME_MAX_CHARS, EXCERPT_MAX_CHARS, docIdOfChunk, parseReaderHash, readerHash, readerLinkFor, readerQuery,
+} from "./readerLink.js";
 
 /** The label printed beside a block: "para 12", "paras 8–9", "part 3", with "opinion 2, " in
  * judgments with separate opinions. Blank for the opening block and the next report's text. */
