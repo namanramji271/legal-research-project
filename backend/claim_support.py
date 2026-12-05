@@ -337,12 +337,14 @@ def is_general(claim_text: str, tokens: list[str]) -> bool:
             or bool(_GENERAL.search(plain)) or is_insufficient_context(plain))
 
 
-def _link(case_name: str, passage: str, tokens: list[str], year: Any) -> dict[str, Any]:
+def _link(case_name: str, passage: str, tokens: list[str], year: Any, chunk_id: str | None = None) -> dict[str, Any]:
     window = best_window(tokens, passage)
     label = _label(window["score"])
     link = {"case_name": case_name, "year": year, "score": window["score"], "label": label,
             "excerpt": _excerpt(passage, window["start"], window["end"]) if passage else "",
-            "attributed_to": None}
+            "attributed_to": None,
+            # additive (feat/judgment-reader): the passage's chunk, for "Open at this passage"
+            "chunk_id": chunk_id}
     if label in ("supported", "weak"):
         other = reported_from_other_case(passage, window["start"], window["end"], case_name)
         if other:
@@ -371,17 +373,19 @@ def score_claims(answer: str, chunks: list[dict[str, Any]], years: dict[str, Any
     """The claim_support field of an /ask response."""
     years = years or {}
     texts: dict[str, str] = {}
+    chunk_ids: dict[str, str | None] = {}
     for chunk in chunks:
         name = chunk.get("case_name")
         if name and name not in texts:
             texts[name] = chunk.get("chunk_text") or chunk.get("snippet") or ""
+            chunk_ids[name] = chunk.get("chunk_id")
     chunk_years = {c.get("case_name"): c.get("year") for c in chunks}
     sources = [(name, qa._source_keys(name)) for name in texts]
     claims = []
     for claim in split_claims(answer):
         tokens = content_tokens(_strip_citations(claim["text"], tuple(texts)))
         cited, other = _cited(claim["text"], sources, texts)
-        links = [_link(n, texts[n], tokens, years.get(n, chunk_years.get(n))) for n in cited]
+        links = [_link(n, texts[n], tokens, years.get(n, chunk_years.get(n)), chunk_ids.get(n)) for n in cited]
         if cited:
             weakest = max(links, key=lambda l: LABEL_ORDER.index(l["label"]))
             label = weakest["label"]
@@ -389,7 +393,8 @@ def score_claims(answer: str, chunks: list[dict[str, Any]], years: dict[str, Any
                       {"supported": "cited_passage", "weak": "partial_overlap", "unsupported": "no_overlap"}[label])
             evidence, score = links, weakest["score"]
         else:
-            all_links = [_link(n, t, tokens, years.get(n, chunk_years.get(n))) for n, t in texts.items()]
+            all_links = [_link(n, t, tokens, years.get(n, chunk_years.get(n)), chunk_ids.get(n))
+                         for n, t in texts.items()]
             for l in all_links:  # the attribution rule is for cited links only
                 if l["attributed_to"]:
                     l["label"], l["attributed_to"] = _label(l["score"]), None

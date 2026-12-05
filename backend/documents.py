@@ -193,7 +193,9 @@ def find_related_judgments(
     ]
 
 
-_INTERNAL_RESULT_KEYS = {"score", "rrf_score"}
+# chunk_id (feat/judgment-reader) is only added to /search, /ask source_details and claim-support
+# links; similar cases and counter-arguments keep their old keys.
+_INTERNAL_RESULT_KEYS = {"score", "rrf_score", "chunk_id"}
 
 
 def _with_bns_equivalents(record: dict[str, Any]) -> dict[str, Any]:

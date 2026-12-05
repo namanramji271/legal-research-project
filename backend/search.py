@@ -106,6 +106,7 @@ def search_judgments(
                 "ipc_sections": _ipc_sections(metadata.get("ipc_sections")),
                 "snippet": _snippet(document or ""),
                 "chunk_text": document or "",
+                "chunk_id": metadata.get("chunk_id"),  # additive; see bm25_search_chunks
             }
         )
     return results

@@ -638,7 +638,9 @@ def source_details(chunks: list[dict]) -> list[dict]:
         details.append({"case_name": name, "ipc_sections": sections,
                         "bns_equivalents": bns_equivalents(sections),
                         "court": chunk.get("court") or "", "year": years.get(name, chunk.get("year")),
-                        "passage": (chunk.get("snippet") or "")[:PASSAGE_MAX_CHARS]})
+                        "passage": (chunk.get("snippet") or "")[:PASSAGE_MAX_CHARS],
+                        # additive (feat/judgment-reader): open the judgment reader at this chunk
+                        "chunk_id": chunk.get("chunk_id")})
     return details
 
 
