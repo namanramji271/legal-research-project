@@ -79,6 +79,11 @@ export default function Popover({
       if (hostRef.current?.contains(event.target) || panelRef.current?.contains(event.target)) return;
       setOpen(false);
     }
+    // A link inside the panel that changes the hash (the judgment reader) hides the page this
+    // popover belongs to, but the panel is portaled to <body>: close it.
+    function onHash() {
+      setOpen(false);
+    }
     let frame = 0;
     function onMove() {
       cancelAnimationFrame(frame);
@@ -88,8 +93,10 @@ export default function Popover({
     document.addEventListener("pointerdown", onPointer);
     window.addEventListener("resize", onMove);
     window.addEventListener("scroll", onMove, true);
+    window.addEventListener("hashchange", onHash);
     return () => {
       cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", onHash);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onPointer);
       window.removeEventListener("resize", onMove);

@@ -460,13 +460,18 @@ function CitationRef({ mention, detail, footnote, onGoToSource, onGoToNote, chil
     function onScroll() {
       if (triggerRef.current && panelRef.current) setLayout(computeLayout(triggerRef.current, panelRef.current, "below"));
     }
+    function onHash() {
+      setOpen(false); // the panel is portaled to <body>; the reader hides this page
+    }
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("hashchange", onHash);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onScroll);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("hashchange", onHash);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onScroll);
     };
