@@ -15,6 +15,7 @@ from landing import router as landing_router
 from evidence import router as evidence_router
 from search import router as search_router
 from qa import router as qa_router
+from judgment_export import router as judgment_export_router
 from judgment_reader import router as judgment_reader_router
 from auth import router as auth_router, init_users_db
 from request_limits import BodySizeLimit
@@ -48,6 +49,7 @@ app.include_router(search_router)
 app.include_router(qa_router)
 app.include_router(documents_router)
 app.include_router(judgment_reader_router)
+app.include_router(judgment_export_router)
 
 @app.get("/")
 def root():
