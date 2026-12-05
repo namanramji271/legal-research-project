@@ -1224,3 +1224,12 @@
   outline: 2px solid var(--field-focus);
   outline-offset: 2px;
 }
+
+/* The page under the judgment reader (App.jsx): no box of its own; hidden while the reader is open. */
+.app-page {
+  display: contents;
+}
+
+.app-page[hidden] {
+  display: none;
+}

@@ -23,13 +23,16 @@ ABID = "ABID versus STATE OF U. P. [1990] 1 S.C.R. 12"
 KEHAR = "KEHAR SINGH AND ORS versus STATE (DELHI ADMN.) [1988] SUPP. 2 S.C.R. 24"
 SEARCH_OLD_KEYS = {"case_name", "court", "year", "ipc_sections", "snippet",
                    "matched_methods", "matched_terms", "relevance_label"}
+SOURCE_DETAIL_KEYS = {"case_name", "ipc_sections", "bns_equivalents", "court", "year", "passage", "chunk_id",
+                      "from_other_report"}
 ASK_OLD_KEYS = {"answer", "verified", "sources_used", "unverified_citations", "cited_via_sources",
                 "retrieved_sources", "translations"}
 
 
 def _case(name: str, sections: list[str]) -> dict:
     return {"case_name": name, "court": "Supreme Court of India", "year": 1990, "ipc_sections": sections,
-            "snippet": "private defence", "chunk_text": "private defence of the body", "score": 9.0}
+            "snippet": "private defence", "chunk_text": "private defence of the body", "score": 9.0,
+            "chunk_id": f"doc_{name[:4]}_c000"}  # real retriever records carry it (feat/judgment-reader)
 
 
 @pytest.fixture
@@ -44,8 +47,9 @@ def test_search_adds_bns_equivalents_and_keeps_old_fields(two_cases: None) -> No
     results = search.search(q="private defence", n_results=5, user=None)
     assert isinstance(results, list) and len(results) == 2
     for result in results:
-        assert set(result) == SEARCH_OLD_KEYS | {"bns_equivalents"}
+        assert set(result) == SEARCH_OLD_KEYS | {"bns_equivalents", "chunk_id", "from_other_report"}
     first, second = results
+    assert (first["chunk_id"], second["chunk_id"]) == ("doc_ABID_c000", "doc_KEHA_c000")
     assert [(e["ipc"], e["bns"], e["changed"]) for e in first["bns_equivalents"]] == [
         ("302", "103(1)", False), ("300", "101", False)]
     assert [(e["ipc"], e["bns"]) for e in second["bns_equivalents"]] == [("97", "35"), ("511", None)]
@@ -58,7 +62,7 @@ def test_search_fallback_path_also_has_bns_equivalents(two_cases: None, monkeypa
 
     monkeypatch.setattr(search, "bm25_search", broken)
     results = search.search(q="private defence", n_results=5, user=None)
-    assert all(set(r) == SEARCH_OLD_KEYS | {"bns_equivalents"} for r in results)
+    assert all(set(r) == SEARCH_OLD_KEYS | {"bns_equivalents", "chunk_id", "from_other_report"} for r in results)
     assert results[0]["bns_equivalents"][0]["bns"] == "103(1)"
 
 
@@ -81,6 +85,8 @@ def test_ask_adds_source_details_and_keeps_old_fields(monkeypatch: pytest.Monkey
     assert result["sources_used"] == [ABID] and result["verified"] is True
     assert [(d["case_name"], d["ipc_sections"]) for d in result["source_details"]] == [
         (ABID, ["302", "300"]), (KEHAR, ["97"])]
+    assert all(set(d) == SOURCE_DETAIL_KEYS for d in result["source_details"])
+    assert [d["chunk_id"] for d in result["source_details"]] == ["doc_ABID_c000", "doc_KEHA_c000"]
     assert [e["bns"] for e in result["source_details"][0]["bns_equivalents"]] == ["103(1)", "101"]
     assert result["source_details"][1]["bns_equivalents"][0]["changed"] is False
 

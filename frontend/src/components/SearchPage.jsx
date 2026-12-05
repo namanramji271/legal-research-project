@@ -14,6 +14,7 @@ import { ResultAction, ResultRow, SectionBadges, SkeletonRows, TranslationNotice
 import { sectionsKey, typedWords } from "../utils/resultWords.js";
 import { ErrorNotice, SavedNote, ServiceChip } from "./ServiceStatus.jsx";
 import StatusLine from "./StatusLine.jsx";
+import { readerLinkFor } from "../utils/readerLink.js";
 
 const SEARCH_RESULT_LIMIT = 15;
 const MAX_COMPARE = 3;
@@ -180,6 +181,8 @@ export default function SearchPage({
   useEffect(() => {
     function onKey(event) {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
+      // Hidden under the judgment reader (App keeps this page mounted): leave the keys to the reader.
+      if (inputRef.current && !inputRef.current.offsetParent) return;
       if (event.key === "/") {
         event.preventDefault();
         inputRef.current?.focus();
@@ -585,6 +588,7 @@ export default function SearchPage({
                   expanded={Boolean(expandedRows[name])}
                   onToggleExpand={() => setExpandedRows((prev) => ({ ...prev, [name]: !prev[name] }))}
                   onOpenSection={onOpenSection}
+                  readerHref={readerLinkFor({ chunkId: result.chunk_id, caseName: name })}
                   actions={
                     isLawyerOrJudge && (
                       <>

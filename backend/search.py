@@ -17,6 +17,7 @@ from embeddings import get_bge_embedding_function, get_embedding_function
 from eval.metrics import collapse_cases, weighted_rrf
 from explainability import STOPWORDS, compute_match_explanation, label_by_score
 from mapping import bns_equivalents
+from judgment_reader import from_other_report
 from query_translation import translate_query
 
 SEARCH_DISTANCE_THRESHOLD = 0.65
@@ -106,6 +107,7 @@ def search_judgments(
                 "ipc_sections": _ipc_sections(metadata.get("ipc_sections")),
                 "snippet": _snippet(document or ""),
                 "chunk_text": document or "",
+                "chunk_id": metadata.get("chunk_id"),  # additive; see bm25_search_chunks
             }
         )
     return results
@@ -278,6 +280,8 @@ def search(
     # Today's BNS equivalent of each IPC section the judgment cites (mapping.bns_equivalents).
     for result in results:
         result["bns_equivalents"] = bns_equivalents(result.get("ipc_sections") or [])
+        # Display only (feat/judgment-reader): the chunk is text from the next case in the law report.
+        result["from_other_report"] = from_other_report(result.get("chunk_id"), result.get("chunk_text"))
 
     # chunk_text stays internal (used by /ask); scores are not part of the UI shape.
     return [

@@ -169,6 +169,9 @@ def bm25_search_chunks(
                 "ipc_sections": _ipc_sections(metadata.get("ipc_sections")),
                 "snippet": _snippet(judgment_index.documents[index]),
                 "chunk_text": judgment_index.documents[index],
+                # Additive (feat/judgment-reader): which chunk this is, so the reader can open the
+                # judgment at it. Not used by ranking or prompts. None for v1 (no chunk ids).
+                "chunk_id": metadata.get("chunk_id"),
                 "score": float(scores[index]),
             }
         )
