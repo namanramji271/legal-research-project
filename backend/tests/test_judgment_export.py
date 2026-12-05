@@ -374,3 +374,17 @@ def test_export_route_is_registered_in_the_app(monkeypatch):
 
     main = importlib.reload(main)
     assert "/judgments/export" in main.app.openapi()["paths"]
+
+
+def test_docx_headnote_keeps_its_lines_in_one_paragraph_per_block(client, corpus):
+    path = corpus / "judgments.jsonl"
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    records[0]["headnote"] = "ABID\nv.\nSTATE OF U.P.\n\nPenal Code, 1860-s. 302:\nHeld, the appeal fails."
+    path.write_text("\n".join(json.dumps(r) for r in records), encoding="utf-8")
+    documents._load_judgments_index_for.cache_clear()
+    jr._parsed.cache_clear()
+    texts = [t for _, t in _docx_text(_get(client, "lawyer", doc_id="1990_1_12_20", format="docx").content)[0]]
+    start = texts.index(je.HEADNOTE_HEADING)
+    assert texts[start + 1:start + 3] == ["ABID\nv.\nSTATE OF U.P.", "Penal Code, 1860-s. 302:\nHeld, the appeal fails."]
+    txt = _get(client, "lawyer", doc_id="1990_1_12_20", format="txt").content.decode("utf-8")
+    assert "ABID\nv.\nSTATE OF U.P.\n\nPenal Code, 1860-s. 302:\nHeld, the appeal fails." in txt

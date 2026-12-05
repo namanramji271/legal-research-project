@@ -168,6 +168,8 @@ def render_txt(lines: list[Line]) -> bytes:
         elif line.kind == "foot" and not in_foot:
             in_foot = True
             out += ["", line.text]
+        elif line.kind == "note":
+            out += ([""] if out and out[-1] != "" else []) + [line.text]
         else:
             out += [line.text]
     return ("\n".join(out).rstrip("\n") + "\n").encode("utf-8")
@@ -197,9 +199,16 @@ def render_docx(lines: list[Line], doc_title: str) -> bytes:
             run.italic = True
             run.font.size = Pt(9)
         elif line.kind == "headnote":
-            for piece in line.text.split("\n"):
-                if piece.strip():
-                    document.add_paragraph(piece.strip())
+            # As the reader shows it (white-space: pre-line): one Word paragraph per block of
+            # lines, the law report's line breaks kept inside it.
+            for block in re.split(r"\n\s*\n", line.text):
+                rows = [row.strip() for row in block.split("\n") if row.strip()]
+                if not rows:
+                    continue
+                run = document.add_paragraph().add_run(rows[0])
+                for row in rows[1:]:
+                    run.add_break()
+                    run.add_text(row)
         elif line.kind in ("note", "foot"):
             run = document.add_paragraph().add_run(line.text)
             run.font.size = Pt(9)
