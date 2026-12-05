@@ -1,0 +1,163 @@
+// node --test (npm test): judgment reader helpers.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  EXCERPT_MAX_CHARS, blockLabel, copiedCitation, findMatches, highlightNotice, parseReaderHash, readerHash,
+  readerHeader, readerQuery, segmentText, stepMatch, toUtf16Index,
+} from "./reader.js";
+
+const ABID = {
+  case_name: "ABID versus STATE OF U. P. [1990] 1 S.C.R. 12", citation: "[1990] 1 S.C.R. 12", year: 1990,
+};
+const PARA_3 = { key: "para-3", kind: "court", n: 3, n_to: 3, opinion: 1, label: "para 3", pinpoint: "[1990] 1 S.C.R. 12, para 3" };
+
+test("hash: the plain deep link", () => {
+  assert.deepEqual(parseReaderHash("#/judgment/2015_7_268_290/para-12"),
+    { docId: "2015_7_268_290", key: "para-12", chunkId: null, excerpt: null });
+  assert.deepEqual(parseReaderHash("#/judgment/S_2003_3_528_537"),
+    { docId: "S_2003_3_528_537", key: null, chunkId: null, excerpt: null });
+});
+
+test("hash: every block key form, and unknown keys dropped", () => {
+  for (const key of ["para-1", "op2-para-3", "part-7", "intro", "op2-intro", "other-report"]) {
+    assert.equal(parseReaderHash(`#/judgment/1990_1_12_20/${key}`).key, key);
+  }
+  for (const key of ["para-", "paragraph-3", "<script>", "part-x"]) {
+    assert.equal(parseReaderHash(`#/judgment/1990_1_12_20/${encodeURIComponent(key)}`).key, null);
+  }
+});
+
+test("hash: not a reader link, or a bad doc id", () => {
+  for (const hash of ["", "#", "#search", "#/judgments/1990_1_12_20", "#/judgment/", "#/judgment/../x",
+    "#/judgment/a%20b", "#/judgment/1990_1_12_20/para-3/extra", "#/judgment/%E0%A4%A"]) {
+    assert.equal(parseReaderHash(hash), null, hash);
+  }
+});
+
+test("hash: round trip with chunk and excerpt", () => {
+  const target = { docId: "2001_3_409_423", key: "para-4", chunkId: "2001_3_409_423_c005",
+    excerpt: "…the complaint & the cheque? 50% = ok #1…" };
+  const hash = readerHash(target);
+  assert.ok(hash.startsWith("#/judgment/2001_3_409_423/para-4?"));
+  assert.deepEqual(parseReaderHash(hash), target);
+  assert.equal(readerHash({ docId: "1990_1_12_20" }), "#/judgment/1990_1_12_20");
+});
+
+test("hash: excerpt capped at the API bound, bad chunk ids dropped", () => {
+  const long = parseReaderHash(readerHash({ docId: "x_1", excerpt: "a".repeat(EXCERPT_MAX_CHARS + 50) }));
+  assert.equal(long.excerpt.length, EXCERPT_MAX_CHARS);
+  assert.equal(parseReaderHash("#/judgment/x_1?chunk=bad%20id").chunkId, null);
+  assert.equal(parseReaderHash("#/judgment/x_1?excerpt=%20%20").excerpt, null);
+});
+
+test("read request path", () => {
+  assert.equal(readerQuery({ docId: "1990_1_12_20" }), "/judgments/read?doc_id=1990_1_12_20");
+  assert.equal(readerQuery({ docId: "1990_1_12_20", chunkId: "1990_1_12_20_c001", excerpt: "a b&c" }),
+    "/judgments/read?doc_id=1990_1_12_20&chunk_id=1990_1_12_20_c001&excerpt=a+b%26c");
+});
+
+test("labels: paras, parts, opinions, blank blocks", () => {
+  assert.equal(blockLabel(PARA_3), "para 3");
+  assert.equal(blockLabel({ ...PARA_3, n_to: 4, label: "paras 3–4" }), "paras 3–4");
+  assert.equal(blockLabel({ key: "part-2", kind: "part", opinion: 1, label: "part 2" }, 1), "part 2");
+  assert.equal(blockLabel({ ...PARA_3, key: "op2-para-3", opinion: 2 }, 2), "opinion 2, para 3");
+  assert.equal(blockLabel({ ...PARA_3, opinion: 1 }, 2), "para 3");
+  assert.equal(blockLabel({ key: "intro", kind: "intro", label: "" }), "");
+  assert.equal(blockLabel({ key: "other-report", kind: "other_report", label: "", opinion: 0 }), "");
+});
+
+test("copied citation: names for professionals, the pinpoint alone for public", () => {
+  assert.equal(copiedCitation(ABID, PARA_3, "lawyer"), "Abid v. State of U. P., [1990] 1 S.C.R. 12, para 3");
+  assert.equal(copiedCitation(ABID, PARA_3, "student"), "Abid v. State of U. P., [1990] 1 S.C.R. 12, para 3");
+  assert.equal(copiedCitation(ABID, PARA_3, "public"), "[1990] 1 S.C.R. 12, para 3");
+  assert.ok(!copiedCitation(ABID, PARA_3, "public").includes("Abid"));
+  assert.equal(copiedCitation(ABID, { ...PARA_3, pinpoint: "[1990] 1 S.C.R. 12, paras 8–9" }, "judge"),
+    "Abid v. State of U. P., [1990] 1 S.C.R. 12, paras 8–9");
+  assert.equal(copiedCitation(ABID, { key: "other-report", pinpoint: null }, "lawyer"), null);
+  assert.equal(copiedCitation(ABID, null, "public"), "[1990] 1 S.C.R. 12");
+  assert.equal(copiedCitation(ABID, null, "lawyer"), "Abid v. State of U. P., [1990] 1 S.C.R. 12");
+});
+
+test("header: public has no party names", () => {
+  const pub = readerHeader(ABID, "public");
+  assert.equal(pub.title, "A Supreme Court judgment, decided 1990");
+  assert.equal(pub.citation, "[1990] 1 S.C.R. 12");
+  assert.match(pub.note, /appear in the judgment text/i);
+  assert.ok(!JSON.stringify(pub).toUpperCase().includes("ABID"));
+  assert.equal(readerHeader({ ...ABID, year: null }, "public").title, "A Supreme Court judgment");
+  const lawyer = readerHeader(ABID, "lawyer");
+  assert.deepEqual([lawyer.title, lawyer.note], ["Abid v. State of U. P.", null]);
+});
+
+const BLOCKS = [
+  { key: "intro", text: "Private defence. PRIVATE defence" },
+  { key: "para-1", text: "no match here" },
+  { key: "para-2", text: "the right of private defence and private defence" },
+];
+
+test("search within: case-insensitive, in reading order, too-short queries ignored", () => {
+  assert.deepEqual(findMatches(BLOCKS, "private defence"), [
+    { key: "intro", from: 0, to: 15 }, { key: "intro", from: 17, to: 32 },
+    { key: "para-2", from: 13, to: 28 }, { key: "para-2", from: 33, to: 48 }]); // a no-break space matches a space
+  assert.deepEqual(findMatches(BLOCKS, "  PRIVATE   DEFENCE "), findMatches(BLOCKS, "private defence"));
+  assert.deepEqual(findMatches(BLOCKS, "d"), []);
+  assert.deepEqual(findMatches(BLOCKS, ""), []);
+  assert.equal(findMatches(BLOCKS, "e", 3).length, 0);
+  assert.equal(findMatches([{ key: "a", text: "aaaaaa" }], "aa").length, 3);
+  // "İ" lowercases to two characters: offsets still point into the original text
+  const turkish = "İstanbul private defence";
+  const [hit] = findMatches([{ key: "a", text: turkish }], "private");
+  assert.equal(turkish.slice(hit.from, hit.to), "private");
+  assert.equal(findMatches([{ key: "a", text: "ab ".repeat(50) }], "ab", 10).length, 10);
+});
+
+test("search within: next and previous wrap round", () => {
+  assert.equal(stepMatch(-1, 3, 1), 0);
+  assert.equal(stepMatch(-1, 3, -1), 2);
+  assert.equal(stepMatch(2, 3, 1), 0);
+  assert.equal(stepMatch(0, 3, -1), 2);
+  assert.equal(stepMatch(1, 3, 1), 2);
+  assert.equal(stepMatch(0, 0, 1), -1);
+});
+
+test("segments: highlight and search marks split the text without losing any of it", () => {
+  const text = "The right of private defence extends to causing death.";
+  const runs = segmentText(text, { from: 13, to: 28 }, [{ from: 4, to: 9, index: 0 }, { from: 21, to: 28, index: 1 }], 1);
+  assert.equal(runs.map((r) => r.text).join(""), text);
+  assert.deepEqual(runs.map((r) => [r.text, r.highlight, r.match, r.current]), [
+    ["The ", false, null, false],
+    ["right", false, 0, false],
+    [" of ", false, null, false],
+    ["private ", true, null, false],
+    ["defence", true, 1, true],
+    [" extends to causing death.", false, null, false],
+  ]);
+  assert.deepEqual(segmentText("abc", null), [{ text: "abc", highlight: false, match: null, current: false }]);
+  assert.deepEqual(segmentText("", null), []);
+});
+
+test("segments: highlight offsets are code points (Python) and clamp to the text", () => {
+  const text = "a\u{1F600}bcd"; // one emoji: 2 UTF-16 units, 1 code point
+  assert.equal(toUtf16Index(text, 2), 3);
+  assert.equal(toUtf16Index("plain", 3), 3);
+  const runs = segmentText(text, { from: 2, to: 99 });
+  assert.deepEqual(runs.map((r) => [r.text, r.highlight]), [["a\u{1F600}", false], ["bcd", true]]);
+});
+
+const PARAS = [{ key: "intro", label: "" }, { key: "para-4", label: "para 4", opinion: 1, kind: "court" },
+  { key: "para-5", label: "para 5", opinion: 1, kind: "court" }, { key: "other-report", label: "", kind: "other_report" }];
+
+test("highlight notice: where the passage is, and the next report's text", () => {
+  const one = highlightNotice({ found: true, ranges: [{ key: "para-4" }], in_other_report: false, only_other_report: false }, PARAS);
+  assert.equal(one.text, "The passage you followed is in para 4.");
+  const run = highlightNotice({ found: true, ranges: [{ key: "para-4" }, { key: "para-5" }, { key: "other-report" }],
+    in_other_report: true, only_other_report: false }, PARAS);
+  assert.equal(run.text, "The passage you followed is in para 4 to para 5. Part of it runs into text from the next case in the law report.");
+  const only = highlightNotice({ found: true, ranges: [{ key: "other-report" }], in_other_report: true, only_other_report: true }, PARAS);
+  assert.equal(only.level, "caution");
+  assert.equal(only.word, "This passage is not from this judgment.");
+  const opening = highlightNotice({ found: true, ranges: [{ key: "intro" }], in_other_report: false, only_other_report: false }, PARAS);
+  assert.equal(opening.text, "The passage you followed is in the opening of the judgment.");
+  assert.equal(highlightNotice({ found: false, reason: "text_not_found", ranges: [] }, PARAS).word, "Passage not found.");
+  assert.equal(highlightNotice(null, PARAS), null);
+});
