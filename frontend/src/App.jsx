@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { AUTH_EXPIRED_EVENT } from "./api.js";
 import { changeRole } from "./pages/authRequests.js";
 import QuickJump from "./components/QuickJump.jsx";
@@ -14,6 +14,7 @@ import LandingPage from "./pages/LandingPage.jsx";
 import ComparisonPage from "./pages/ComparisonPage.jsx";
 import CounterArgumentsPage from "./pages/CounterArgumentsPage.jsx";
 import HowItWorksPage from "./pages/HowItWorksPage.jsx";
+import { parseReaderHash } from "./utils/readerLink.js";
 import { ServiceProvider } from "./components/ServiceStatus.jsx";
 import "./App.css";
 import "./research.css";
@@ -33,7 +34,16 @@ const PAGE_TITLES = {
   compare: "Compare",
   "counter-arguments": "Counter-arguments",
   "how-it-works": "How it works",
+  reader: "Judgment",
 };
+
+// Its own chunk: only loaded when a judgment is opened.
+const JudgmentReaderPage = lazy(() => import("./pages/JudgmentReaderPage.jsx"));
+
+/** The location without its hash (leaving the reader drops its #/judgment/... link). */
+function clearHash() {
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+}
 const PUBLIC_TITLES = { landing: "", login: "Sign in", signup: "Create account" };
 
 
@@ -46,16 +56,22 @@ function App() {
       return null;
     }
   });
-  // Logged out: the public landing page first, then sign in / sign up (shape-plan 1.2, D9).
-  const [publicView, setPublicView] = useState("landing");
+  // A judgment reader link (#/judgment/<doc_id>[/<block>], utils/reader.js). It stays in the address
+  // bar through sign-in, so a link opened while logged out opens the judgment after signing in.
+  const [reader, setReader] = useState(() => parseReaderHash(window.location.hash));
+  // Logged out: the public landing page first, then sign in / sign up (shape-plan 1.2, D9); a reader
+  // link goes straight to Sign in.
+  const [publicView, setPublicView] = useState(() => (reader && !auth ? "login" : "landing"));
   // A reason shown on Sign in (e.g. "Your session expired"), cleared by the next login or logout.
-  const [authNotice, setAuthNotice] = useState("");
+  const [authNotice, setAuthNotice] = useState(() => (reader && !auth ? "Sign in to open the judgment." : ""));
   // A section picked in the landing box: opened on the IPC <-> BNS page right after sign-in.
   const [pendingLookup, setPendingLookup] = useState(null);
   const [mappingInitial, setMappingInitial] = useState(null);
   // Logged in: the wordmark opens the public landing page without logging out.
   const [landingOpen, setLandingOpen] = useState(false);
-  const [activePage, setActivePage] = useState(() => landingPageFor(auth?.role));
+  const [activePage, setActivePage] = useState(() => (auth && reader ? "reader" : landingPageFor(auth?.role)));
+  // The page the reader returns to on "Close judgment".
+  const [readerReturn, setReaderReturn] = useState(null);
   const [compareNames, setCompareNames] = useState([]);
   const [counterArgumentNames, setCounterArgumentNames] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -69,6 +85,42 @@ function App() {
   const [searchRun, setSearchRun] = useState(null);
 
   const isLawyerOrJudge = auth?.role === "lawyer" || auth?.role === "judge";
+
+  // A reader link typed, pasted or followed (also a paragraph label's link inside the reader).
+  useEffect(() => {
+    function onHash() {
+      const target = parseReaderHash(window.location.hash);
+      setReader(target);
+      if (!target) {
+        setActivePage((page) => (page === "reader" ? landingPageFor(auth?.role) : page));
+        return;
+      }
+      if (auth) {
+        setLandingOpen(false);
+        setActivePage((page) => {
+          if (page !== "reader") setReaderReturn(page);
+          return "reader";
+        });
+      }
+    }
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [auth]);
+
+  // Leaving the reader for another page drops its link from the address bar.
+  useEffect(() => {
+    if (auth && activePage !== "reader" && parseReaderHash(window.location.hash)) {
+      clearHash();
+      setReader(null);
+    }
+  }, [auth, activePage]);
+
+  function closeReader() {
+    clearHash();
+    setReader(null);
+    setActivePage(readerReturn || landingPageFor(auth?.role));
+    setReaderReturn(null);
+  }
 
   useEffect(() => {
     if (!auth) {
@@ -165,6 +217,13 @@ function App() {
   function handleLogin(data) {
     setAuthNotice("");
     setAuth(data);
+    const target = parseReaderHash(window.location.hash);
+    if (target) {
+      setReader(target);
+      setPendingLookup(null);
+      setActivePage("reader");
+      return;
+    }
     if (pendingLookup) {
       setMappingInitial(pendingLookup);
       setPendingLookup(null);
@@ -333,6 +392,18 @@ function App() {
         return <DocumentUploadPage auth={auth} onOpenSection={handleOpenSection} />;
       case "how-it-works":
         return <HowItWorksPage anchor={howItWorksAnchor} />;
+      case "reader":
+        if (!reader) return renderPage(landingPage);
+        return (
+          <Suspense fallback={<p className="jr-loading" role="status">Opening the judgment…</p>}>
+            <JudgmentReaderPage
+              target={reader}
+              role={auth?.role}
+              onClose={closeReader}
+              onOpenSection={handleOpenSection}
+            />
+          </Suspense>
+        );
       default:
         return page === landingPage ? null : renderPage(landingPage);
     }
@@ -347,6 +418,9 @@ function App() {
           auth={auth}
           onLogout={() => {
             setAuthNotice("");
+            // A deliberate logout drops a reader link; an expired session keeps it for the next sign-in.
+            clearHash();
+            setReader(null);
             handleLogout();
           }}
           onChangeRole={handleChangeRole}
