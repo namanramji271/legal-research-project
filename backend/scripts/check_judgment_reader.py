@@ -127,6 +127,13 @@ def main() -> int:
     print(f"  with OCR gaps (a 'paras 8-9' block) {len(gap_docs)}")
     lost_first = [d for d, s in splits.items() if s.first_number == 2]
     print(f"  court-numbered where '1.' was not found (para 1 sits in the intro block) {len(lost_first)}")
+    others = {d: s for d, s in splits.items() if s.other_report_from is not None}
+    print(f"  with text from another law report (an other_report block) {len(others)}:")
+    for doc_id, split in sorted(others.items()):
+        raw = by_id[doc_id]["full_text"]
+        start = split.other_report_from
+        print(f"    {doc_id}: from {100 * start / len(raw):.0f}% of the text: "
+              f"{' / '.join(raw[start:start + 120].splitlines()[:3])!r}")
     certain = sum(1 for s in splits.values() for p in s.paragraphs if p.page_from is not None and p.page_from == p.page_to)
     total = sum(len(s.paragraphs) for s in splits.values())
     print(f"  with page markers {len(pages_docs)}; blocks with an exact page {certain}/{total}")
@@ -144,7 +151,7 @@ def main() -> int:
     chunks = sorted(_chunks(), key=lambda c: (c["doc_id"], c["chunk_index"]))
     normalised: dict[str, tuple[str, list[int]]] = {}
     hint: dict[str, int] = {}
-    mapped, misses, spans = 0, [], Counter()
+    mapped, misses, spans, in_other = 0, [], Counter(), []
     excerpt_tries, excerpt_hits = 0, 0
     for chunk in chunks:
         record, split = by_id[chunk["doc_id"]], splits.get(chunk["doc_id"])
@@ -158,7 +165,10 @@ def main() -> int:
             continue
         mapped += 1
         hint[chunk["doc_id"]] = norm[1].index(found[0]) if found[0] in norm[1] else 0
-        spans[min(len(jr.paragraphs_for(split, *found)), 6)] += 1
+        covered = jr.paragraphs_for(split, *found)
+        spans[min(len(covered), 6)] += 1
+        if any(p.kind == "other_report" for p in covered):
+            in_other.append(chunk["chunk_id"])
         if rng.random() < 0.1:  # a claim-support style excerpt from inside this chunk
             words = chunk["text"].split()
             if len(words) > 40:
@@ -168,6 +178,7 @@ def main() -> int:
                 hit = jr.locate_text(record["full_text"], excerpt, norm, within=found)
                 excerpt_hits += bool(hit and jr.display_ranges(split, *hit))
     print(f"chunks mapped {mapped}/{len(chunks)}; misses {len(misses)} {misses[:10]}")
+    print(f"  chunks reaching into an other_report block {len(in_other)}: {in_other}")
     print("  paragraphs a chunk spans: " + ", ".join(f"{k if k < 6 else '6+'}: {v}" for k, v in sorted(spans.items())))
     print(f"excerpts (30 words, '...' padded) mapped {excerpt_hits}/{excerpt_tries}")
     return 1 if failures or misses else 0

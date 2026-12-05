@@ -103,10 +103,10 @@ class Line:
 @dataclass
 class Paragraph:
     key: str  # "para-12", "op2-para-3", "part-7", "intro", "op2-intro"
-    kind: str  # "court" | "part" | "intro"
+    kind: str  # "court" | "part" | "intro" | "other_report"
     n: int | None
     n_to: int | None  # last number when OCR lost numbers ("paras 8-9"), else == n
-    opinion: int  # 1-based; >1 only for a separate opinion in a court-numbered judgment
+    opinion: int  # 1-based; >1 only for a separate opinion; 0 for other_report
     label: str  # "para 12", "paras 8-9", "part 7", ""
     page_from: int | None
     page_to: int | None
@@ -128,6 +128,8 @@ class SplitJudgment:
     opinions: int
     # 1, or 2 when the scan lost "1." (para 1's text is then in the intro block); None for parts
     first_number: int | None
+    # raw offset where text from the next law report starts (an "other_report" block), or None
+    other_report_from: int | None
     paragraphs: list[Paragraph]
     page_markers: list[tuple[int, int]]  # (raw offset, page)
     hidden_lines: list[str]  # header lines left out of the display (for the check script)
@@ -446,11 +448,12 @@ def _court_chains(cands: list[_Candidate]) -> list[list[_Candidate]]:
 # --- parts -------------------------------------------------------------------------------------
 
 
-def _part_bounds(raw: str, lines: list[Line]) -> list[int]:
-    """Start offsets of generated parts: a short line ending a sentence, followed by a capital,
-    ends a part; then parts under PART_MIN_CHARS are merged and parts over PART_MAX_CHARS split
-    at a sentence end."""
-    visible = [(i, l) for i, l in enumerate(lines) if not l.hidden and raw[l.content_from:l.content_to].strip()]
+def _part_bounds(raw: str, lines: list[Line], end: int) -> list[int]:
+    """Start offsets of generated parts in raw[:end]: a short line ending a sentence, followed by a
+    capital, ends a part; then parts under PART_MIN_CHARS are merged and parts over PART_MAX_CHARS
+    split at a sentence end."""
+    visible = [(i, l) for i, l in enumerate(lines)
+               if l.start < end and not l.hidden and raw[l.content_from:l.content_to].strip()]
     if not visible:
         return [0]
     lengths = sorted(l.content_to - l.content_from for _, l in visible)
@@ -462,16 +465,16 @@ def _part_bounds(raw: str, lines: list[Line]) -> list[int]:
         if (len(text) < SHORT_LINE_RATIO * median and _TERMINAL.search(text)
                 and following[:1] and (following[0].isupper() or following[0] in "\"(“")):
             bounds.append(nxt.start)
-    bounds.append(len(raw))
+    bounds.append(end)
     merged = [bounds[0]]
     for b in bounds[1:-1]:
         if b - merged[-1] >= PART_MIN_CHARS:
             merged.append(b)
-    if len(merged) > 1 and len(raw) - merged[-1] < PART_MIN_CHARS:
+    if len(merged) > 1 and end - merged[-1] < PART_MIN_CHARS:
         merged.pop()
     result = []
     for k, start in enumerate(merged):
-        stop = merged[k + 1] if k + 1 < len(merged) else len(raw)
+        stop = merged[k + 1] if k + 1 < len(merged) else end
         result.append(start)
         while stop - start > PART_MAX_CHARS:
             cut = _sentence_cut(raw, start + PART_TARGET_CHARS, stop - PART_MIN_CHARS)
@@ -492,6 +495,59 @@ def _sentence_cut(raw: str, at_least: int, at_most: int) -> int | None:
     return None
 
 
+# --- text from the next report ------------------------------------------------------------------
+
+# A law-report PDF slice can run on into the next case: its cause title, date, bench and
+# headnote follow this judgment's last line. Detected as: an outcome or agent line, then within
+# OTHER_REPORT_GAP lines a line that is only "v." (the cause title), then within OTHER_REPORT_REACH
+# lines a date or a bench line; and the parties are not this record's own title.
+OTHER_REPORT_GAP = 4
+OTHER_REPORT_REACH = 6
+_END_LINE = re.compile(
+    r"(?i)(?:\b(?:appeals?|petitions?|writ\s+petitions?|references?|applications?|matters?)\s+"
+    r"(?:is\s+|are\s+|stands?\s+)?(?:partly\s+|accordingly\s+)?"
+    r"(?:dismissed|allowed|disposed\s+of|answered|rejected|accepted)\b"
+    r"|^\s*(?:agents?|advocates?|counsel)\s+for\s+the\b"
+    r"|\bwill\s+be\s+released\b)")
+_VERSUS_LINE = re.compile(r"^\s*(?:[A-Z]\s+)?(?:v|vs|versus)\s*\.?\s*$", re.I)
+_DATE_LINE = re.compile(
+    r"^\s*(?:\d{4}\s+)?(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?,?\s+"
+    r"(?:\d{1,2}|[Il])\b[.,]?\s*(?:,?\s*\d{4})?\s*$", re.I)
+_BENCH = re.compile(r"[\[(][^\]\)]{3,200}?\bJ[JIl]\s?\.?\s*[\]\)]", re.S)
+
+
+# Words many cause titles share; they do not tell one case from another.
+_GENERIC_PARTY_WORDS = frozenset(
+    "UNION INDIA PRADESH UTTAR MADHYA ANDHRA HARYANA PUNJAB RAJASTHAN MAHARASHTRA KARNATAKA KERALA "
+    "GUJARAT BIHAR ORISSA ODISHA ASSAM BENGAL WEST TAMIL NADU DELHI ADMINISTRATION JHARKHAND "
+    "UTTARAKHAND HIMACHAL JAMMU KASHMIR GOVERNMENT OTHERS ANOTHER THROUGH REPRESENTED INSPECTOR "
+    "POLICE CENTRAL BUREAU INVESTIGATION SINGH KUMAR".split())
+
+
+def _other_report_start(raw: str, lines: list[Line], title: str) -> int | None:
+    """Raw offset where text from another law report begins, or None (see above)."""
+    words = _title_words(title) - _GENERIC_PARTY_WORDS
+    texts = [raw[l.content_from:l.content_to] for l in lines]
+    for i, text in enumerate(texts):
+        if not _VERSUS_LINE.match(text) or lines[i].hidden:
+            continue
+        before = range(max(0, i - OTHER_REPORT_GAP - 1), i)
+        ends = [k for k in before if _END_LINE.search(texts[k])]
+        if not ends:
+            continue
+        after = "\n".join(texts[i + 1:i + 1 + OTHER_REPORT_REACH])
+        if not (_BENCH.search(after) or any(_DATE_LINE.match(t) for t in texts[i + 1:i + 1 + OTHER_REPORT_REACH])):
+            continue
+        parties = " ".join(texts[ends[-1] + 1:i] + texts[i + 1:i + 3])
+        if words and _shares_title_word(parties, words):
+            continue  # this record's own cause title: not another report
+        start = ends[-1] + 1
+        while start < i and _END_LINE.search(texts[start]):
+            start += 1
+        return lines[start].start
+    return None
+
+
 # --- split ------------------------------------------------------------------------------------
 
 
@@ -503,8 +559,10 @@ def split_judgment(record: dict[str, Any]) -> SplitJudgment:
     markers, hidden = _mark_pages(raw, lines, doc_id, record.get("title") or "")
     line_starts = [l.start for l in lines]
     pages = page_range_of(doc_id)
+    other_from = _other_report_start(raw, lines, record.get("title") or "")
+    end = other_from if other_from is not None else len(raw)  # this judgment's own text
 
-    chains = _court_chains(_candidates(raw, lines))
+    chains = _court_chains([c for c in _candidates(raw, lines) if c.boundary < end])
     blocks: list[tuple[int, dict[str, Any]]] = []  # (raw start, fields)
     if chains:
         many = len(chains) > 1
@@ -532,9 +590,13 @@ def split_judgment(record: dict[str, Any]) -> SplitJudgment:
                                                    n_to=n_to, opinion=o, label=label)))
         numbering = "court"
     else:
-        for k, start in enumerate(_part_bounds(raw, lines), start=1):
+        for k, start in enumerate(_part_bounds(raw, lines, end), start=1):
             blocks.append((start, dict(key=f"part-{k}", kind="part", n=k, n_to=k, opinion=1, label=f"part {k}")))
         numbering = "parts"
+    if other_from is not None:
+        # Shown after a divider; no number, no pinpoint (see _other_report_start).
+        blocks.append((other_from, dict(key="other-report", kind="other_report", n=None, n_to=None,
+                                        opinion=0, label="")))
 
     blocks.sort(key=lambda b: b[0])
     paragraphs = []
@@ -559,7 +621,7 @@ def split_judgment(record: dict[str, Any]) -> SplitJudgment:
         first.raw_from = 0
         first.text, first.offsets = _display(raw, lines, line_starts, 0, first.raw_to)
     return SplitJudgment(doc_id=doc_id, numbering=numbering, opinions=max(1, len(chains)),
-                         first_number=chains[0][0].n if chains else None,
+                         first_number=chains[0][0].n if chains else None, other_report_from=other_from,
                          paragraphs=paragraphs, page_markers=markers, hidden_lines=hidden,
                          margin_lines=strips, page_range=pages)
 
@@ -628,12 +690,14 @@ def display_ranges(split: SplitJudgment, raw_from: int, raw_to: int) -> list[dic
 # --- pinpoints ---------------------------------------------------------------------------------
 
 
-def pinpoint(citation: str, paragraph: Paragraph, opinions: int = 1) -> str:
+def pinpoint(citation: str, paragraph: Paragraph, opinions: int = 1) -> str | None:
     """"[1983] 2 S.C.R. 690, para 12" for the court's numbers ("paras 8-9" where OCR lost one,
     "opinion 2, para 3" in a judgment with separate opinions); "[1952] 1 S.C.R. 567, at 571" for
     a generated part or intro when its page is known ("at 571-572" when only a range is known);
-    otherwise the citation alone."""
+    otherwise the citation alone. None for text from another report: it is not this judgment."""
     citation = (citation or "").strip()
+    if paragraph.kind == "other_report":
+        return None
     if paragraph.kind == "court":
         opinion = f"opinion {paragraph.opinion}, " if opinions > 1 else ""
         return f"{citation}, {opinion}{paragraph.label}"

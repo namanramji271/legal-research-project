@@ -173,6 +173,49 @@ def test_long_part_is_split_at_a_sentence_end_not_after_an_abbreviation():
     assert all(p.text.startswith("Mr. Kohli") for p in split.paragraphs)
 
 
+# --- text from the next law report ---------------------------------------------------------------
+
+NEXT_REPORT = (
+    "".join(f"{n}. Paragraph {n} of this judgment.\n{BODY}" for n in range(1, 5))
+    + "this appeal is dismissed.\nB.K.M Appeal dismissed.\n"
+    + "M.N. DAMANI\nv.\nS.K. SINHA AND ORS.\nMAY 2, 2001\n[D.P. MOHAPATRA AND SHIVARAJ V. PATIL, JJ.]\n"
+    + "Code of Criminal Procedure, 1973-Section 482-Quashing of proceedings.\n"
+    + "1. Leave granted.\n2. The respondents were accused.\n3. Another case altogether.\n"
+)
+
+
+def test_text_from_the_next_report_is_its_own_block():
+    split = _split(NEXT_REPORT, doc_id="2001_3_409_423", title="RAJU versus STATE OF HARYANA")
+    last = split.paragraphs[-1]
+    assert last.kind == "other_report" and last.key == "other-report"
+    assert last.n is None and last.label == "" and last.text.startswith("M.N. DAMANI v. S.K. SINHA AND ORS.")
+    assert split.other_report_from == last.raw_from
+    # its "1. 2. 3." are not this judgment's paragraphs
+    assert [p.n for p in split.paragraphs if p.kind == "court"] == [1, 2, 3, 4]
+    assert split.paragraphs[-2].text.endswith("B.K.M Appeal dismissed.")
+    assert jr.pinpoint("[2001] 3 S.C.R. 409", last) is None
+
+
+def test_a_chunk_reaching_into_the_next_report_is_reported():
+    split = _split(NEXT_REPORT, doc_id="2001_3_409_423", title="RAJU versus STATE OF HARYANA")
+    found = jr.locate_text(NEXT_REPORT, "B.K.M Appeal dismissed. M.N. DAMANI v. S.K. SINHA")
+    assert [p.kind for p in jr.paragraphs_for(split, *found)] == ["court", "other_report"]
+
+
+def test_the_records_own_cause_title_is_not_another_report():
+    text = ("Appeal dismissed.\nRAJU\nv.\nSTATE OF HARYANA\nMAY 2, 2001\n[M.B. SHAH AND BRIJESH KUMAR, JJ.]\n"
+            + "".join(f"{n}. Paragraph {n}.\n{BODY}" for n in range(1, 5)))
+    split = _split(text, doc_id="2001_3_409_423", title="RAJU versus STATE OF HARYANA")
+    assert split.other_report_from is None and all(p.kind != "other_report" for p in split.paragraphs)
+
+
+def test_a_v_line_inside_the_judgment_is_not_another_report():
+    # old SCR side notes put "v." on its own line mid-text; no end marker before it
+    text = "".join(f"{n}. Paragraph {n}.\n{BODY}" for n in range(1, 3)) + "Amjad Khan\nv.\nThe State.\n" + \
+           "".join(f"{n}. Paragraph {n}.\n{BODY}" for n in range(3, 5))
+    assert _split(text).other_report_from is None
+
+
 # --- page headers -------------------------------------------------------------------------------
 
 PAGED = (
