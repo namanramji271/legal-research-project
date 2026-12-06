@@ -49,7 +49,9 @@ app.add_middleware(BodySizeLimit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    # Every method a route uses: a method missing here makes the browser's preflight a 400
+    # ("Disallowed CORS method") and the real request is never sent (My research DELETEs).
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
     expose_headers=["Retry-After"],
 )

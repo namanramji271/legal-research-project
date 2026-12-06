@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API_BASE, authFetch } from "../api.js";
-import { apiError, errorState } from "../apiErrors.js";
+import { apiFetch, errorState, readJson } from "../apiErrors.js";
 import Icon from "../components/Icon.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import { refreshSaved } from "../components/savedStore.js";
@@ -21,9 +21,8 @@ async function request(path, options = {}, fallback = "The request failed") {
     init.body = JSON.stringify(options.json);
     delete init.json;
   }
-  const response = await authFetch(`${API_BASE}${path}`, init);
-  if (!response.ok) throw await apiError(response, fallback);
-  return response;
+  // 4xx/5xx: the server's message; "offline" only when no answer came (apiErrors.apiFetch).
+  return apiFetch(authFetch, `${API_BASE}${path}`, init, fallback);
 }
 
 function saveBlob(blob, name) {
@@ -62,7 +61,7 @@ function ItemRow({ item, role, folders, onOpenSection, onChanged, onRemoved, foc
     setMessage("");
     try {
       const response = await request(RESEARCH_PATHS.item(item.id), { method: "PATCH", json: body }, "Saving the change failed");
-      const data = await response.json();
+      const data = await readJson(response);
       onChanged(data.item, what);
       setMessage(what === "note" ? "Note saved." : "Moved.");
     } catch (e) {
@@ -220,7 +219,7 @@ export default function MyResearchPage({ role, focus = null, onOpenSection }) {
 
   const loadFolders = useCallback(async () => {
     try {
-      const data = await (await request(RESEARCH_PATHS.folders, {}, "Loading your folders failed")).json();
+      const data = await readJson(await request(RESEARCH_PATHS.folders, {}, "Loading your folders failed"));
       setFolders({ status: "ready", list: data.folders, error: null });
       setSelected((current) => (data.folders.some((f) => f.id === current) ? current : data.folders[0]?.id ?? null));
     } catch (e) {
@@ -240,7 +239,7 @@ export default function MyResearchPage({ role, focus = null, onOpenSection }) {
     setConfirmDelete(false);
     setFolderError(null);
     request(RESEARCH_PATHS.folder(selected), {}, "Opening the folder failed")
-      .then((r) => r.json())
+      .then(readJson)
       .then((data) => !cancelled && setFolder({ status: "ready", data, error: null }))
       .catch((e) => !cancelled && setFolder({ status: "error", data: null, error: errorState(e) }));
     return () => {
@@ -265,7 +264,7 @@ export default function MyResearchPage({ role, focus = null, onOpenSection }) {
       return;
     }
     try {
-      const created = await (await request(RESEARCH_PATHS.folders, { json: { name: newName } }, "Creating the folder failed")).json();
+      const created = await readJson(await request(RESEARCH_PATHS.folders, { json: { name: newName } }, "Creating the folder failed"));
       setNewName("");
       setNewError("");
       await loadFolders();
