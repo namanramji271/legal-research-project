@@ -14,7 +14,8 @@ import { ResultAction, ResultRow, SectionBadges, SkeletonRows, TranslationNotice
 import { sectionsKey, typedWords } from "../utils/resultWords.js";
 import { ErrorNotice, SavedNote, ServiceChip } from "./ServiceStatus.jsx";
 import StatusLine from "./StatusLine.jsx";
-import { readerLinkFor } from "../utils/readerLink.js";
+import { docIdOfChunk, readerLinkFor } from "../utils/readerLink.js";
+import SaveButton from "./SaveButton.jsx";
 
 const SEARCH_RESULT_LIMIT = 15;
 const MAX_COMPARE = 3;
@@ -606,6 +607,9 @@ export default function SearchPage({
                         >
                           {isInCaseFile ? "In case file" : "Add to case file"}
                         </ResultAction>
+                        {docIdOfChunk(result.chunk_id) && (
+                          <SaveButton target={{ kind: "judgment", docId: docIdOfChunk(result.chunk_id) }} what="this judgment" />
+                        )}
                         {isJudge && (
                           <ResultAction
                             icon={<ActionIcon name={isSelected ? "check" : "plus"} />}

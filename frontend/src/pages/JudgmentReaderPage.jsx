@@ -5,6 +5,7 @@ import { pageTitle } from "../brand.js";
 import Icon from "../components/Icon.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import PrecedentLinks from "../components/PrecedentLinks.jsx";
+import SaveButton from "../components/SaveButton.jsx";
 import { SectionBadges } from "../components/ResultParts.jsx";
 import { ErrorNotice } from "../components/ServiceStatus.jsx";
 import StatusLine from "../components/StatusLine.jsx";
@@ -262,11 +263,14 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
         title={header.title}
         back={{ label: "Close judgment", onClick: onClose }}
         aside={
-          wholeCitation && (
-            <button type="button" className="result-action" onClick={() => copy(wholeCitation, "whole")}>
-              {copiedKey === "whole" ? "Copied" : "Copy citation"}
-            </button>
-          )
+          <span className="jr-head-actions">
+            {wholeCitation && (
+              <button type="button" className="result-action" onClick={() => copy(wholeCitation, "whole")}>
+                {copiedKey === "whole" ? "Copied" : "Copy citation"}
+              </button>
+            )}
+            <SaveButton target={{ kind: "judgment", docId }} what="this judgment" />
+          </span>
         }
       />
       <div className="jr-meta">
@@ -407,6 +411,13 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
                     >
                       {copiedKey === p.key ? "Copied" : "Copy citation"}
                     </button>
+                  )}
+                  {isExportable(p) && (
+                    <SaveButton
+                      target={{ kind: "paragraph", docId, key: p.key }}
+                      what={label || "the opening of the judgment"}
+                      className="jr-save"
+                    />
                   )}
                 </div>
               </section>

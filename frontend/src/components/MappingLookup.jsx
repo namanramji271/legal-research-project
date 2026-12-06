@@ -3,6 +3,7 @@ import { API_BASE } from "../api.js";
 import { apiError, errorState } from "../apiErrors.js";
 import { parseSectionInput, useMappingAll } from "../mappingData.js";
 import PageHeader from "./PageHeader.jsx";
+import SaveButton from "./SaveButton.jsx";
 import SectionCheck from "./SectionCheck.jsx";
 import StatusLine from "./StatusLine.jsx";
 import { ErrorNotice } from "./ServiceStatus.jsx";
@@ -290,6 +291,13 @@ export default function MappingLookup({ onSearchCase, initialLookup = null, plai
             <>
               {/* Order: plates and map line, legal status, the redline, what changed, the cases chart, top cases. */}
               <MapLine mapping={mapping} changed={result.changed} diff={result.diff} lookedUp={current} />
+              <div className="map-save">
+                <SaveButton
+                  target={{ kind: "mapping", ipc: mapping.ipc_section, bns: mapping.bns_section }}
+                  what={`IPC ${mapping.ipc_section} and BNS ${mapping.bns_section}`}
+                  label="Save mapping"
+                />
+              </div>
               <LegalStatus summary={result.summary} />
               <Redline result={result} />
               <WhatChanged summary={result.summary} notes={mapping.notes} />
