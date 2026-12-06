@@ -145,6 +145,162 @@
   white-space: pre-line;
 }
 
+/* Cases cited and citing (feat/precedent-links): a ruled panel like the headnote; case names in
+   Literata (Reading Title), citations and counts in lining figures, links in Navy Ink. */
+.jr-links {
+  margin: 0 0 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+section.jr-links {
+  padding: 0.6rem 0.85rem;
+}
+
+.jr-links > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.8rem;
+  padding: 0.6rem 0.85rem;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+
+.jr-links-name {
+  color: var(--ink);
+  font: 600 var(--t-sm) / 1.4 var(--f-ui);
+}
+
+.jr-links-sum,
+.jr-links-loading {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 var(--t-xs) / 1.4 var(--f-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.jr-links summary:focus-visible,
+.jr-links a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.jr-links-body {
+  padding: 0 0.85rem 0.85rem;
+}
+
+.jr-links-note {
+  margin: 0 0 0.9rem;
+  max-width: 68ch;
+  color: var(--ink-2);
+  font: 400 var(--t-xs) / 1.45 var(--f-ui);
+}
+
+.jr-links-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1rem 2rem;
+}
+
+.jr-links-h {
+  margin: 0 0 0.35rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  font: 700 var(--t-sm) / 1.3 var(--f-ui);
+}
+
+.jr-links-count {
+  color: var(--ink-2);
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.jr-links-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jr-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.6rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.jr-links-row:last-child {
+  border-bottom: 0;
+}
+
+.jr-links-title {
+  color: var(--ink);
+  font: 600 1.04rem / 1.35 var(--f-read);
+  text-decoration: none;
+  border-radius: var(--r-small);
+}
+
+.jr-links-title:hover,
+.jr-links-place:hover {
+  text-decoration: underline;
+}
+
+.jr-links-cite,
+.jr-links-parallel,
+.jr-links-at {
+  color: var(--ink-2);
+  font: 400 var(--t-xs) / 1.4 var(--f-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.jr-links-cite.is-outside {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.jr-links-place {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--r-small);
+}
+
+.jr-links-empty {
+  margin: 0.35rem 0 0;
+  color: var(--ink-2);
+  font: 400 var(--t-sm) / 1.45 var(--f-ui);
+}
+
+.jr-links-outside {
+  margin-top: 0.7rem;
+}
+
+.jr-links-outside > summary {
+  color: var(--ink);
+  font: 600 var(--t-xs) / 1.4 var(--f-ui);
+  cursor: pointer;
+  border-radius: var(--r-small);
+}
+
+.jr-links-outside[open] > summary {
+  margin-bottom: 0.2rem;
+}
+
+.jr-links-outside .jr-links-list {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 880px) {
+  .jr-links-cols {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Search within: stays in reach while reading a long judgment. */
 .jr-tools {
   position: sticky;
