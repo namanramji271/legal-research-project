@@ -11,6 +11,7 @@ config.check_corpus_built()
 from documents import router as documents_router
 from mapping import router as mapping_router
 from mapping_detail import router as mapping_detail_router
+from section_check import router as section_check_router
 from landing import router as landing_router
 from evidence import router as evidence_router
 from search import router as search_router
@@ -43,6 +44,7 @@ app.add_middleware(
 )
 app.include_router(mapping_router)
 app.include_router(mapping_detail_router)
+app.include_router(section_check_router)
 app.include_router(landing_router)
 app.include_router(evidence_router)
 app.include_router(search_router)

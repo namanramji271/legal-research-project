@@ -3,6 +3,7 @@ import { API_BASE } from "../api.js";
 import { apiError, errorState } from "../apiErrors.js";
 import { parseSectionInput, useMappingAll } from "../mappingData.js";
 import PageHeader from "./PageHeader.jsx";
+import SectionCheck from "./SectionCheck.jsx";
 import StatusLine from "./StatusLine.jsx";
 import { ErrorNotice } from "./ServiceStatus.jsx";
 import {
@@ -22,6 +23,43 @@ import {
 
 // IPC <-> BNS (preview D M1-M6, shape-plan 4.3). GET /mapping/detail/{code}/{section} for a lookup;
 // GET /mapping/all for the overview (the empty state) and the "Not in this tool" list.
+
+const TABS = [
+  { id: "lookup", label: "Look up a section" },
+  { id: "check", label: "Check a document" },
+];
+
+// ARIA tabs: Left/Right (and Home/End) move between the two tabs and select them.
+function MapTabs({ tab, onChange }) {
+  function onKeyDown(event) {
+    const at = TABS.findIndex((t) => t.id === tab);
+    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = TABS[(next + TABS.length) % TABS.length];
+    onChange(target.id);
+    document.getElementById(`map-tab-${target.id}`)?.focus();
+  }
+  return (
+    <div className="map-tabs" role="tablist" aria-label="IPC ↔ BNS tools" onKeyDown={onKeyDown}>
+      {TABS.map((t) => (
+        <button
+          key={t.id}
+          id={`map-tab-${t.id}`}
+          type="button"
+          role="tab"
+          className="map-tab"
+          aria-selected={tab === t.id}
+          aria-controls={`map-panel-${t.id}`}
+          tabIndex={tab === t.id ? 0 : -1}
+          onClick={() => onChange(t.id)}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function LookupSkeleton() {
   return (
@@ -48,6 +86,7 @@ export default function MappingLookup({ onSearchCase, initialLookup = null, plai
   // Did the reader choose the code (the toggle, "IPC 302", or a link that names it)? Then a number
   // both codes use gets a one-line Notice; a bare number keeps the full Caution.
   const [explicit, setExplicit] = useState(false);
+  const [tab, setTab] = useState("lookup");
   const toggled = useRef(false);
   const requestRef = useRef(0);
   const resultRef = useRef(null);
@@ -93,6 +132,7 @@ export default function MappingLookup({ onSearchCase, initialLookup = null, plai
   useEffect(() => {
     if (!initialLookup || handled.current === initialLookup) return;
     handled.current = initialLookup;
+    setTab("lookup");
     lookUp(initialLookup.code === "BNS" ? "BNS" : "IPC", initialLookup.section);
     // lookUp is recreated each render; the lookup is keyed on the initialLookup object.
   }, [initialLookup]);
@@ -150,6 +190,20 @@ export default function MappingLookup({ onSearchCase, initialLookup = null, plai
         }
       />
 
+      <MapTabs tab={tab} onChange={setTab} />
+
+      {/* Both panels stay mounted, so a checked document survives a look-up and the way back. */}
+      <div id="map-panel-check" role="tabpanel" aria-labelledby="map-tab-check" hidden={tab !== "check"}>
+        <SectionCheck
+          plain={plain}
+          onOpen={(openCode, openSection) => {
+            setTab("lookup");
+            lookUp(openCode, openSection);
+          }}
+        />
+      </div>
+
+      <div id="map-panel-lookup" role="tabpanel" aria-labelledby="map-tab-lookup" hidden={tab !== "lookup"}>
       {/* M1 */}
       <form className="map-lookup" onSubmit={handleSubmit} noValidate>
         <CodeToggle
@@ -264,6 +318,7 @@ export default function MappingLookup({ onSearchCase, initialLookup = null, plai
         ) : (
           <ErrorNotice error={errorState(overview.error)} what="The section overview" onRetry={overview.reload} />
         ))}
+      </div>
     </section>
   );
 }

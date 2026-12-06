@@ -6,7 +6,7 @@ Design notes (see AGENTS.md / project_status_checklist.md, Stage 2):
   role-based PERSONALIZATION enforced at the API layer, not a security
   boundary against someone falsely claiming a professional identity.
   Say this explicitly in the paper if this feature is described there.
-- Backed by a dedicated SQLite file (backend/data/users.db), kept fully
+- Backed by a dedicated SQLite file (backend/data/users.db, or USERS_DB if set), kept fully
   separate from mapping.db (which is a generated artifact, rebuilt from
   ipc_bns_mapping.csv on every startup if the CSV is newer). users.db
   must NEVER be dropped/regenerated — it holds real user data. Only
@@ -51,7 +51,17 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 24 hours
 
 VALID_ROLES = ("lawyer", "judge", "student", "public")
 
-DB_PATH = Path(__file__).parent / "data" / "users.db"
+DEFAULT_DB_PATH = Path(__file__).parent / "data" / "users.db"
+
+
+def users_db_path(environ=None) -> Path:
+    """USERS_DB (a file path) if set and not blank, else backend/data/users.db. The one place the
+    users DB location is decided; everything opens it through DB_PATH."""
+    value = (os.environ if environ is None else environ).get("USERS_DB", "").strip()
+    return Path(value).expanduser() if value else DEFAULT_DB_PATH
+
+
+DB_PATH = users_db_path()
 
 # tokenUrl is just for OpenAPI docs' "Authorize" button - doesn't affect behavior
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)

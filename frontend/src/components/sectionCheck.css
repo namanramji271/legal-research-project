@@ -1,0 +1,267 @@
+/* IPC <-> BNS "Check a document" (SectionCheck.jsx). DESIGN.md: IPC ochre outlined, BNS petrol
+   filled, code word always printed; a section with no code is dashed caution, another Act is grey. */
+
+.map-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--rule);
+  margin: 0 0 1.25rem;
+}
+.map-tab {
+  font: inherit;
+  font-size: var(--t-ui);
+  font-weight: 600;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0.55rem 0.85rem;
+  margin-bottom: -1px;
+  cursor: pointer;
+  border-radius: var(--r-small) var(--r-small) 0 0;
+}
+.map-tab:hover {
+  color: var(--ink);
+}
+.map-tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.map-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.chk-intro {
+  max-width: 68ch;
+  color: var(--ink-2);
+  margin: 0 0 1rem;
+}
+.chk-form {
+  display: grid;
+  gap: 0.5rem;
+}
+.chk-label {
+  font-weight: 600;
+}
+.chk-input {
+  width: 100%;
+  font: inherit;
+  font-family: var(--f-read);
+  line-height: var(--lh-read);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.85rem;
+  resize: vertical;
+  min-height: 10rem;
+}
+.chk-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.chk-input[aria-invalid="true"] {
+  border-color: var(--caution);
+}
+.chk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.chk-counter {
+  margin-right: auto;
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.chk-counter.is-over {
+  color: var(--caution-ink);
+  font-weight: 600;
+}
+
+.chk-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.chk-heading {
+  font-size: var(--t-h3);
+  margin: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.chk-heading:focus {
+  outline: none;
+}
+.chk-heading:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.chk-subhead {
+  font-size: var(--t-ui);
+  font-weight: 600;
+  color: var(--ink-2);
+  margin: 0 0 0.5rem;
+}
+.chk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+@media (max-width: 900px) {
+  .chk-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.chk-row {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.85rem;
+  display: grid;
+  gap: 0.45rem;
+}
+.chk-row-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.chk-count {
+  margin-right: auto;
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.chk-meaning {
+  display: grid;
+  gap: 0.2rem;
+}
+.chk-mapline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.chk-arrow {
+  color: var(--ink-3);
+}
+.chk-open {
+  margin-left: auto;
+  font-size: var(--t-sm);
+}
+.chk-title {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.chk-muted {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+}
+.chk-alt {
+  display: grid;
+  gap: 0.35rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--rule);
+}
+.chk-note {
+  font-size: var(--t-sm);
+}
+
+.chk-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3em;
+  padding: 0.2em 0.42em;
+  border-radius: var(--r-chip);
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.chk-chip-code {
+  font-size: max(0.74em, 0.7rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.chk-chip-unstated {
+  color: var(--caution-ink);
+  border: 1px dashed var(--caution);
+}
+.chk-chip-other {
+  color: var(--ink-2);
+  background: var(--paper-3);
+  border: 1px solid var(--rule);
+}
+
+.chk-doc {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  font-family: var(--f-read);
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 34rem;
+  overflow: auto;
+}
+.chk-doc:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.chk-mark {
+  color: inherit;
+  background: transparent;
+  border-radius: var(--r-chip);
+  padding: 0.05em 0.2em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.chk-mark.chk-ipc {
+  color: var(--ipc);
+  border: 1px solid color-mix(in oklab, var(--ipc) 55%, transparent);
+  font-weight: 600;
+}
+.chk-mark.chk-bns {
+  color: var(--bns-ink);
+  background: var(--bns-tint);
+  border: 1px solid color-mix(in oklab, var(--bns) 30%, transparent);
+  font-weight: 600;
+}
+.chk-mark.chk-unstated {
+  color: var(--caution-ink);
+  border: 1px dashed var(--caution);
+}
+.chk-mark.chk-other {
+  background: var(--paper-3);
+  border: 1px solid var(--rule);
+}
+.chk-mark:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.chk-legend {
+  margin: 0.5rem 0 0;
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}

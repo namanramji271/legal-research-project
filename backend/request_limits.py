@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import os
 
-UPLOAD_PATHS = ("/documents/upload", "/documents/explain-image")
+UPLOAD_PATHS = ("/documents/upload", "/documents/explain-image", "/mapping/check-file")
 UPLOAD_MAX_BYTES = int(os.environ.get("UPLOAD_MAX_BYTES", 10 * 1024 * 1024))
 BODY_MAX_BYTES = int(os.environ.get("BODY_MAX_BYTES", 1024 * 1024))
 
