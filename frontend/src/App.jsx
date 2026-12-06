@@ -14,6 +14,9 @@ import LandingPage from "./pages/LandingPage.jsx";
 import ComparisonPage from "./pages/ComparisonPage.jsx";
 import CounterArgumentsPage from "./pages/CounterArgumentsPage.jsx";
 import HowItWorksPage from "./pages/HowItWorksPage.jsx";
+import MyResearchPage from "./pages/MyResearchPage.jsx";
+import { refreshSaved } from "./components/savedStore.js";
+import { OPEN_RESEARCH_EVENT } from "./utils/research.js";
 import { parseReaderHash } from "./utils/readerLink.js";
 import { ServiceProvider } from "./components/ServiceStatus.jsx";
 import "./App.css";
@@ -34,6 +37,7 @@ const PAGE_TITLES = {
   compare: "Compare",
   "counter-arguments": "Counter-arguments",
   "how-it-works": "How it works",
+  research: "My research",
   reader: "Judgment",
 };
 
@@ -90,6 +94,8 @@ function App() {
   const [jumpOpen, setJumpOpen] = useState(false);
   const [askPrefill, setAskPrefill] = useState(null);
   const [searchRun, setSearchRun] = useState(null);
+  // My research opened at a saved item (a "Saved" button): {folderId, itemId}.
+  const [researchFocus, setResearchFocus] = useState(null);
 
   const isLawyerOrJudge = auth?.role === "lawyer" || auth?.role === "judge";
 
@@ -114,6 +120,22 @@ function App() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, [auth]);
+
+  // Saved items belong to the signed-in user: load them again for each sign-in.
+  useEffect(() => {
+    refreshSaved();
+  }, [auth?.token]);
+
+  // A "Saved" button anywhere opens My research at that item.
+  useEffect(() => {
+    function onOpen(event) {
+      setResearchFocus({ ...event.detail });
+      setReaderReturn(null);
+      setActivePage("research");
+    }
+    window.addEventListener(OPEN_RESEARCH_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_RESEARCH_EVENT, onOpen);
+  }, []);
 
   // Leaving the reader for another page drops its link from the address bar.
   useEffect(() => {
@@ -149,6 +171,7 @@ function App() {
     // "how-it-works#search" opens How it works at that method note.
     const [page, anchor = ""] = target.split("#");
     if (page === "mapping") setMappingInitial(null);
+    if (page === "research") setResearchFocus(null);
     setHowItWorksAnchor(anchor);
     if ((page === "search" || page === "upload") && !isLawyerOrJudge) {
       setActivePage(landingPageFor(auth?.role));
@@ -402,6 +425,8 @@ function App() {
         return <DocumentUploadPage auth={auth} onOpenSection={handleOpenSection} />;
       case "how-it-works":
         return <HowItWorksPage anchor={howItWorksAnchor} />;
+      case "research":
+        return <MyResearchPage role={auth?.role} focus={researchFocus} onOpenSection={handleOpenSection} />;
       case "reader":
         if (!reader) return renderPage(landingPage);
         return (

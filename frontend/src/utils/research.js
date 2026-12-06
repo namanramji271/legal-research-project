@@ -6,6 +6,7 @@ import { shortCaseTitle } from "./caseName.js";
 import { readerHash } from "./readerLink.js";
 
 export const FOLDER_NAME_MAX = 80;
+export const FOLDERS_MAX = 20; // the default folder included (backend research.MAX_FOLDERS)
 export const NOTE_MAX = 2000;
 export const EMPTY_TEXT = "Nothing saved yet. Use Save in a judgment or the IPC ↔ BNS page.";
 export const EMPTY_FOLDER_TEXT = "Nothing in this folder yet.";

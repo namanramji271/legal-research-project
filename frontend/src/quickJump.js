@@ -11,6 +11,7 @@ const PAGES = {
   question: { label: "Ask", hint: "Ask a question about the judgments" },
   mapping: { label: "IPC ↔ BNS", hint: "Look up a section in either code" },
   upload: { label: "Upload", hint: "Summarise a document" },
+  research: { label: "My research", hint: "Your saved judgments, paragraphs and mappings" },
   "how-it-works": { label: "How it works", hint: "Methods and numbers" },
 };
 
@@ -23,8 +24,8 @@ export function isLawyerOrJudge(role) {
 /** The pages a role can open, in its sidebar order (Search and Upload: lawyer and judge only). */
 export function pagesFor(role) {
   const ids = isLawyerOrJudge(role)
-    ? ["search", "question", "mapping", "upload", "how-it-works"]
-    : ["question", "mapping", "how-it-works"];
+    ? ["search", "question", "mapping", "upload", "research", "how-it-works"]
+    : ["question", "mapping", "research", "how-it-works"];
   return ids.map((id) => ({
     id: `page-${id}`,
     kind: "page",

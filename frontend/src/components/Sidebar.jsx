@@ -10,6 +10,7 @@ const NAV = {
   question: { label: "Ask", icon: "ask" },
   mapping: { label: "IPC ↔ BNS", icon: "mapping" },
   upload: { label: "Upload", icon: "upload" },
+  research: { label: "My research", icon: "folder" },
 };
 const ROLE_WORDS = { lawyer: "Lawyer", judge: "Judge", student: "Student", public: "Public" };
 
@@ -19,6 +20,7 @@ function navGroupsFor(role) {
   const groups = [
     { label: "Research", items: lawyerOrJudge ? ["search", "question", "mapping"] : ["question", "mapping"] },
     { label: "Documents", items: lawyerOrJudge ? ["upload"] : [] },
+    { label: "Saved", items: ["research"] },
   ];
   return groups.filter((group) => group.items.length > 0);
 }
