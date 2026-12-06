@@ -4,6 +4,7 @@ import { apiError, errorState } from "../apiErrors.js";
 import { pageTitle } from "../brand.js";
 import Icon from "../components/Icon.jsx";
 import PageHeader from "../components/PageHeader.jsx";
+import PrecedentLinks from "../components/PrecedentLinks.jsx";
 import { SectionBadges } from "../components/ResultParts.jsx";
 import { ErrorNotice } from "../components/ServiceStatus.jsx";
 import StatusLine from "../components/StatusLine.jsx";
@@ -291,6 +292,7 @@ export default function JudgmentReaderPage({ target, role, onClose, onOpenSectio
           <p className="jr-headnote-text">{data.headnote}</p>
         </details>
       )}
+      <PrecedentLinks docId={docId} role={role} />
 
       <div className="jr-tools" role="search" aria-label="Search within this judgment">
         <label className="jr-search">
