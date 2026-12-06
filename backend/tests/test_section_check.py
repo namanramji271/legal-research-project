@@ -47,6 +47,27 @@ def test_patterns(text, expected):
     assert found(text) == expected
 
 
+@pytest.mark.parametrize("text, snippet", [
+    ("Section 304A IPC.", "Section 304A IPC"),
+    ("He was charged u/s 302 I.P.C.", "u/s 302 I.P.C."),
+    ("u/s 302 I. P. C. was framed", "u/s 302 I. P. C."),
+    ("Filed under 103(1) BNS.", "103(1) BNS"),
+    ("Charged under B.N.S. s. 104.", "B.N.S. s. 104"),
+    ("Section 302 of the Indian Penal Code.", "Section 302 of the Indian Penal Code"),
+    ("s. 101 of the Bharatiya Nyaya Sanhita, 2023.", "s. 101 of the Bharatiya Nyaya Sanhita, 2023"),
+    ("Section 482 CrPC.", "Section 482 CrPC"),
+    ("Section 482 Cr.P.C.", "Section 482 Cr.P.C."),
+])
+def test_a_sentence_full_stop_is_never_taken(text, snippet):
+    [ref] = sc.check_text(text)["references"]
+    assert ref["snippet"] == snippet
+    assert text[ref["offset"]:ref["offset"] + ref["length"]] == ref["snippet"]
+
+
+def test_dotted_bnss_is_still_not_bns():
+    assert found("Section 35 B.N.S.S. and s. 36 B.N.S.S") == [("other", "BNSS", "35"), ("other", "BNSS", "36")]
+
+
 def test_both_codes_spelled_out_in_one_sentence():
     text = ("Section 302 of the Indian Penal Code, 1860 corresponds to Section 103(1) of the "
             "Bharatiya Nyaya Sanhita, 2023.")

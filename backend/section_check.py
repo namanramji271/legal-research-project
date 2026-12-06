@@ -33,15 +33,23 @@ FILE_SUFFIXES = (".txt", ".pdf")
 
 # --- patterns ---------------------------------------------------------------------------------
 
-_IPC = r"(?<![A-Za-z.])(?:I\.?\s?P\.?\s?C\.?(?![A-Za-z])|Indian\s+Penal\s+Code(?:\s*,?\s*1860)?)"
+def _abbr(*letters: str) -> str:
+    """An abbreviation, either undotted ("IPC") or fully dotted ("I.P.C.", spaces allowed after the
+    dots). Only the fully dotted form owns its final dot, so a sentence's full stop after "IPC." is
+    never part of the match; a longer word or abbreviation ("BNSS", "B.N.S.S.") is refused."""
+    dotted = r"\.\s?".join(letters) + r"\.?"
+    return rf"(?:{dotted}|{''.join(letters)})(?!\.?[A-Za-z])"
+
+
+_IPC = rf"(?<![A-Za-z.])(?:{_abbr('I', 'P', 'C')}|Indian\s+Penal\s+Code(?:\s*,?\s*1860)?)"
 # "BNS" but never "BNSS" (the procedure code): the letter after S is refused.
-_BNS = r"(?<![A-Za-z.])(?:B\.?\s?N\.?\s?S\.?(?![A-Za-z])|Bharatiya\s+Nyaya\s+Sanhita(?:\s*,?\s*2023)?)"
+_BNS = rf"(?<![A-Za-z.])(?:{_abbr('B', 'N', 'S')}|Bharatiya\s+Nyaya\s+Sanhita(?:\s*,?\s*2023)?)"
 _OTHER_NAMED = (
-    ("CrPC", r"Cr\.?\s?P\.?\s?C\.?(?![A-Za-z])|Code\s+of\s+Criminal\s+Procedure(?:\s*,?\s*1973)?"),
-    ("BNSS", r"B\.?\s?N\.?\s?S\.?\s?S\.?(?![A-Za-z])|Bharatiya\s+Nagarik\s+Suraksha\s+Sanhita(?:\s*,?\s*2023)?"),
-    ("BSA", r"B\.?\s?S\.?\s?A\.?(?![A-Za-z])|Bharatiya\s+Sakshya\s+Adhiniyam(?:\s*,?\s*2023)?"),
-    ("CPC", r"C\.?\s?P\.?\s?C\.?(?![A-Za-z])|Code\s+of\s+Civil\s+Procedure(?:\s*,?\s*1908)?"),
-    ("NDPS Act", r"N\.?\s?D\.?\s?P\.?\s?S\.?(?:\s+Act(?:\s*,?\s*1985)?)?(?![A-Za-z])"
+    ("CrPC", rf"{_abbr('Cr', 'P', 'C')}|Code\s+of\s+Criminal\s+Procedure(?:\s*,?\s*1973)?"),
+    ("BNSS", rf"{_abbr('B', 'N', 'S', 'S')}|Bharatiya\s+Nagarik\s+Suraksha\s+Sanhita(?:\s*,?\s*2023)?"),
+    ("BSA", rf"{_abbr('B', 'S', 'A')}|Bharatiya\s+Sakshya\s+Adhiniyam(?:\s*,?\s*2023)?"),
+    ("CPC", rf"{_abbr('C', 'P', 'C')}|Code\s+of\s+Civil\s+Procedure(?:\s*,?\s*1908)?"),
+    ("NDPS Act", rf"{_abbr('N', 'D', 'P', 'S')}(?:\s+Act(?:\s*,?\s*1985)?(?![A-Za-z]))?"
                  r"|Narcotic\s+Drugs\s+and\s+Psychotropic\s+Substances\s+Act(?:\s*,?\s*1985)?"),
 )
 # Any other "... Act": capitalised words (small joining words allowed between them), then "Act".
