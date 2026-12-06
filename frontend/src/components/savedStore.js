@@ -2,7 +2,7 @@
 // button: fetched once per sign-in, updated after each save and whenever My research changes.
 import { useEffect, useSyncExternalStore } from "react";
 import { API_BASE, authFetch } from "../api.js";
-import { apiError } from "../apiErrors.js";
+import { apiFetch, readJson } from "../apiErrors.js";
 import { RESEARCH_PATHS, refKey, saveBody } from "../utils/research.js";
 
 let state = { status: "idle", refs: {}, token: null };
@@ -31,9 +31,7 @@ export async function refreshSaved() {
   }
   set({ status: state.token === token ? state.status : "loading", token });
   try {
-    const response = await authFetch(`${API_BASE}${RESEARCH_PATHS.saved}`);
-    if (!response.ok) throw await apiError(response, "Loading saved items failed");
-    const data = await response.json();
+    const data = (await readJson(await apiFetch(authFetch, `${API_BASE}${RESEARCH_PATHS.saved}`, {}, "Loading saved items failed"))) || {};
     if (currentToken() === token) set({ status: "ready", refs: data.refs || {} });
   } catch {
     if (currentToken() === token) set({ status: "error" });
@@ -42,13 +40,12 @@ export async function refreshSaved() {
 
 /** Save a target ({kind, docId, key, ipc, bns}) to the default folder; returns the saved item. */
 export async function saveTarget(target) {
-  const response = await authFetch(`${API_BASE}${RESEARCH_PATHS.items}`, {
+  const response = await apiFetch(authFetch, `${API_BASE}${RESEARCH_PATHS.items}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(saveBody(target)),
-  });
-  if (!response.ok) throw await apiError(response, "Saving failed");
-  const { item } = await response.json();
+  }, "Saving failed");
+  const { item } = await readJson(response);
   set({ refs: { ...state.refs, [item.ref_key]: { item_id: item.id, folder_id: item.folder_id } } });
   return item;
 }
