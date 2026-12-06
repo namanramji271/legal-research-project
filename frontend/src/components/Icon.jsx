@@ -71,6 +71,9 @@ const PATHS = {
       <path d="M6 18 18 6" />
     </>
   ),
+  folder: <path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />,
+  bookmark: <path d="M7 4.5h10A1 1 0 0 1 18 5.5v14l-6-4-6 4v-14A1 1 0 0 1 7 4.5z" />,
+  saved: <path d="M7 4.5h10A1 1 0 0 1 18 5.5v14l-6-4-6 4v-14A1 1 0 0 1 7 4.5zM9 10l2.2 2.2L15.5 8" />,
 };
 
 export default function Icon({ name, className = "" }) {

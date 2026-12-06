@@ -20,6 +20,7 @@ from qa import router as qa_router
 from judgment_export import router as judgment_export_router
 from judgment_reader import router as judgment_reader_router
 from precedent_links import router as precedent_links_router, warm_in_background as warm_precedent_links
+from research import router as research_router, init_research_db
 from auth import router as auth_router, init_users_db
 from request_limits import BodySizeLimit
 
@@ -39,6 +40,7 @@ async def lifespan(_app):
 
 app = FastAPI(lifespan=lifespan, **({"docs_url": None, "redoc_url": None, "openapi_url": None} if PRODUCTION else {}))
 init_users_db()
+init_research_db()  # My research tables in the same users DB (idempotent)
 app.include_router(auth_router)
 
 # S3: 413 for bodies over the limit, before they are read (request_limits.py).
@@ -62,6 +64,7 @@ app.include_router(documents_router)
 app.include_router(judgment_reader_router)
 app.include_router(judgment_export_router)
 app.include_router(precedent_links_router)
+app.include_router(research_router)
 
 @app.get("/")
 def root():
