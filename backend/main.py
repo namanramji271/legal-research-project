@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,6 +19,7 @@ from search import router as search_router
 from qa import router as qa_router
 from judgment_export import router as judgment_export_router
 from judgment_reader import router as judgment_reader_router
+from precedent_links import router as precedent_links_router, warm_in_background as warm_precedent_links
 from auth import router as auth_router, init_users_db
 from request_limits import BodySizeLimit
 
@@ -28,7 +30,14 @@ PRODUCTION = os.environ.get("LEXBRIDGE_ENV", "").strip().lower() == "production"
 CORS_ORIGINS = [o.strip() for o in os.environ.get(
     "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
 
-app = FastAPI(**({"docs_url": None, "redoc_url": None, "openapi_url": None} if PRODUCTION else {}))
+@asynccontextmanager
+async def lifespan(_app):
+    # Builds the cites / cited-by index (about 0.6 s for 481 judgments) in a thread, off the first request.
+    warm_precedent_links()
+    yield
+
+
+app = FastAPI(lifespan=lifespan, **({"docs_url": None, "redoc_url": None, "openapi_url": None} if PRODUCTION else {}))
 init_users_db()
 app.include_router(auth_router)
 
@@ -52,6 +61,7 @@ app.include_router(qa_router)
 app.include_router(documents_router)
 app.include_router(judgment_reader_router)
 app.include_router(judgment_export_router)
+app.include_router(precedent_links_router)
 
 @app.get("/")
 def root():
