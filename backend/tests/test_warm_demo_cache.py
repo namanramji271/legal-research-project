@@ -20,6 +20,7 @@ for path in (BACKEND_DIR, BACKEND_DIR / "scripts"):
 os.environ.setdefault("GEMINI_API_KEY", "test-key-not-used")
 
 import answer_cache  # noqa: E402
+import llm  # noqa: E402
 import qa  # noqa: E402
 import warm_demo_cache as warm  # noqa: E402
 
@@ -129,7 +130,7 @@ def test_stops_cleanly_on_quota(env) -> None:
 
 
 def test_non_quota_failure_continues(env, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(qa.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(llm.time, "sleep", lambda _s: None)
     env.errors["Question: Q1"] = ConnectionError("503 UNAVAILABLE: overloaded")
     result = env.run(["Q1", "Q2"])
     assert result["status"] == "complete" and result["states"] == [warm.FAILED, warm.NEW]

@@ -5,9 +5,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import config
+import llm
 
 # Fail at startup, with build instructions, if the active corpus is not built locally.
 config.check_corpus_built()
+# Fail at startup, with a readable message, if LLM_PROVIDER's key or model is missing (llm.py).
+llm.check_config()
 
 from documents import router as documents_router
 from mapping import router as mapping_router
@@ -17,6 +20,7 @@ from landing import router as landing_router
 from evidence import router as evidence_router
 from search import router as search_router
 from qa import router as qa_router
+from llm_health import router as llm_health_router
 from judgment_export import router as judgment_export_router
 from judgment_reader import router as judgment_reader_router
 from precedent_links import router as precedent_links_router, warm_in_background as warm_precedent_links
@@ -62,6 +66,7 @@ app.include_router(landing_router)
 app.include_router(evidence_router)
 app.include_router(search_router)
 app.include_router(qa_router)
+app.include_router(llm_health_router)
 app.include_router(documents_router)
 app.include_router(judgment_reader_router)
 app.include_router(judgment_export_router)

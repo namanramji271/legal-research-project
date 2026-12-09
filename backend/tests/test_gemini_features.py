@@ -22,6 +22,7 @@ os.environ.setdefault("GEMINI_API_KEY", "test-key-not-used")
 import answer_cache  # noqa: E402
 import config  # noqa: E402
 import documents  # noqa: E402
+import llm  # noqa: E402
 import gemini  # noqa: E402
 import qa  # noqa: E402
 
@@ -64,7 +65,7 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     fake = FakeGemini()
     monkeypatch.setattr(answer_cache, "APP_CACHE_DIR", tmp_path / "answers")
     monkeypatch.setattr(gemini, "request", fake)
-    monkeypatch.setattr(gemini.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(llm.time, "sleep", lambda _s: None)
     monkeypatch.setattr(documents, "find_judgment_by_case_name", lambda name: RECORDS.get(name))
 
     def set_mode(mode: str) -> None:
@@ -114,7 +115,7 @@ def test_empty_answer_is_retried_not_cached_then_503(env) -> None:
     env.fake.answers = [("p", "   ")]
     with pytest.raises(gemini.AnswerServiceUnavailable) as caught:
         gemini.generate_text("p")
-    assert len(env.fake.prompts) == gemini.RETRY_ATTEMPTS and not env.cache_dir.exists()
+    assert len(env.fake.prompts) == llm.RETRY_ATTEMPTS and not env.cache_dir.exists()
     assert caught.value.status_code == 503 and caught.value.detail == gemini.ANSWER_SERVICE_UNAVAILABLE
 
 

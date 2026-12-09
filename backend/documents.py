@@ -1,9 +1,11 @@
-"""Uploaded-document extraction and the Gemini document features.
+"""Uploaded-document extraction and the generated-text document features.
 
-Every Gemini call goes through gemini.generate_text (answer cache: same key, ANSWER_CACHE setting
+Every model call goes through gemini.generate_text, which calls llm.py (LLM_PROVIDER: openrouter
+or gemini) behind the answer cache (same key, ANSWER_CACHE setting
 and backend/cache/answers/ folder as /ask). Each prompt is built by its own _..._prompt()
-function so the demo warm script can compute cache keys without calling Gemini. Responses that
-hold generated text carry answer_source ("gemini"/"cache") and cached_at for the UI.
+function so the demo warm script can compute cache keys without calling the model. Responses that
+hold generated text carry answer_source ("gemini" = live, or "cache") and cached_at for the UI,
+and answered_by ("provider:model") for a live answer.
 """
 
 from __future__ import annotations
@@ -57,13 +59,7 @@ _TESSERACT_AVAILABLE = bool(
 )
 
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-if not GEMINI_API_KEY:
-    raise RuntimeError(
-        "GEMINI_API_KEY not found. Add it to backend/.env as "
-        "GEMINI_API_KEY=your_key_here"
-    )
-
+# The LLM provider and its key are checked at app startup (llm.check_config() in main.py).
 MODEL_NAME = gemini.MODEL_NAME
 
 router = APIRouter()
@@ -258,7 +254,7 @@ def summarize_legal_text(text: str, max_chars: int = UPLOAD_SUMMARY_MAX_CHARS,
     summary_text = generated.text
     if source_truncated or len(text) > max_chars:
         summary_text = f"{summary_text}\n\n[Note: Source text was truncated to {max_chars} characters for length.]"
-    return gemini.GeneratedText(summary_text, generated.answer_source, generated.cached_at)
+    return gemini.GeneratedText(summary_text, generated.answer_source, generated.cached_at, generated.answered_by)
 
 
 # --- corpus judgment summary (fixed five sections, plain text) ----------------------------------
@@ -381,7 +377,8 @@ Respond with ONLY the search query text, nothing else, no quotes, no preamble.""
 def _generate_counter_query(full_text: str) -> gemini.GeneratedText:
     """A short adversarial search query for precedent arguing against this case's holding."""
     generated = gemini.generate_text(_counter_query_prompt(full_text))
-    return gemini.GeneratedText(generated.text.strip('"'), generated.answer_source, generated.cached_at)
+    return gemini.GeneratedText(generated.text.strip('"'), generated.answer_source, generated.cached_at,
+                                generated.answered_by)
 
 
 # --- citation excerpt -------------------------------------------------------------------------

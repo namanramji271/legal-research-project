@@ -81,7 +81,7 @@ def test_ask_adds_source_details_and_keeps_old_fields(monkeypatch: pytest.Monkey
     chunks = [_case(ABID, ["302", "300"]), _case(KEHAR, ["97"])]
     result = _ask(monkeypatch, chunks, f"See {ABID}.")
     assert set(result) == ASK_OLD_KEYS | {"source_details", "answer_source", "echoed_from_question",
-                                          "answer_kind", "citation_mentions", "claim_support"}
+                                          "answer_kind", "citation_mentions", "claim_support", "answered_by"}
     assert result["sources_used"] == [ABID] and result["verified"] is True
     assert [(d["case_name"], d["ipc_sections"]) for d in result["source_details"]] == [
         (ABID, ["302", "300"]), (KEHAR, ["97"])]

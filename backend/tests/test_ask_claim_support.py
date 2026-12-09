@@ -1,6 +1,6 @@
 """/ask claim_support (feat/claim-support): additive, computed after the answer for fresh and cached
 answers alike, no extra Gemini call, prompt and other fields unchanged. Gemini is faked at the network
-layer (qa.client.models.generate_content); the answer cache lives in tmp_path."""
+layer (llm._gemini_client().models.generate_content); the answer cache lives in tmp_path."""
 from __future__ import annotations
 
 import dataclasses
@@ -20,6 +20,7 @@ os.environ.setdefault("GEMINI_API_KEY", "test-key-not-used")
 import answer_cache  # noqa: E402
 import claim_support  # noqa: E402
 import config  # noqa: E402
+import llm  # noqa: E402
 import qa  # noqa: E402
 
 MITHU = "MITHU, ETC., ETC. versus STATE OF PUNJAB ETC. ETC. [1983] 2 S.C.R. 690"
@@ -45,7 +46,7 @@ def network(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
                 calls.append(contents)
                 return SimpleNamespace(text=ANSWER)
 
-    monkeypatch.setattr(qa, "client", Client)
+    monkeypatch.setattr(llm, "_gemini_client", lambda: Client)
     monkeypatch.setattr(qa, "retrieve_cases", lambda query, n_cases: [dict(c) for c in CHUNKS])
     monkeypatch.setattr(answer_cache, "APP_CACHE_DIR", tmp_path / "answers")
     monkeypatch.setattr(config, "SETTINGS", dataclasses.replace(config.SETTINGS, answer_cache="read_write"))
@@ -68,7 +69,9 @@ def test_fresh_and_cached_answers_both_get_claim_support(network) -> None:
 
 def test_additive_only(network) -> None:
     result = qa.ask_question("What is the normal sentence for murder?")
-    assert set(result) == OLD_FIELDS | {"claim_support"}
+    # answered_by (feat/openrouter): "provider:model" of a live answer.
+    assert set(result) == OLD_FIELDS | {"claim_support", "answered_by"}
+    assert result["answered_by"] == "gemini:gemini-3.6-flash"
     assert network[0] == qa.build_prompt("What is the normal sentence for murder?", CHUNKS, persona=None,
                                          conversation_history=None)
 

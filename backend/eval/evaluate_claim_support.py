@@ -39,6 +39,7 @@ import hashlib
 import json
 import random
 import subprocess
+import os
 import sys
 from collections import Counter, defaultdict
 from contextlib import contextmanager
@@ -54,6 +55,10 @@ CALIBRATION_PATH = EVAL_DIR / "results" / "claim_support_calibration.json"
 
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
+
+# Evals stay on Gemini (llm.GEMINI_MODEL) whatever LLM_PROVIDER the app uses: the paper's numbers
+# and the eval cache keys (qa.MODEL_NAME) must stay reproducible.
+os.environ["LLM_PROVIDER"] = "gemini"
 
 import claim_support  # noqa: E402
 import config  # noqa: E402

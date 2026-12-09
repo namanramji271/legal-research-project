@@ -7,6 +7,7 @@ Run from the repository root with:
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -19,6 +20,10 @@ QUESTIONS_PATH = Path(__file__).with_name("test_qa_questions.json")
 # qa.py uses imports relative to the backend directory.
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
+
+# Evals stay on Gemini (llm.GEMINI_MODEL) whatever LLM_PROVIDER the app uses: the paper's numbers
+# and the eval cache keys (qa.MODEL_NAME) must stay reproducible.
+os.environ["LLM_PROVIDER"] = "gemini"
 
 from eval.refusal_patterns import (  # noqa: E402
     is_insufficient_context as _is_insufficient_context,

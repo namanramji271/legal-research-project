@@ -17,6 +17,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import answer_cache  # noqa: E402
+import llm  # noqa: E402
 import gemini  # noqa: E402
 import landing  # noqa: E402
 import qa  # noqa: E402
@@ -50,7 +51,7 @@ def gemini_calls(monkeypatch, tmp_path):
     monkeypatch.setattr(gemini, "request", forbidden)
     monkeypatch.setattr(gemini, "cached_generate", forbidden)
     monkeypatch.setattr(gemini, "generate_text", forbidden)
-    monkeypatch.setattr(qa.client.models, "generate_content", forbidden)
+    monkeypatch.setattr(llm, "request", forbidden)
     monkeypatch.setattr(landing, "retrieve_cases", _fake_retrieve)
     monkeypatch.setattr(answer_cache, "APP_CACHE_DIR", tmp_path)
     landing.showcase.cache_clear()

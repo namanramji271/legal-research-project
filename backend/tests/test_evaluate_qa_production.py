@@ -23,6 +23,7 @@ if str(BACKEND_DIR) not in sys.path:
 os.environ.setdefault("GEMINI_API_KEY", "test-key-not-used")
 
 import config  # noqa: E402
+import llm  # noqa: E402
 import qa  # noqa: E402
 from eval import evaluate_qa_production as prod  # noqa: E402
 from eval import qa_cache  # noqa: E402
@@ -278,7 +279,7 @@ def test_gemini_request_has_60s_timeout_and_production_settings(monkeypatch: pyt
         seen.update(kwargs)
         return SimpleNamespace(text="ok")
 
-    monkeypatch.setattr(qa, "client", SimpleNamespace(models=SimpleNamespace(generate_content=generate_content)))
+    monkeypatch.setattr(llm, "_gemini_client", lambda: SimpleNamespace(models=SimpleNamespace(generate_content=generate_content)))
     prod.gemini_generate("prompt")
     assert seen["model"] == qa.MODEL_NAME and seen["contents"] == "prompt"
     assert seen["config"].temperature == 0

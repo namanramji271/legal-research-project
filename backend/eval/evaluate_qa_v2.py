@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -29,6 +30,10 @@ CONTEXT_MODES = ("snippet", "full")
 
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
+
+# Evals stay on Gemini (llm.GEMINI_MODEL) whatever LLM_PROVIDER the app uses: the paper's numbers
+# and the eval cache keys (qa.MODEL_NAME) must stay reproducible.
+os.environ["LLM_PROVIDER"] = "gemini"
 
 import qa  # noqa: E402
 from eval import qa_cache  # noqa: E402

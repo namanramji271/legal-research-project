@@ -11,12 +11,16 @@ answer only serves the website when the prompt matches exactly, so warm with the
 demo as, on the same corpus and settings the demo server runs with. Follow-up questions (with
 conversation history) are not covered.
 
+Answers are cached under the active provider's model (LLM_PROVIDER, llm.model()), the key the
+website reads.
+
 Modes:
-  default            ask Gemini for uncached questions, at least --delay seconds apart (15),
+  default            ask the model for uncached questions, at least --delay seconds apart (15),
                      and save the answers; stops cleanly on a quota error.
   --dry-run          build the prompts and report what is cached; no Gemini call, no writes.
   --from-eval-cache  copy answers from backend/eval/cache whose key matches exactly (same model
-                     and identical prompt); never calls Gemini.
+                     and identical prompt); never calls the model. Gemini mode only
+                     (LLM_PROVIDER=gemini): the eval cache holds Gemini answers.
   --showcase         no questions file: copy the two answers GET /landing/showcase serves (QA check
                      v2 T1 and B1, keys from landing.cache_key_for) from backend/eval/cache into
                      backend/cache/answers/ when missing; never calls Gemini.
@@ -38,6 +42,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 import answer_cache  # noqa: E402
 import landing  # noqa: E402
+import llm  # noqa: E402
 import qa  # noqa: E402
 
 # What QuestionPage.jsx executeAsk() sends for lawyer / judge / public (student uses chat).
@@ -110,8 +115,13 @@ def warm(
     if persona not in PERSONAS:
         raise ValueError(f"persona must be one of {', '.join(PERSONAS)}")
     app_cache = answer_cache.APP_CACHE_DIR
+    app_model = llm.model()  # the website reads answers cached under the active provider's model
     out(f"Persona: {persona!r} (n_results={WEBSITE_N_RESULTS}, no conversation history); "
-        f"model: {qa.MODEL_NAME}; mode: {mode}; cache: {app_cache}")
+        f"model: {app_model}; mode: {mode}; cache: {app_cache}")
+    if mode == "from_eval_cache" and app_model != qa.MODEL_NAME:
+        out(f"--from-eval-cache copies Gemini answers ({qa.MODEL_NAME}); the active model is {app_model}. "
+            "Run it with LLM_PROVIDER=gemini.")
+        return {"status": "wrong_provider", "states": []}
 
     states: list[str] = []
     status = "complete"
@@ -131,7 +141,7 @@ def warm(
             states.append(NO_SOURCES)
             out(f"{label}\n   {NO_SOURCES}")
             continue
-        key = answer_cache.cache_key(qa.MODEL_NAME, prompt)
+        key = answer_cache.cache_key(app_model, prompt)
         if answer_cache.read_cached_entry(key, app_cache) is not None:
             states.append(ALREADY)
             out(f"{label}\n   {ALREADY}")
@@ -146,7 +156,7 @@ def warm(
                 states.append(MISSING)
                 out(f"{label}\n   {MISSING} (no eval cache entry with this exact prompt)")
             else:
-                answer_cache.write_cached_answer(key, qa.MODEL_NAME, entry["answer"], app_cache,
+                answer_cache.write_cached_answer(key, app_model, entry["answer"], app_cache,
                                                  cached_at=entry["cached_at"])
                 states.append(COPIED)
                 out(f"{label}\n   {COPIED}")
