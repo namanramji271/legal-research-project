@@ -31,6 +31,16 @@ from eval.refusal_patterns import is_insufficient_context  # noqa: E402
         # QA check v2 O1 (GST), the real answer.
         "Based on the provided context, there is no information explaining how "
         "input tax credit is claimed under the GST Act.",
+        # OpenRouter /ask O1 (GST), nvidia/nemotron-3-ultra-550b-a55b:free, the real answer
+        # (2026-12-09 live check); missed before "any" was allowed.
+        "The provided context does not contain any information about how input tax credit is "
+        "claimed under the GST Act. The only mention of GST appears in Source 3 (Harpreet Singh "
+        "Talwar @ Kabir Talwar v. The State of Gujarat), where it is referenced briefly as \"GST and "
+        "IEC credentials\" in the context of import documents for a drug smuggling case, but no "
+        "details about the input tax credit mechanism are provided.",
+        "The provided judgments do not contain any information on input tax credit.",
+        "The provided context does not provide any details on how alimony is fixed.",
+        "The sources do not address any question of cheque dishonour under Section 138.",
         # Phrasings the original patterns already caught.
         "Based on the provided context, there is not enough information to answer "
         "how culpable homicide is defined under IPC Section 299.",
@@ -54,6 +64,11 @@ def test_declines_are_detected(answer):
         "right of private defence of property arises under the IPC are not fully "
         "detailed (as text segments are truncated). However, the context provides "
         "the following relevant principles:",
+        # Hedged answers that go on to answer: no "any", so not a decline.
+        "The provided context does not specify the exact sentence, but the judgments hold that "
+        "life imprisonment is the rule and death the exception.",
+        "The context does not mention Section 103 BNS by name; under the corresponding IPC "
+        "Section 302 the courts held as follows:",
         "Based on ILDC case 1964_288, Section 301 of the Indian Penal Code (IPC) "
         "applies as follows when a person other than the intended victim is killed:",
     ],
