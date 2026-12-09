@@ -38,6 +38,10 @@ GEMINI_MODEL = "gemini-3.6-flash"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_APP_TITLE = "LexBridge"
 OPENROUTER_TIMEOUT_SECONDS = 60.0
+# Sent with every OpenRouter request (all configured :free models list "reasoning" as supported):
+# think briefly, and keep the reasoning out of the reply. Lowers the chance that a reasoning model
+# spends max_tokens on thinking and returns content=None. Not a prompt change.
+OPENROUTER_REASONING = {"effort": "low", "exclude": True}
 RETRY_ATTEMPTS = 2
 RETRY_PAUSE_SECONDS = 2.0
 # An X-RateLimit-Reset further away than this means a daily cap, not a per-minute one.
@@ -193,9 +197,11 @@ def _openrouter_request(prompt: str, system: str | None, max_tokens: int | None,
         kwargs["max_tokens"] = max_tokens
     if timeout is not None:
         kwargs["timeout"] = timeout
+    extra_body: dict[str, Any] = {"reasoning": dict(OPENROUTER_REASONING)}
     fallbacks = fallback_models()
     if fallbacks:
-        kwargs["extra_body"] = {"models": [primary, *[name for name in fallbacks if name != primary]]}
+        extra_body["models"] = [primary, *[name for name in fallbacks if name != primary]]
+    kwargs["extra_body"] = extra_body
     response = _openrouter_client().chat.completions.create(**kwargs)
     choices = getattr(response, "choices", None) or []
     message = getattr(choices[0], "message", None) if choices else None

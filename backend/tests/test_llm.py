@@ -62,7 +62,7 @@ def openai_error(status: int, message: str, headers: dict[str, str] | None = Non
     if metadata_headers:
         body["metadata"] = {"headers": metadata_headers}
     cls = {429: openai.RateLimitError, 401: openai.AuthenticationError,
-           400: openai.BadRequestError}.get(status, openai.InternalServerError)
+           400: openai.BadRequestError, 404: openai.NotFoundError}.get(status, openai.InternalServerError)
     return cls(message, response=response, body=body)
 
 
@@ -112,7 +112,8 @@ def test_openrouter_request_shape_fallbacks_and_answering_model(openrouter: Simp
     sent = openrouter.calls[0]
     assert sent["model"] == PRIMARY and sent["temperature"] == 0
     assert sent["messages"] == [{"role": "user", "content": "the prompt"}]  # prompt untouched, no system
-    assert sent["extra_body"] == {"models": [PRIMARY, "vendor/fallback-a:free", "vendor/fallback-b:free"]}
+    assert sent["extra_body"] == {"models": [PRIMARY, "vendor/fallback-a:free", "vendor/fallback-b:free"],
+                                  "reasoning": {"effort": "low", "exclude": True}}
     assert "max_tokens" not in sent
     assert isinstance(answer, str) and answer == answer.text == "text"
     assert answer.provider == "openrouter" and answer.answered_by == "openrouter:vendor/fallback-a:free"
@@ -123,7 +124,7 @@ def test_openrouter_optional_settings(openrouter: SimpleNamespace, monkeypatch: 
     llm.generate("p", system="be brief", max_tokens=50)
     sent = openrouter.calls[0]
     assert sent["messages"][0] == {"role": "system", "content": "be brief"} and sent["max_tokens"] == 50
-    assert "extra_body" not in sent and "temperature" not in sent
+    assert sent["extra_body"] == {"reasoning": {"effort": "low", "exclude": True}} and "temperature" not in sent
 
 
 def test_openrouter_client_headers_and_no_sdk_retries(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -141,14 +142,36 @@ def test_openrouter_client_headers_and_no_sdk_retries(monkeypatch: pytest.Monkey
 
 def test_empty_content_from_reasoning_model(openrouter: SimpleNamespace, capsys) -> None:
     openrouter.queue = [completion(None, finish="length")]
-    answer = llm.generate("p")  # /ask path: returned as before, not retried
+    answer = llm.generate("p")  # without retry_empty the empty text is returned
     assert answer == "" and answer.finish_reason == "length" and len(openrouter.calls) == 1
     assert "finish_reason=length" in capsys.readouterr().out
     openrouter.calls.clear()
     openrouter.queue = [completion(None, finish="length"), completion(None, finish="length")]
     with pytest.raises(llm.AnswerServiceUnavailable) as caught:
-        llm.generate("p", retry_empty=True)  # document features: the existing empty-answer path
+        llm.generate("p", retry_empty=True)  # /ask and the document features
     assert len(openrouter.calls) == 2 and caught.value.detail == llm.ANSWER_SERVICE_UNAVAILABLE
+
+
+def test_empty_ask_answer_is_the_503_never_blank(openrouter: SimpleNamespace, monkeypatch, tmp_path) -> None:
+    import answer_cache
+    import qa
+
+    monkeypatch.setattr(qa, "retrieve_cases", lambda query, n_cases: [
+        {"case_name": "A versus B [2001] 1 S.C.R. 1", "court": "Supreme Court", "year": 2001,
+         "ipc_sections": ["302"], "chunk_text": "text", "snippet": "text"}])
+    monkeypatch.setattr(answer_cache, "APP_CACHE_DIR", tmp_path)
+    openrouter.queue = [completion(None, finish="length"), completion("", finish="length")]
+    with pytest.raises(llm.AnswerServiceUnavailable) as caught:
+        qa.ask_question("q", answer_cache="off")
+    assert caught.value.status_code == 503 and len(openrouter.calls) == 2
+
+
+def test_data_policy_404_is_the_clean_503_without_retry(openrouter: SimpleNamespace) -> None:
+    openrouter.queue = [openai_error(404, "No endpoints found matching your data policy"), "never reached"]
+    with pytest.raises(llm.AnswerServiceUnavailable) as caught:
+        llm.generate("p")
+    assert len(openrouter.calls) == 1
+    assert caught.value.status_code == 503 and caught.value.detail == llm.ANSWER_SERVICE_UNAVAILABLE
 
 
 # --- retry and the daily cap ---------------------------------------------------------------------

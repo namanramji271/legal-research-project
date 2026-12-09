@@ -494,9 +494,9 @@ def _call_gemini_with_retry(prompt: str):
 
 
 def _gemini_generate(prompt: str):
-    """One /ask generation at temperature 0: one retry after 2 s on a retryable error, then the
-    503 (llm.generate). An empty answer is returned as before, not retried."""
-    return llm.generate(prompt, temperature=0)
+    """One /ask generation at temperature 0: one retry after 2 s on a retryable error or an empty
+    answer (a reasoning model out of tokens), then the 503 (llm.generate). Never a blank answer."""
+    return llm.generate(prompt, temperature=0, retry_empty=True)
 
 
 def _build_retrieval_query(question: str, conversation_history: list[ConversationTurn] | None) -> str:
