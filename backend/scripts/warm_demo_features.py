@@ -40,6 +40,7 @@ if str(BACKEND_DIR) not in sys.path:
 import answer_cache  # noqa: E402
 import documents  # noqa: E402
 import gemini  # noqa: E402
+import llm  # noqa: E402
 
 DEFAULT_DELAY_SECONDS = 15.0
 KINDS = {
@@ -140,7 +141,7 @@ def warm(
     clock: Callable[[], float] = time.monotonic,
     out: Callable[[str], None] = print,
 ) -> dict[str, Any]:
-    out(f"Model: {gemini.MODEL_NAME}; cache: {answer_cache.APP_CACHE_DIR}; "
+    out(f"Model: {llm.model()} ({llm.active_provider()}); cache: {answer_cache.APP_CACHE_DIR}; "
         f"mode: {'dry run (no Gemini calls, no writes)' if dry_run else 'warm (read_write)'}")
     states: list[str] = []
     status = "complete"

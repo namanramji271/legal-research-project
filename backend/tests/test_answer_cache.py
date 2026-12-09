@@ -21,6 +21,7 @@ os.environ.setdefault("GEMINI_API_KEY", "test-key-not-used")
 
 import answer_cache  # noqa: E402
 import config  # noqa: E402
+import llm  # noqa: E402
 import qa  # noqa: E402
 from eval import qa_cache  # noqa: E402
 
@@ -182,7 +183,7 @@ def test_same_question_with_different_history_is_a_miss(env) -> None:
 
 
 def test_gemini_failure_without_cache_gives_clear_503(env, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(qa.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(llm.time, "sleep", lambda _s: None)
     calls = []
 
     class Client:
@@ -193,7 +194,7 @@ def test_gemini_failure_without_cache_gives_clear_503(env, monkeypatch: pytest.M
                 raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
 
     monkeypatch.setattr(qa, "_gemini_generate", REAL_GEMINI_GENERATE)
-    monkeypatch.setattr(qa, "client", Client)
+    monkeypatch.setattr(llm, "_gemini_client", lambda: Client)
     with pytest.raises(qa.HTTPException) as caught:
         qa.ask_question(QUESTION)
     assert caught.value.status_code == 503

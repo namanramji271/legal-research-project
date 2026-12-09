@@ -44,6 +44,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import os
 import sys
 import time
 from collections import Counter
@@ -70,6 +71,10 @@ APP_DEFAULTS = {
 
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
+
+# Evals stay on Gemini (llm.GEMINI_MODEL) whatever LLM_PROVIDER the app uses: the paper's numbers
+# and the eval cache keys (qa.MODEL_NAME) must stay reproducible.
+os.environ["LLM_PROVIDER"] = "gemini"
 
 import config  # noqa: E402
 import qa  # noqa: E402

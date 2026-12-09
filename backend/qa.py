@@ -10,18 +10,15 @@ answer as "verified".
 Answers can be served from a disk cache (ANSWER_CACHE in config.py, answer_cache.py) so
 questions asked before still answer when Gemini is out of quota or unavailable.
 """
-import os
 import re
-import time
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException
-from google import genai
-from google.genai import types
 from pydantic import BaseModel, Field
 
 import config
 import gemini
+import llm
 from api_limits import gemini_limits
 from auth import CurrentUser, get_current_user
 from decision_year import years_by_case
@@ -35,18 +32,11 @@ from eval.refusal_patterns import is_insufficient_context
 
 load_dotenv()
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-if not GEMINI_API_KEY:
-    raise RuntimeError(
-        "GEMINI_API_KEY not found. Add it to backend/.env as "
-        "GEMINI_API_KEY=your_key_here"
-    )
-
-# If this model name errors out, run list_models() (see bottom of file)
-# to see what's currently available on your account/tier and swap it in.
+# The pinned Gemini model (llm.GEMINI_MODEL). The eval scripts and the landing showcase key their
+# caches by it; live /ask answers are cached under the active provider's model (llm.model()).
+# The provider and its key are checked at app startup (llm.check_config() in main.py).
 MODEL_NAME = gemini.MODEL_NAME
 
-client = genai.Client(api_key=GEMINI_API_KEY)
 router = APIRouter()
 
 
@@ -495,27 +485,18 @@ answer_cache_mode = gemini.answer_cache_mode
 
 
 def _call_gemini_with_retry(prompt: str):
-    """The Gemini answer for a prompt, through the answer cache unless ANSWER_CACHE is off.
+    """The model's answer for a prompt (llm.py, LLM_PROVIDER), through the answer cache unless
+    ANSWER_CACHE is off. The name is historical.
 
     Returns an object with .text; a cached answer also has answer_source="cache" and cached_at.
     The eval scripts replace this whole function, so they never touch the app cache."""
-    return gemini.cached_generate(prompt, lambda sent: _gemini_generate(sent), model=MODEL_NAME)
+    return gemini.cached_generate(prompt, lambda sent: _gemini_generate(sent))
 
 
 def _gemini_generate(prompt: str):
-    last_error = None
-    for attempt in range(2):
-        try:
-            return client.models.generate_content(
-                model=MODEL_NAME,
-                contents=prompt,
-                config=types.GenerateContentConfig(temperature=0),
-            )
-        except Exception as error:
-            print(f"DEBUG /ask error (attempt {attempt}): {type(error).__name__}: {error}")
-            last_error = error
-            time.sleep(2)
-    raise AnswerServiceUnavailable() from last_error
+    """One /ask generation at temperature 0: one retry after 2 s on a retryable error or an empty
+    answer (a reasoning model out of tokens), then the 503 (llm.generate). Never a blank answer."""
+    return llm.generate(prompt, temperature=0, retry_empty=True)
 
 
 def _build_retrieval_query(question: str, conversation_history: list[ConversationTurn] | None) -> str:
@@ -594,6 +575,8 @@ def ask_question(
         "translations": translations,
         "source_details": source_details(chunks),
         "answer_source": "cache" if from_cache else "gemini",
+        # "provider:model" that wrote a live answer (llm.py); None for a cached one.
+        "answered_by": getattr(response, "answered_by", None),
         # D1: a decline ("not enough information", "no information about ...") is a state the
         # page shows, detected with the same patterns the QA evals use.
         "answer_kind": "declined" if is_insufficient_context(answer_text) else "answer",
@@ -665,10 +648,3 @@ def ask(request: AskRequest, user: CurrentUser = Depends(get_current_user), _lim
         persona=persona_for_role(user.role),
         conversation_history=request.conversation_history,
     )
-
-
-# --- Utility: run this directly if MODEL_NAME above ever errors out ---
-# python -c "from qa import list_models; list_models()"
-def list_models():
-    for m in client.models.list():
-        print(m.name)

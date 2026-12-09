@@ -21,6 +21,7 @@ os.environ.setdefault("GEMINI_API_KEY", "test-key-not-used")
 import answer_cache  # noqa: E402
 import config  # noqa: E402
 import documents  # noqa: E402
+import llm  # noqa: E402
 import gemini  # noqa: E402
 import warm_demo_features as warm  # noqa: E402
 
@@ -49,7 +50,7 @@ def env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(config, "SETTINGS", dataclasses.replace(config.SETTINGS, answer_cache="off"))
     monkeypatch.setattr(documents, "find_judgment_by_case_name", lambda name: RECORDS.get(name))
     monkeypatch.setattr(documents, "retrieve_cases", lambda q, n: [])
-    monkeypatch.setattr(gemini.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(llm.time, "sleep", lambda _s: None)
     calls: list[str] = []
     state = SimpleNamespace(error_on=None)
 

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -53,7 +54,12 @@ TRANSIENT_STATUSES = frozenset({"UNAVAILABLE", "DEADLINE_EXCEEDED"})
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+# Evals stay on Gemini (llm.GEMINI_MODEL) whatever LLM_PROVIDER the app uses: the paper's numbers
+# and the eval cache keys (qa.MODEL_NAME) must stay reproducible.
+os.environ["LLM_PROVIDER"] = "gemini"
+
 import config  # noqa: E402
+import llm  # noqa: E402
 import qa  # noqa: E402
 from eval import qa_cache  # noqa: E402
 from eval.refusal_patterns import is_insufficient_context  # noqa: E402
@@ -73,18 +79,9 @@ TIMEOUT_EXCEPTIONS = _timeout_exception_types()
 
 
 def gemini_generate(prompt: str):
-    """One Gemini request: same model and temperature as qa._call_gemini_with_retry,
-    plus a 60s timeout. The SDK makes no retries of its own here (no retry_options)."""
-    from google.genai import types
-
-    return qa.client.models.generate_content(
-        model=qa.MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            temperature=0,
-            http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS),
-        ),
-    )
+    """One Gemini request (llm.request, provider pinned to gemini): same model and temperature
+    as /ask, plus a 60s timeout. No retries here (no retry_options); run() handles them."""
+    return llm.request(prompt, temperature=0, provider="gemini", timeout=REQUEST_TIMEOUT_MS / 1000)
 
 
 def classify_error(error: BaseException) -> str:
