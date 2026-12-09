@@ -94,6 +94,20 @@ def test_check_config_fails_clearly_without_openrouter_key(monkeypatch: pytest.M
     llm.check_config()
 
 
+def test_check_config_fails_clearly_without_openai_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setenv("OPENROUTER_MODEL", PRIMARY)
+    monkeypatch.setitem(sys.modules, "openai", None)  # makes "import openai" raise ImportError
+    with pytest.raises(RuntimeError) as caught:
+        llm.check_config()
+    assert "openai package is not installed" in str(caught.value)
+    assert "pip install -r backend/requirements.txt" in str(caught.value)
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    llm.check_config()  # gemini mode does not need openai
+
+
 def test_check_config_gemini_needs_only_gemini_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)

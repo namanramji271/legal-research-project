@@ -117,6 +117,13 @@ def check_config() -> None:
     """Fail at startup, with a readable message, if the chosen provider cannot be called."""
     chosen = active_provider()
     if chosen == "openrouter":
+        try:
+            import openai  # noqa: F401  (the OpenRouter client; fail now, not on the first request)
+        except ImportError as error:
+            raise RuntimeError(
+                "LLM_PROVIDER is 'openrouter' but the openai package is not installed. "
+                "Run: pip install -r backend/requirements.txt"
+            ) from error
         missing = [name for name in ("OPENROUTER_API_KEY", "OPENROUTER_MODEL") if not os.environ.get(name, "").strip()]
         if missing:
             raise RuntimeError(
