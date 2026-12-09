@@ -10,7 +10,8 @@ citation-backed QA with a citation verification safeguard.
 - Frontend: React + Vite, plain CSS (src/App.css, src/index.css). No Tailwind, no router; page state is one useState in App.jsx.
 - Vector DB: ChromaDB
 - Retrieval: BM25 with query stopword filtering is the production retriever for /search and /ask (`RETRIEVER=bm25`, see Production retriever below). all-MiniLM-L6-v2 is the dense ChromaDB index (`RETRIEVER=dense`, and the dense half of the explainability badge). BGE-M3 was compared and is built separately (see the BGE-M3 section); neither dense model beats BM25 on this corpus.
-- LLM: Gemini API (google-genai SDK). MODEL_NAME was gemini-2.5-flash,
+- LLM: since feat/openrouter every call goes through `backend/llm.py`; `LLM_PROVIDER=openrouter` (default; openai SDK, `OPENROUTER_MODEL` + `OPENROUTER_FALLBACK_MODELS`) or `gemini`. Evals stay on Gemini. See "LLM provider layer" below; the Gemini history follows.
+- Gemini API (google-genai SDK). MODEL_NAME was gemini-2.5-flash,
   changed to gemini-3.6-flash in both qa.py and documents.py after
   discovering gemini-2.5-flash returns 404 ("no longer available to new
   users") on newly-created Google Cloud projects - an early sign of its
@@ -886,12 +887,10 @@ prevents it from being accidentally re-added.
 - users.db (backend/data/users.db) follows the same rule as chroma_db/ and
   judgments.jsonl: gitignored, never committed, never assumed to exist on
   a fresh clone.
-- MODEL_NAME ("gemini-3.6-flash" as of this writing) is duplicated as a
-  module-level constant in both qa.py and documents.py, not shared from
-  one place - if Gemini deprecates the current model again, update both
-  files. Any new Gemini call added elsewhere should follow the same
-  retry-once-then-clean-503 error pattern used in both files, not a bare
-  call.
+- Every model call goes through `backend/llm.py` (`llm.generate`, or `gemini.generate_text` /
+  `gemini.cached_generate` for the answer cache). No feature imports `google.genai` or `openai`
+  (`test_llm.py` checks). The pinned Gemini model is `llm.GEMINI_MODEL` (= `gemini.MODEL_NAME` =
+  `qa.MODEL_NAME`); change it in one place.
 
 ## Audit findings (verified 2026-11-25) — fixes tracked in ROADMAP.md
 - QA context is truncated: search_judgments() returns snippet = first 200 chars of a ~2,800-char chunk (~7%), and qa.py build_prompt feeds that snippet to Gemini. The 13-question QA eval ran on truncated context and must be re-run after the fix. RESOLVED in step 2: `context_mode="full"` (default) sends full `chunk_text` to Gemini; the QA v2 re-run is quota_exhausted with 6 calls remaining.
@@ -903,11 +902,11 @@ prevents it from being accidentally re-added.
 - Citation verifier only regex-checks "ILDC case \d{4}_\d+" against the retrieved set; it does not check that claims are supported.
 - Eval sets: 4 of 15 retrieval queries have one relevant case; mean max achievable P@5 is 0.68; label provenance unverified (believed AI-assisted); single annotator; no confidence intervals; QA answerability detected by regex.
 - Security: /ask and /mapping/* need no login; roles are self-declared; CORS allows *; JWT in localStorage; no rate limiting or upload size limit; /documents/summarize-uploaded accepts arbitrary text; prompt injection from uploads is unhandled.
-- MODEL_NAME and the Gemini client are duplicated in qa.py and documents.py.
+- MODEL_NAME and the Gemini client are duplicated in qa.py and documents.py. RESOLVED in feat/openrouter (`backend/llm.py`).
 
 ## Decisions and constraints
 - Priority is the IEEE paper; do not finalize the paper's evaluation numbers before ROADMAP.md step 2 is done.
-- Planned: a thin LLM provider layer, temperature 0, cached responses for all evals; Gemini for the demo, a free open-model provider (e.g. Groq) for dev and evals.
+- Done (feat/openrouter): a thin LLM provider layer (`backend/llm.py`). The app defaults to OpenRouter free models; evals stay pinned to Gemini with cached responses so the paper's numbers stay reproducible.
 - Dense models (MiniLM, BGE-M3, rerankers) cannot run in Claude's cloud environment (Hugging Face is blocked there). Run them on Colab (free T4) or locally; keep scripts notebook-friendly.
 - Team: Venkatesh on Windows, Naman on macOS. Code must be cross-platform: no hardcoded Windows paths, LF line endings.
 
@@ -917,7 +916,7 @@ prevents it from being accidentally re-added.
 - Verify with real command output, not syntax checks.
 - Never commit .env, data files, indexes, or users.db.
 - Update the relevant section of this file in the same commit as the change, in small edits.
-- Gemini free tier is about 20 requests/day and 5/minute: no live-LLM tests; use cached responses.
+- Gemini free tier is about 20 requests/day and 5/minute; OpenRouter free models are 50 requests/day per account (`GET /health/llm` shows `free_model_daily_requests`): no live-LLM tests; use cached responses.
 - project_status_checklist.md is the historical Phase 1 tracker; ROADMAP.md is current.
 
 ## Fair evaluation (ROADMAP step 2)
@@ -1089,3 +1088,15 @@ prevents it from being accidentally re-added.
 - Public role: no party names in the reader heading, the export heading and file properties, or a copied citation (pinpoint alone). The judgment text and headnote still name the parties.
 - Additive response keys only: `chunk_id` (search results, `source_details`, claim evidence) and `from_other_report`. Chunks, BM25, `qa.build_prompt`, persona instructions, `query_translation` / `prompt_note`, the citation checker and answer-cache keys are unchanged; QA check v2 `--cache-only`, claim-support scoring and the 481-name self-check (`backend/scripts/self_check_481.py`, output sha256 a42de1eb4d5eaba94c72fc014323eb0be53c131537089aa2a47caf230a0b27ab) are identical to main. Splitter checks: `backend/scripts/check_judgment_reader.py`. Tests: `test_judgment_paragraphs.py`, `test_judgment_reader_route.py`, `test_judgment_export.py`, `frontend/src/utils/reader.test.js`.
 - Known limits: part numbers can change if the splitter changes (the court's numbers do not); some running headers are left mid-line in the text; the first search is slow while models load.
+
+## LLM provider layer (feat/openrouter, 2026-12-09)
+- `backend/llm.py` is the only module that calls a model SDK. `generate(prompt, system=None, max_tokens=None, temperature=None, *, retry_empty=False)` returns `LLMText` (a `str` with `.text`, `.provider`, `.model`, `.answered_by`, `.finish_reason`); `request(..., provider=, timeout=)` is one attempt with no retry (eval scripts). `gemini.py` keeps its name and the answer cache; `gemini.request` / `qa._gemini_generate` call llm.
+- `LLM_PROVIDER` = `openrouter` (default) | `gemini`, read per call. OpenRouter: openai SDK, `base_url=https://openrouter.ai/api/v1`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, optional comma-separated `OPENROUTER_FALLBACK_MODELS` sent as `extra_body.models` (primary first), headers `HTTP-Referer` (`OPENROUTER_SITE_URL`, default http://localhost:5173) and `X-Title: LexBridge`, `reasoning: {effort: low, exclude: true}`, 60 s timeout, SDK retries off. Gemini: `llm.GEMINI_MODEL` = gemini-3.6-flash; no config when no setting is given (same request as before).
+- `main.py` calls `llm.check_config()` at startup: openrouter needs `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`, gemini needs `GEMINI_API_KEY`; a readable RuntimeError, never a silent fallback. qa.py and documents.py no longer check keys when imported.
+- Errors: one retry after 2 s on a per-minute/upstream 429, 408, 5xx, timeout, connection or unknown error; other 4xx (401, 400, 404 such as "no endpoints matching your data policy") fail at once. A daily cap (`free-models-per-day`, `X-RateLimit-Remaining: 0` with a reset over 120 s away in the HTTP or body-metadata headers, Gemini `PerDay` quota) is never retried and gives 503 "The answer service is busy: the daily limit for new answers is reached; try again tomorrow." Everything else gives the existing 503 "The answer service is busy or out of quota; try again later." Both contain "answer service is busy", so the frontend shows its busy state (never offline).
+- Empty content (a reasoning model out of tokens: `content=None`, `finish_reason=length`) counts as a failure for /ask and the document features (`retry_empty=True`): retried once, then the 503; never a blank answer, never cached. Each live answer logs `LLM answered: provider=... model=<the model that answered> attempt=N chars=N finish_reason=...`.
+- Responses: `answer_source` stays `gemini` (live) / `cache`; live answers add `answered_by` ("openrouter:<model>"), on /ask and the document features' `marker()`.
+- Cache keys: the app cache (`backend/cache/answers/`) is keyed by the active model (`llm.model()`), so Gemini-era entries miss on OpenRouter (re-warming the 12 non-showcase entries = 12-24 calls). The landing showcase stays keyed by gemini-3.6-flash. Eval scripts set `LLM_PROVIDER=gemini` when imported and keep `qa.MODEL_NAME` keys; `warm_demo_cache.py --from-eval-cache` refuses unless the provider is gemini.
+- `GET /health/llm` (`backend/llm_health.py`, any signed-in user; there is no admin role): `provider`, `model`, `fallback_models`, `key_check`, `free_model_daily_requests` ({used, limit, remaining}) and `key` with only the usage/limit fields of OpenRouter `GET /api/v1/key` (`llm.KEY_FIELDS`). Never the key, its label or account ids. Gemini mode: provider and model only.
+- Tests: `tests/conftest.py` sets `LLM_PROVIDER=gemini` with a dummy `GEMINI_API_KEY` (CI needs no OpenRouter key); `tests/test_llm.py` (no network). Prompts, the citation checker and the citation formats are unchanged; QA check v2 `--cache-only` (20/20, strict 18/20, 0 unverified), claim-support scoring (134 claims, 49/42/20/23, B1 OK) and the 481-name self-check (sha256 a42de1eb...) are identical to main with `LLM_PROVIDER=gemini`.
+- Live check 2026-12-09 (ANSWER_CACHE=off): with gemma-4-31b-it:free as primary, every OpenRouter request was answered by the first fallback, nvidia/nemotron-3-ultra-550b-a55b:free. IS1 and IS3 cite the same 5 cases as the cached Gemini answers to the identical prompts, verified. The GST question (O1) is declined in substance, but its wording ("does not contain any information about") matches no refusal pattern, so `answer_kind` is "answer" and it cites the one retrieved case that mentions GST; Gemini's cached answer is detected as a decline. Refusal patterns tuned on Gemini may need widening before QA evals run on another model.
