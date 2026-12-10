@@ -30,12 +30,16 @@ const ASK_STEPS = [
   },
   {
     label: "Answer from those passages",
-    detail: "Gemini",
-    note: "Gemini gets your question and the 5 passages and is told to answer only from them. A question asked before may get a saved answer, labelled with its date.",
+    detail: "AI model",
+    note: "The AI model (set by the server: an OpenRouter free model by default, or Gemini) gets your question and the 5 passages and is told to answer only from them. A question asked before may get a saved answer, labelled with its date.",
   },
   {
     label: "Citation check",
     note: "Every case citation in the answer is matched against the 5 judgments. Anything unmatched is listed above the answer, never hidden.",
+  },
+  {
+    label: "Claim check",
+    note: "Each statement in the answer is compared word by word with the passages it was written from and marked: ✓ closely matches, ◐ similar passage in different wording, ? no matching passage, – general statement. A statement whose passage credits the point to another case is marked ◐. This is word matching, not a legal check.",
   },
 ];
 
@@ -95,7 +99,7 @@ export default function HowItWorksPage({ anchor }) {
         </ol>
         <p className="how-search-note">
           <strong>Search</strong> runs the same translation and retrieval, returns up to 15 judgments with their best
-          passage, and skips Gemini and the citation check.
+          passage, and makes no AI call.
         </p>
       </section>
 
@@ -165,6 +169,38 @@ export default function HowItWorksPage({ anchor }) {
         </p>
       </section>
 
+      <section className="how-section" aria-labelledby="reader-title" id="reader" tabIndex={-1}>
+        <h2 id="reader-title">Reading a judgment</h2>
+        <p>
+          Every result opens in the reader: the full judgment split into the court&apos;s numbered paragraphs (or our
+          own numbered parts where the numbering is lost), with a copyable citation and pinpoint, a search box, and
+          .docx/.txt download of the whole judgment or chosen passages. The law reporter&apos;s headnote is shown
+          separately and is not the court&apos;s words.
+        </p>
+        <p>
+          A panel lists the judgments this one cites and those in the collection that cite it, found from Supreme
+          Court Reports citations in the court&apos;s text. AIR, SCC and Cri LJ citations are listed as outside the
+          collection.
+        </p>
+      </section>
+
+      <section className="how-section" aria-labelledby="sections-title" id="sections" tabIndex={-1}>
+        <h2 id="sections-title">Checking sections in a document</h2>
+        <p>
+          Paste a charge sheet or FIR and every IPC or BNS section reference is listed with its mapping, any number
+          that means something else in the other code, and legal-status notes. A section with no code stated shows
+          both meanings. No AI is used.
+        </p>
+      </section>
+
+      <section className="how-section" aria-labelledby="research-title" id="research" tabIndex={-1}>
+        <h2 id="research-title">My research</h2>
+        <p>
+          Save judgments, paragraphs (with pinpoint) and mappings into folders with notes, then export a memo. Only
+          references are stored; the text is read from the collection when you open or export.
+        </p>
+      </section>
+
       <section className="how-section" aria-labelledby="v1-title">
         <h2 id="v1-title">Earlier version (v1)</h2>
         <p>
@@ -176,7 +212,10 @@ export default function HowItWorksPage({ anchor }) {
       </section>
 
       <footer className="how-footer">
-        <p>Built with FastAPI, React, Gemini, SQLite. Judgments: {CORPUS.source}.</p>
+        <p>
+          Built with FastAPI, React, SQLite; answers by an AI model through OpenRouter or Gemini. Judgments:{" "}
+          {CORPUS.source}.
+        </p>
         <p>{EVAL_FOOTNOTE}</p>
       </footer>
     </article>
