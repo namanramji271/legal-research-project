@@ -1,5 +1,5 @@
-"""backend/llm.py: provider choice, startup check, OpenRouter request shape, retry and daily-cap
-rules, /health/llm. No network: the SDK clients and httpx.get are replaced."""
+"""backend/llm.py: provider choice, startup check, OpenRouter and Switchboard request shape, retry
+and daily-cap rules, /health/llm. No network: the SDK clients and httpx.get are replaced."""
 
 from __future__ import annotations
 
@@ -29,6 +29,20 @@ def openrouter(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-v1-test0000secret9999")
     monkeypatch.setenv("OPENROUTER_MODEL", PRIMARY)
     monkeypatch.setenv("OPENROUTER_FALLBACK_MODELS", FALLBACKS)
+    return fake_client(monkeypatch, "_openrouter_client")
+
+
+@pytest.fixture
+def switchboard(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """The same for the active provider switchboard."""
+    monkeypatch.setenv("LLM_PROVIDER", "switchboard")
+    monkeypatch.setenv("SWITCHBOARD_BASE_URL", "http://gateway.test/v1")
+    monkeypatch.setenv("SWITCHBOARD_API_KEY", "sk-sb-test")
+    monkeypatch.setenv("SWITCHBOARD_MODEL", "gpt-oss-20b")
+    return fake_client(monkeypatch, "_switchboard_client")
+
+
+def fake_client(monkeypatch: pytest.MonkeyPatch, name: str) -> SimpleNamespace:
     monkeypatch.setattr(llm.time, "sleep", lambda _s: None)
     state = SimpleNamespace(calls=[], queue=[])
 
@@ -42,7 +56,7 @@ def openrouter(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
         return completion(item)
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
-    monkeypatch.setattr(llm, "_openrouter_client", lambda: client)
+    monkeypatch.setattr(llm, name, lambda: client)
     return state
 
 
@@ -118,6 +132,21 @@ def test_check_config_gemini_needs_only_gemini_key(monkeypatch: pytest.MonkeyPat
         llm.check_config()
 
 
+def test_check_config_names_every_missing_switchboard_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_PROVIDER", "switchboard")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "present-but-not-used")
+    monkeypatch.setenv("SWITCHBOARD_BASE_URL", "http://gateway.test/v1")
+    for name in ("SWITCHBOARD_API_KEY", "SWITCHBOARD_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(RuntimeError) as caught:
+        llm.check_config()
+    assert "SWITCHBOARD_API_KEY and SWITCHBOARD_MODEL not set" in str(caught.value)
+    assert "(the default)" not in str(caught.value)
+    monkeypatch.setenv("SWITCHBOARD_API_KEY", "k")
+    monkeypatch.setenv("SWITCHBOARD_MODEL", "gpt-oss-20b")
+    llm.check_config()
+
+
 # --- OpenRouter request --------------------------------------------------------------------------
 
 def test_openrouter_request_shape_fallbacks_and_answering_model(openrouter: SimpleNamespace) -> None:
@@ -152,6 +181,41 @@ def test_openrouter_client_headers_and_no_sdk_retries(monkeypatch: pytest.Monkey
         assert headers["X-Title"] == "LexBridge" and headers["HTTP-Referer"]
     finally:
         llm._openrouter_client.cache_clear()
+
+
+# --- Switchboard request -------------------------------------------------------------------------
+
+def test_switchboard_request_shape_and_answering_model(switchboard: SimpleNamespace) -> None:
+    switchboard.queue = [completion("text", model="openai/gpt-oss-20b")]
+    answer = llm.generate("the prompt", temperature=0)
+    # Nothing that only OpenRouter knows: no fallback models (the gateway has its own), no "reasoning".
+    assert switchboard.calls == [{"model": "gpt-oss-20b", "temperature": 0, "reasoning_effort": "low",
+                                  "messages": [{"role": "user", "content": "the prompt"}]}]
+    assert answer == "text" and answer.answered_by == "switchboard:openai/gpt-oss-20b"
+    assert llm.model() == "gpt-oss-20b"  # the answer cache's model
+    assert llm.health() == {"provider": "switchboard", "model": "gpt-oss-20b"}
+
+
+def test_switchboard_client_address_key_and_no_sdk_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SWITCHBOARD_BASE_URL", " http://gateway.test/v1 ")
+    monkeypatch.setenv("SWITCHBOARD_API_KEY", " sk-sb-test ")
+    llm._switchboard_client.cache_clear()
+    try:
+        client = llm._switchboard_client()
+        assert str(client.base_url).rstrip("/") == "http://gateway.test/v1" and client.api_key == "sk-sb-test"
+        assert client.max_retries == 0 and client.timeout == llm.SWITCHBOARD_TIMEOUT_SECONDS
+    finally:
+        llm._switchboard_client.cache_clear()
+
+
+def test_no_second_try_when_the_gateway_has_tried_everything(switchboard: SimpleNamespace) -> None:
+    switchboard.queue = [openai_error(502, "provider error", headers={"x-should-retry": "false"}), "never reached"]
+    with pytest.raises(llm.AnswerServiceUnavailable) as caught:
+        llm.generate("p")
+    assert len(switchboard.calls) == 1 and caught.value.detail == llm.ANSWER_SERVICE_UNAVAILABLE
+    switchboard.calls.clear()
+    switchboard.queue = [openai_error(503, "paused, waiting helps"), "second try"]
+    assert llm.generate("p") == "second try" and len(switchboard.calls) == 2
 
 
 def test_empty_content_from_reasoning_model(openrouter: SimpleNamespace, capsys) -> None:
