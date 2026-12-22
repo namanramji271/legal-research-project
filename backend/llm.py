@@ -1,19 +1,24 @@
-"""The one way the backend talks to a language model (OpenRouter or Gemini).
+"""The one way the backend talks to a language model (OpenRouter, Gemini or Switchboard).
 
 No feature imports a provider SDK. qa.py (/ask) and gemini.py (the answer cache and the document
 features) call generate() here; the eval scripts call request() with provider="gemini".
 
-Provider: LLM_PROVIDER = "openrouter" (default) | "gemini".
+Provider: LLM_PROVIDER = "openrouter" (default) | "gemini" | "switchboard".
 - openrouter: the openai SDK against https://openrouter.ai/api/v1, key OPENROUTER_API_KEY, model
   OPENROUTER_MODEL, optional comma-separated OPENROUTER_FALLBACK_MODELS (sent as extra_body
   {"models": [...]} so OpenRouter falls back by itself; the model that answered is logged).
 - gemini: the google-genai SDK, key GEMINI_API_KEY, model GEMINI_MODEL (pinned; the eval caches
   and the landing showcase are keyed by it).
+- switchboard: the openai SDK against our own gateway (github.com/venkatesh2801/switchboard) at
+  SWITCHBOARD_BASE_URL, with a key the gateway issued (SWITCHBOARD_API_KEY) and one of its model
+  names (SWITCHBOARD_MODEL). The gateway has the providers' keys. It also retries, changes to a
+  backup provider, and hides phone numbers, emails, Aadhaar and PAN from the providers.
 check_config() runs at app startup (main.py) and fails with a readable message when the chosen
 provider's settings are missing; nothing falls back to another provider by itself.
 
 Errors: one retry after 2 s on a per-minute or upstream 429, a 5xx, a timeout or a connection
-error. A daily cap (OpenRouter free-models-per-day / X-RateLimit-Remaining 0 with a far reset,
+error, unless the reply says "x-should-retry: false" (the gateway has already retried). A daily
+cap (OpenRouter free-models-per-day / X-RateLimit-Remaining 0 with a far reset,
 Gemini PerDay quota) is not retried: it becomes the 503 DAILY_LIMIT_REACHED. Anything else that
 fails becomes the 503 ANSWER_SERVICE_UNAVAILABLE. Both 503 texts contain "answer service is busy",
 which the frontend shows as the calm busy state (frontend/src/apiErrors.js), never as offline.
@@ -32,8 +37,13 @@ from fastapi import HTTPException
 
 load_dotenv()
 
-PROVIDERS = ("openrouter", "gemini")
+PROVIDERS = ("openrouter", "gemini", "switchboard")
 DEFAULT_PROVIDER = "openrouter"
+# The settings a provider of the openai SDK cannot do without (check_config).
+REQUIRED_SETTINGS = {
+    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER_MODEL"),
+    "switchboard": ("SWITCHBOARD_BASE_URL", "SWITCHBOARD_API_KEY", "SWITCHBOARD_MODEL"),
+}
 GEMINI_MODEL = "gemini-3.6-flash"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_APP_TITLE = "LexBridge"
@@ -42,6 +52,11 @@ OPENROUTER_TIMEOUT_SECONDS = 60.0
 # think briefly, and keep the reasoning out of the reply. Lowers the chance that a reasoning model
 # spends max_tokens on thinking and returns content=None. Not a prompt change.
 OPENROUTER_REASONING = {"effort": "low", "exclude": True}
+# Longer than for OpenRouter: the gateway may try two providers, and on a free server it needs about
+# a minute to wake up.
+SWITCHBOARD_TIMEOUT_SECONDS = 130.0
+# The same idea as OPENROUTER_REASONING, in the form that Groq's gpt-oss models take.
+SWITCHBOARD_REASONING_EFFORT = "low"
 RETRY_ATTEMPTS = 2
 RETRY_PAUSE_SECONDS = 2.0
 # An X-RateLimit-Reset further away than this means a daily cap, not a per-minute one.
@@ -105,7 +120,7 @@ def model(for_provider: str | None = None) -> str:
     chosen = for_provider or active_provider()
     if chosen == "gemini":
         return GEMINI_MODEL
-    return (os.environ.get("OPENROUTER_MODEL") or "").strip()
+    return (os.environ.get(f"{chosen.upper()}_MODEL") or "").strip()
 
 
 def fallback_models() -> list[str]:
@@ -116,18 +131,19 @@ def fallback_models() -> list[str]:
 def check_config() -> None:
     """Fail at startup, with a readable message, if the chosen provider cannot be called."""
     chosen = active_provider()
-    if chosen == "openrouter":
+    if chosen in REQUIRED_SETTINGS:
         try:
-            import openai  # noqa: F401  (the OpenRouter client; fail now, not on the first request)
+            import openai  # noqa: F401  (the client; fail now, not on the first request)
         except ImportError as error:
             raise RuntimeError(
-                "LLM_PROVIDER is 'openrouter' but the openai package is not installed. "
+                f"LLM_PROVIDER is '{chosen}' but the openai package is not installed. "
                 "Run: pip install -r backend/requirements.txt"
             ) from error
-        missing = [name for name in ("OPENROUTER_API_KEY", "OPENROUTER_MODEL") if not os.environ.get(name, "").strip()]
+        missing = [name for name in REQUIRED_SETTINGS[chosen] if not os.environ.get(name, "").strip()]
         if missing:
             raise RuntimeError(
-                f"{' and '.join(missing)} not set. LLM_PROVIDER is 'openrouter' (the default): add "
+                f"{' and '.join(missing)} not set. LLM_PROVIDER is '{chosen}'"
+                f"{' (the default)' if chosen == DEFAULT_PROVIDER else ''}: add "
                 f"{', '.join(f'{name}=...' for name in missing)} to backend/.env (see .env.example), "
                 "or set LLM_PROVIDER=gemini to use Gemini."
             )
@@ -169,6 +185,18 @@ def _openrouter_client():
     )
 
 
+@lru_cache(maxsize=1)
+def _switchboard_client():
+    from openai import OpenAI  # imported lazily so tests never build a client
+
+    return OpenAI(
+        api_key=os.environ["SWITCHBOARD_API_KEY"].strip(),
+        base_url=os.environ["SWITCHBOARD_BASE_URL"].strip(),
+        timeout=SWITCHBOARD_TIMEOUT_SECONDS,
+        max_retries=0,  # as for OpenRouter
+    )
+
+
 def _gemini_request(prompt: str, system: str | None, max_tokens: int | None,
                     temperature: float | None, timeout: float | None) -> LLMText:
     from google.genai import types
@@ -192,29 +220,42 @@ def _gemini_request(prompt: str, system: str | None, max_tokens: int | None,
     return LLMText(getattr(response, "text", None), "gemini", GEMINI_MODEL, finish)
 
 
-def _openrouter_request(prompt: str, system: str | None, max_tokens: int | None,
-                        temperature: float | None, timeout: float | None) -> LLMText:
-    primary = model("openrouter")
+def _chat_request(client: Any, provider: str, prompt: str, system: str | None, max_tokens: int | None,
+                  temperature: float | None, timeout: float | None, **extra: Any) -> LLMText:
+    """One chat completion through the openai SDK. extra holds what only this provider takes."""
+    primary = model(provider)
     messages = ([{"role": "system", "content": system}] if system is not None else []) + [
         {"role": "user", "content": prompt}]
-    kwargs: dict[str, Any] = {"model": primary, "messages": messages}
+    kwargs: dict[str, Any] = {"model": primary, "messages": messages, **extra}
     if temperature is not None:
         kwargs["temperature"] = temperature
     if max_tokens is not None:
         kwargs["max_tokens"] = max_tokens
     if timeout is not None:
         kwargs["timeout"] = timeout
-    extra_body: dict[str, Any] = {"reasoning": dict(OPENROUTER_REASONING)}
-    fallbacks = fallback_models()
-    if fallbacks:
-        extra_body["models"] = [primary, *[name for name in fallbacks if name != primary]]
-    kwargs["extra_body"] = extra_body
-    response = _openrouter_client().chat.completions.create(**kwargs)
+    response = client.chat.completions.create(**kwargs)
     choices = getattr(response, "choices", None) or []
     message = getattr(choices[0], "message", None) if choices else None
     content = getattr(message, "content", None)  # None from a reasoning model that ran out of tokens
     finish = getattr(choices[0], "finish_reason", None) if choices else None
-    return LLMText(content, "openrouter", getattr(response, "model", None) or primary, finish)
+    return LLMText(content, provider, getattr(response, "model", None) or primary, finish)
+
+
+def _openrouter_request(prompt: str, system: str | None, max_tokens: int | None,
+                        temperature: float | None, timeout: float | None) -> LLMText:
+    primary = model("openrouter")
+    extra_body: dict[str, Any] = {"reasoning": dict(OPENROUTER_REASONING)}
+    fallbacks = fallback_models()
+    if fallbacks:
+        extra_body["models"] = [primary, *[name for name in fallbacks if name != primary]]
+    return _chat_request(_openrouter_client(), "openrouter", prompt, system, max_tokens, temperature, timeout,
+                         extra_body=extra_body)
+
+
+def _switchboard_request(prompt: str, system: str | None, max_tokens: int | None,
+                         temperature: float | None, timeout: float | None) -> LLMText:
+    return _chat_request(_switchboard_client(), "switchboard", prompt, system, max_tokens, temperature, timeout,
+                         reasoning_effort=SWITCHBOARD_REASONING_EFFORT)
 
 
 def request(prompt: str, system: str | None = None, max_tokens: int | None = None,
@@ -224,7 +265,8 @@ def request(prompt: str, system: str | None = None, max_tokens: int | None = Non
     chosen = provider or active_provider()
     if chosen not in PROVIDERS:
         raise RuntimeError(f"provider must be one of {', '.join(PROVIDERS)}; got {chosen!r}.")
-    send = _gemini_request if chosen == "gemini" else _openrouter_request
+    send = {"gemini": _gemini_request, "openrouter": _openrouter_request,
+            "switchboard": _switchboard_request}[chosen]
     return send(prompt, system, max_tokens, temperature, timeout)
 
 
@@ -247,8 +289,9 @@ def _status(error: BaseException) -> int | None:
     return None
 
 
-def _rate_limit_headers(error: BaseException) -> dict[str, str]:
-    """X-RateLimit-* from the HTTP response, or from OpenRouter's error body (metadata.headers)."""
+def _reply_headers(error: BaseException) -> dict[str, str]:
+    """The headers (X-RateLimit-*, x-should-retry) of the HTTP response, and those in OpenRouter's
+    error body (metadata.headers)."""
     found: dict[str, str] = {}
     response_headers = getattr(getattr(error, "response", None), "headers", None)
     if response_headers is not None:
@@ -275,7 +318,7 @@ def is_daily_limit(error: BaseException, now: float | None = None) -> bool:
         message = f"{pending} {getattr(pending, 'body', '')}".lower()
         if any(marker in message for marker in _DAILY_MARKERS):
             return True
-        headers = _rate_limit_headers(pending)
+        headers = _reply_headers(pending)
         if headers.get("x-ratelimit-remaining") == "0":
             try:
                 reset = float(headers["x-ratelimit-reset"])
@@ -289,8 +332,9 @@ def is_daily_limit(error: BaseException, now: float | None = None) -> bool:
 
 def is_retryable(error: BaseException) -> bool:
     """Per-minute or upstream 429, 408, 5xx, timeouts, connection and unknown errors: retry once.
-    Other 4xx (bad key, bad request, unknown model) and daily caps: fail straight away."""
-    if is_daily_limit(error):
+    Other 4xx (bad key, bad request, unknown model), daily caps and a reply that says not to retry
+    (Switchboard sends x-should-retry once it has tried everything): fail straight away."""
+    if is_daily_limit(error) or _reply_headers(error).get("x-should-retry") == "false":
         return False
     status = _status(error)
     return status is None or status in (408, 429) or status >= 500
